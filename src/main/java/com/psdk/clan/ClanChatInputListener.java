@@ -1,0 +1,186 @@
+package com.psdk.clan;
+
+import com.psdk.PSDK;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class ClanChatInputListener implements Listener {
+
+    private static final MiniMessage mm = MiniMessage.miniMessage();
+    private final PSDK plugin;
+    private final Map<UUID, InputMode> waitingForInput = new ConcurrentHashMap<>();
+    private final Map<UUID, ItemStack> marketItems = new ConcurrentHashMap<>();
+
+    private enum InputMode { INVITE, MARKET_PRICE }
+
+    public ClanChatInputListener(PSDK plugin) {
+        this.plugin = plugin;
+    }
+
+    public void startListening(Player player) {
+        waitingForInput.put(player.getUniqueId(), InputMode.INVITE);
+    }
+
+    public void startMarketListing(Player player, ItemStack item) {
+        waitingForInput.put(player.getUniqueId(), InputMode.MARKET_PRICE);
+        marketItems.put(player.getUniqueId(), item);
+    }
+
+    public boolean isListening(UUID uuid) {
+        return waitingForInput.containsKey(uuid);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        InputMode mode = waitingForInput.get(player.getUniqueId());
+        if (mode == null) return;
+
+        event.setCancelled(true);
+        waitingForInput.remove(player.getUniqueId());
+
+        String input = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+
+        if (input.equalsIgnoreCase("cancelar")) {
+            if (mode == InputMode.MARKET_PRICE) {
+                ItemStack returned = marketItems.remove(player.getUniqueId());
+                if (returned != null) {
+                    Bukkit.getScheduler().runTask(plugin, () -> player.getInventory().addItem(returned));
+                }
+            }
+            marketItems.remove(player.getUniqueId());
+            player.sendMessage(mm.deserialize("<gray>Processo cancelado."));
+            return;
+        }
+
+        if (mode == InputMode.INVITE) {
+            handleInviteInput(player, input);
+        } else if (mode == InputMode.MARKET_PRICE) {
+            handleMarketPriceInput(player, input);
+        }
+    }
+
+    private void handleInviteInput(Player player, String input) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            ClanManager cm = plugin.getClanManager();
+            Clan clan = cm.getClanByPlayer(player.getUniqueId());
+            if (clan == null) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Você não está em um clan!"));
+                return;
+            }
+            if (!clan.getLeader().equals(player.getUniqueId())) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Apenas o líder pode convidar jogadores!"));
+                return;
+            }
+
+            Player target = Bukkit.getPlayer(input);
+            if (target == null) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Jogador não encontrado ou offline."));
+                return;
+            }
+            if (target.equals(player)) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Você não pode convidar a si mesmo!"));
+                return;
+            }
+            if (cm.getClanByPlayer(target.getUniqueId()) != null) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Este jogador já está em um clan!"));
+                return;
+            }
+            if (clan.getMembers().size() >= 15) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Seu clan já atingiu o limite de 15 membros!"));
+                return;
+            }
+
+            if (cm.invitePlayer(clan.getId(), target.getUniqueId())) {
+                player.sendMessage(mm.deserialize("<green>Convite enviado para <white>" + target.getName() + "<green>!"));
+                target.sendMessage(mm.deserialize("<green>Você recebeu um convite do clan <white>[" + clan.getTag() + "] " + clan.getName() + "<green>!"));
+                target.sendMessage(mm.deserialize("<gray>Use <yellow>/clan aceitar " + clan.getTag() + " <gray>para aceitar."));
+            } else {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Não foi possível enviar o convite."));
+            }
+        });
+    }
+
+    private void handleMarketPriceInput(Player player, String input) {
+        double price;
+        try {
+            price = Double.parseDouble(input);
+        } catch (NumberFormatException e) {
+            player.sendMessage(mm.deserialize("<color:#FF0000>Preço inválido! Digite um número."));
+            ItemStack returned = marketItems.remove(player.getUniqueId());
+            if (returned != null) {
+                Bukkit.getScheduler().runTask(plugin, () -> player.getInventory().addItem(returned));
+            }
+            return;
+        }
+
+        if (price <= 0 || price > 1000000) {
+            player.sendMessage(mm.deserialize("<color:#FF0000>O preço deve ser entre 1 e 1.000.000 coins!"));
+            ItemStack returned = marketItems.remove(player.getUniqueId());
+            if (returned != null) {
+                Bukkit.getScheduler().runTask(plugin, () -> player.getInventory().addItem(returned));
+            }
+            return;
+        }
+
+        ItemStack item = marketItems.remove(player.getUniqueId());
+        if (item == null) {
+            player.sendMessage(mm.deserialize("<color:#FF0000>Erro: item não encontrado."));
+            return;
+        }
+
+        final double finalPrice = price;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            ClanManager cm = plugin.getClanManager();
+            Clan clan = cm.getClanByPlayer(player.getUniqueId());
+            if (clan == null) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Você não está em um clan!"));
+                player.getInventory().addItem(item);
+                return;
+            }
+
+            ItemStack handItem = player.getInventory().getItemInMainHand();
+            if (handItem.isSimilar(item)) {
+                player.getInventory().setItemInMainHand(null);
+            } else {
+                player.getInventory().removeItem(item);
+            }
+
+            String serialized = ClanGUI.serializeItem(item);
+            if (serialized.isEmpty()) {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Erro ao serializar o item."));
+                player.getInventory().addItem(item);
+                return;
+            }
+
+            if (cm.listMarketItem(clan.getId(), player.getUniqueId(), serialized, finalPrice)) {
+                player.sendMessage(mm.deserialize("<green>Item listado no mercado por <#fcc850>" + String.format("%.0f", finalPrice) + " coins<green>!"));
+            } else {
+                player.sendMessage(mm.deserialize("<color:#FF0000>Erro ao listar item no mercado."));
+                player.getInventory().addItem(item);
+            }
+        });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        waitingForInput.remove(uuid);
+        ItemStack item = marketItems.remove(uuid);
+        if (item != null) {
+            event.getPlayer().getInventory().addItem(item);
+        }
+    }
+}

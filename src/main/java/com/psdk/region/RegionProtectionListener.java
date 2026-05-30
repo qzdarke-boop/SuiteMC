@@ -1,0 +1,516 @@
+package com.psdk.region;
+
+import com.psdk.PSDK;
+import com.psdk.region.RegionManager;
+import com.psdk.region.Region;
+import com.psdk.region.RegionFlag;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.player.*;
+import org.bukkit.event.world.StructureGrowEvent;
+
+import java.util.*;
+
+public class RegionProtectionListener implements Listener {
+
+    private static final MiniMessage mm = MiniMessage.miniMessage();
+
+    private static final Set<Material> INTERACTABLE = EnumSet.of(
+            Material.OAK_DOOR, Material.SPRUCE_DOOR, Material.BIRCH_DOOR, Material.JUNGLE_DOOR,
+            Material.ACACIA_DOOR, Material.DARK_OAK_DOOR, Material.MANGROVE_DOOR, Material.CHERRY_DOOR,
+            Material.BAMBOO_DOOR, Material.CRIMSON_DOOR, Material.WARPED_DOOR, Material.COPPER_DOOR,
+            Material.EXPOSED_COPPER_DOOR, Material.WEATHERED_COPPER_DOOR, Material.OXIDIZED_COPPER_DOOR,
+            Material.WAXED_COPPER_DOOR, Material.WAXED_EXPOSED_COPPER_DOOR, Material.WAXED_WEATHERED_COPPER_DOOR,
+            Material.WAXED_OXIDIZED_COPPER_DOOR, Material.IRON_DOOR,
+            Material.OAK_TRAPDOOR, Material.SPRUCE_TRAPDOOR, Material.BIRCH_TRAPDOOR, Material.JUNGLE_TRAPDOOR,
+            Material.ACACIA_TRAPDOOR, Material.DARK_OAK_TRAPDOOR, Material.MANGROVE_TRAPDOOR, Material.CHERRY_TRAPDOOR,
+            Material.BAMBOO_TRAPDOOR, Material.CRIMSON_TRAPDOOR, Material.WARPED_TRAPDOOR, Material.COPPER_TRAPDOOR,
+            Material.EXPOSED_COPPER_TRAPDOOR, Material.WEATHERED_COPPER_TRAPDOOR, Material.OXIDIZED_COPPER_TRAPDOOR,
+            Material.WAXED_COPPER_TRAPDOOR, Material.WAXED_EXPOSED_COPPER_TRAPDOOR, Material.WAXED_WEATHERED_COPPER_TRAPDOOR,
+            Material.WAXED_OXIDIZED_COPPER_TRAPDOOR, Material.IRON_TRAPDOOR,
+            Material.OAK_FENCE_GATE, Material.SPRUCE_FENCE_GATE, Material.BIRCH_FENCE_GATE,
+            Material.JUNGLE_FENCE_GATE, Material.ACACIA_FENCE_GATE, Material.DARK_OAK_FENCE_GATE,
+            Material.MANGROVE_FENCE_GATE, Material.CHERRY_FENCE_GATE, Material.BAMBOO_FENCE_GATE,
+            Material.CRIMSON_FENCE_GATE, Material.WARPED_FENCE_GATE,
+            Material.STONE_BUTTON, Material.OAK_BUTTON, Material.SPRUCE_BUTTON, Material.BIRCH_BUTTON,
+            Material.JUNGLE_BUTTON, Material.ACACIA_BUTTON, Material.DARK_OAK_BUTTON, Material.MANGROVE_BUTTON,
+            Material.CHERRY_BUTTON, Material.BAMBOO_BUTTON, Material.CRIMSON_BUTTON, Material.WARPED_BUTTON,
+            Material.POLISHED_BLACKSTONE_BUTTON,
+            Material.LEVER,
+            Material.CHEST, Material.TRAPPED_CHEST, Material.BARREL,
+            Material.HOPPER, Material.DISPENSER, Material.DROPPER,
+            Material.FURNACE, Material.BLAST_FURNACE, Material.SMOKER,
+            Material.BREWING_STAND, Material.ANVIL, Material.CHIPPED_ANVIL, Material.DAMAGED_ANVIL,
+            Material.ENCHANTING_TABLE, Material.CRAFTING_TABLE,
+            Material.CARTOGRAPHY_TABLE, Material.STONECUTTER, Material.LOOM,
+            Material.GRINDSTONE, Material.SMITHING_TABLE
+    );
+
+    private final PSDK plugin;
+    private final Map<UUID, Set<String>> playerRegions = new HashMap<>();
+
+    public RegionProtectionListener(PSDK plugin) {
+        this.plugin = plugin;
+        startRegionTracker();
+    }
+
+    private RegionManager rm() {
+        return plugin.getRegionManager();
+    }
+
+    private boolean bypass(Player player) {
+        return player.hasPermission("psdk.region.bypass");
+    }
+
+    // ---- Block Break ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.BLOCK_BREAK)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode quebrar blocos aqui!"));
+        }
+    }
+
+    // ---- Block Place ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.BLOCK_PLACE)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode colocar blocos aqui!"));
+        }
+    }
+
+    // ---- PVP ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+        Player attacker = resolvePlayerAttacker(event);
+        if (attacker == null) return;
+        if (bypass(attacker)) return;
+        if (!rm().isAllowed(victim.getLocation(), RegionFlag.PVP)) {
+            event.setCancelled(true);
+            attacker.sendActionBar(mm.deserialize("<#e22c27>PvP esta desativado nesta regiao!"));
+        }
+    }
+
+    private Player resolvePlayerAttacker(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player p) return p;
+        if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) return p;
+        return null;
+    }
+
+    // ---- Fall Damage ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFallDamage(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.FALL) return;
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.FALL_DAMAGE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Mob Damage ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMobDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+        if (event.getDamager() instanceof Player) return;
+        if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player) return;
+
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+                && cause != EntityDamageEvent.DamageCause.PROJECTILE) return;
+
+        if (!rm().isAllowed(victim.getLocation(), RegionFlag.MOB_DAMAGE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Explosions ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(block -> !rm().isAllowed(block.getLocation(), RegionFlag.EXPLOSIONS));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(block -> !rm().isAllowed(block.getLocation(), RegionFlag.EXPLOSIONS));
+    }
+
+    // ---- Mob Spawn ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
+        if (reason != CreatureSpawnEvent.SpawnReason.NATURAL && reason != CreatureSpawnEvent.SpawnReason.SPAWNER) return;
+        if (!rm().isAllowed(event.getLocation(), RegionFlag.MOB_SPAWN)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Interact ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Block block = event.getClickedBlock();
+        if (block == null) return;
+        if (!INTERACTABLE.contains(block.getType())) return;
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(block.getLocation(), RegionFlag.INTERACT)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode interagir com isso aqui!"));
+        }
+    }
+
+    // ---- Item Drop ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerDropItem(PlayerDropItemEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getPlayer().getLocation(), RegionFlag.ITEM_DROP)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode dropar itens aqui!"));
+        }
+    }
+
+    // ---- Commands ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        if (bypass(player)) return;
+        String msg = event.getMessage().toLowerCase();
+        if (msg.startsWith("/regiao") || msg.startsWith("/regiao ")) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.COMMANDS)) {
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Você não pode usar comandos nesta região!"));
+        }
+    }
+
+    // ---- Fire Spread ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockBurn(BlockBurnEvent event) {
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.FIRE_SPREAD)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockSpread(BlockSpreadEvent event) {
+        if (event.getSource().getType() != Material.FIRE) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.FIRE_SPREAD)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Pistons ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        if (isPistonBlockedByRegion(event.getBlocks())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        if (isPistonBlockedByRegion(event.getBlocks())) event.setCancelled(true);
+    }
+
+    private boolean isPistonBlockedByRegion(List<Block> blocks) {
+        for (Block block : blocks) {
+            if (!rm().isAllowed(block.getLocation(), RegionFlag.PISTONS)) return true;
+        }
+        return false;
+    }
+
+    // ---- Liquid Flow ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockFromTo(BlockFromToEvent event) {
+        Material type = event.getBlock().getType();
+        if (type != Material.WATER && type != Material.LAVA) return;
+        if (!rm().isAllowed(event.getToBlock().getLocation(), RegionFlag.LIQUID_FLOW)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Tree Growth ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onStructureGrow(StructureGrowEvent event) {
+        if (!rm().isAllowed(event.getLocation(), RegionFlag.TREE_GROWTH)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Ender Pearl ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEnderPearlLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
+        if (!(pearl.getShooter() instanceof Player player)) return;
+        if (bypass(player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL)) {
+            event.setCancelled(true);
+            player.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.ENDER_PEARL, 1));
+            player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEnderPearlTeleport(PlayerTeleportEvent event) {
+        if (event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
+        Player player = event.getPlayer();
+        if (bypass(player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL) ||
+            !rm().isAllowed(event.getTo(), RegionFlag.ENDERPEARL)) {
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
+        }
+    }
+
+    // ---- Wind Charge ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onWindChargeLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.WindCharge charge)) return;
+        if (!(charge.getShooter() instanceof Player player)) return;
+        if (bypass(player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.WIND_CHARGE)) {
+            event.setCancelled(true);
+            player.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.WIND_CHARGE, 1));
+            player.sendActionBar(mm.deserialize("<#e22c27>Wind charges estão desativadas nesta região!"));
+        }
+    }
+
+    // ---- Chorus Fruit ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onChorusFruit(PlayerItemConsumeEvent event) {
+        if (event.getItem().getType() != Material.CHORUS_FRUIT) return;
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getPlayer().getLocation(), RegionFlag.CHORUS_FRUIT)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Chorus fruit está desativado nesta região!"));
+        }
+    }
+
+    // ---- Elytra ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onElytraToggle(EntityToggleGlideEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (!event.isGliding()) return;
+        if (bypass(player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.ELYTRA)) {
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Elytra está desativada nesta região!"));
+        }
+    }
+
+    // ---- Hunger ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHunger(FoodLevelChangeEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (event.getFoodLevel() >= player.getFoodLevel()) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.HUNGER)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Item Pickup ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onItemPickup(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (bypass(player)) return;
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.ITEM_PICKUP)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- XP Gain ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onXpGain(PlayerExpChangeEvent event) {
+        if (!rm().isAllowed(event.getPlayer().getLocation(), RegionFlag.XP_GAIN)) {
+            event.setAmount(0);
+        }
+    }
+
+    // ---- Potion Splash ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPotionSplash(PotionSplashEvent event) {
+        if (!rm().isAllowed(event.getEntity().getLocation(), RegionFlag.POTION_SPLASH)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Entity Interact (villagers, item frames) ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityInteract(PlayerInteractEntityEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getRightClicked().getLocation(), RegionFlag.ENTITY_INTERACT)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode interagir com entidades aqui!"));
+        }
+    }
+
+    // ---- Vehicle Place ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onVehiclePlace(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (event.getItem() == null) return;
+        Material mat = event.getItem().getType();
+        if (mat != Material.OAK_BOAT && mat != Material.SPRUCE_BOAT && mat != Material.BIRCH_BOAT &&
+                mat != Material.JUNGLE_BOAT && mat != Material.ACACIA_BOAT && mat != Material.DARK_OAK_BOAT &&
+                mat != Material.MANGROVE_BOAT && mat != Material.CHERRY_BOAT && mat != Material.BAMBOO_RAFT &&
+                mat != Material.MINECART && mat != Material.CHEST_MINECART && mat != Material.HOPPER_MINECART &&
+                mat != Material.TNT_MINECART && mat != Material.FURNACE_MINECART) return;
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getPlayer().getLocation(), RegionFlag.VEHICLE_PLACE)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode colocar veículos aqui!"));
+        }
+    }
+
+    // ---- Bed Use ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBedUse(PlayerBedEnterEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getBed().getLocation(), RegionFlag.BED_USE)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode usar camas nesta região!"));
+        }
+    }
+
+    // ---- Ender Chest ----
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onEnderChest(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Block block = event.getClickedBlock();
+        if (block == null || block.getType() != Material.ENDER_CHEST) return;
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(block.getLocation(), RegionFlag.ENDER_CHEST)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Ender chests estão desativadas nesta região!"));
+        }
+    }
+
+    // ---- Crop Trample ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCropTrample(PlayerInteractEvent event) {
+        if (event.getAction() != Action.PHYSICAL) return;
+        Block block = event.getClickedBlock();
+        if (block == null || block.getType() != Material.FARMLAND) return;
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(block.getLocation(), RegionFlag.CROP_TRAMPLE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Leaf Decay ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onLeafDecay(LeavesDecayEvent event) {
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.LEAF_DECAY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Ice Melt ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onIceMelt(BlockFadeEvent event) {
+        Material type = event.getBlock().getType();
+        if (type != Material.ICE && type != Material.FROSTED_ICE && type != Material.PACKED_ICE) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.ICE_MELT)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Snow Form ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSnowForm(BlockFormEvent event) {
+        if (event.getNewState().getType() != Material.SNOW) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.SNOW_FORM)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Portal Use ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalUse(PlayerPortalEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getPlayer().getLocation(), RegionFlag.PORTAL_USE)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Portais estão desativados nesta região!"));
+        }
+    }
+
+    // ---- Region entry/exit teleport tracker ----
+
+    private void startRegionTracker() {
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                UUID uuid = player.getUniqueId();
+                Set<String> previous = playerRegions.getOrDefault(uuid, Collections.emptySet());
+                Set<String> current = new HashSet<>();
+                for (Region r : rm().getRegionsAt(player.getLocation())) {
+                    current.add(r.getName());
+                }
+
+                for (String name : current) {
+                    if (!previous.contains(name)) {
+                        Region r = rm().getRegion(name);
+                        if (r != null && r.hasEntryTp()) {
+                            Location tp = r.getEntryTpLocation();
+                            if (tp != null) player.teleport(tp);
+                        }
+                    }
+                }
+
+                for (String name : previous) {
+                    if (!current.contains(name)) {
+                        Region r = rm().getRegion(name);
+                        if (r != null && r.hasExitTp()) {
+                            Location tp = r.getExitTpLocation();
+                            if (tp != null) player.teleport(tp);
+                        }
+                    }
+                }
+
+                playerRegions.put(uuid, current);
+            }
+        }, 10L, 10L);
+    }
+}
