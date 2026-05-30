@@ -11,11 +11,10 @@ import org.bukkit.inventory.PlayerInventory;
 public class StaffInvseeGUI implements InventoryHolder {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
-    private final Inventory inventory;
+    private Inventory inventory;
 
-    private StaffInvseeGUI(Inventory inventory) {
-        this.inventory = inventory;
-    }
+    private StaffInvseeGUI() {}
+
 
     @Override
     public Inventory getInventory() {
@@ -23,7 +22,7 @@ public class StaffInvseeGUI implements InventoryHolder {
     }
 
     public static void open(Player staff, Player target) {
-        StaffInvseeGUI holder = new StaffInvseeGUI(null);
+        StaffInvseeGUI holder = new StaffInvseeGUI();
         holder.inventory = Bukkit.createInventory(holder, 54,
                 mm.deserialize("<gray>Invsee: <white>" + target.getName()));
         PlayerInventory inv = target.getInventory();

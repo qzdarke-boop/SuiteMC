@@ -4,12 +4,13 @@ import com.psdk.PSDK;
 
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public class SettingsManager {
 
     private final PSDK plugin;
-    private final Map<UUID, Map<String, Boolean>> cache = new HashMap<>();
+    private final Map<UUID, Map<String, Boolean>> cache = new ConcurrentHashMap<>();
 
     public SettingsManager(PSDK plugin) {
         this.plugin = plugin;
@@ -29,7 +30,7 @@ public class SettingsManager {
     }
 
     public void setSetting(UUID uuid, String setting, boolean value) {
-        cache.computeIfAbsent(uuid, k -> new HashMap<>()).put(setting, value);
+        cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(setting, value);
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "INSERT OR REPLACE INTO player_settings (uuid, setting, value) VALUES (?, ?, ?)")) {
             ps.setString(1, uuid.toString());
@@ -53,7 +54,7 @@ public class SettingsManager {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 boolean val = rs.getInt("value") == 1;
-                cache.computeIfAbsent(uuid, k -> new HashMap<>()).put(setting, val);
+                cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(setting, val);
                 return val;
             }
         } catch (SQLException e) {
@@ -63,7 +64,7 @@ public class SettingsManager {
     }
 
     public void loadPlayer(UUID uuid) {
-        Map<String, Boolean> settings = new HashMap<>();
+        Map<String, Boolean> settings = new ConcurrentHashMap<>();
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "SELECT setting, value FROM player_settings WHERE uuid = ?")) {
             ps.setString(1, uuid.toString());
