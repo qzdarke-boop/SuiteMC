@@ -1,6 +1,7 @@
 package com.psdk.afk;
 
 import com.psdk.PSDK;
+import com.psdk.vip.VipBonus;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -23,11 +24,14 @@ public class AfkManager {
     private static final MiniMessage mm = MiniMessage.miniMessage();
     private static final long FARM_INTERVAL_SECONDS = 60;
 
-    private static final int[] COIN_TIERS = {25, 20, 15, 10, 5};
+    // Tiers em ordem decrescente — primeiro match vence.
+    // Base (sem permissão): 30 coins/min.
+    private static final int[] COIN_TIERS = {250, 200, 150, 100, 75, 50};
     private static final String[] TIER_PERMS = {
-            "psdk.afkcoins25", "psdk.afkcoins20", "psdk.afkcoins15",
-            "psdk.afkcoins10", "psdk.afkcoins5"
+            "psdk.afk.tier5", "psdk.afk.tier4", "psdk.afk.tier3",
+            "psdk.afk.tier2", "psdk.afk.tier1", "psdk.afk.tier0"
     };
+    private static final int COIN_BASE = 30;
 
     private final PSDK plugin;
     private final Set<UUID> afkPlayers = ConcurrentHashMap.newKeySet();
@@ -83,7 +87,7 @@ public class AfkManager {
         for (int i = 0; i < TIER_PERMS.length; i++) {
             if (player.hasPermission(TIER_PERMS[i])) return COIN_TIERS[i];
         }
-        return 1;
+        return COIN_BASE;
     }
 
     private void startFarmTask() {
@@ -96,19 +100,19 @@ public class AfkManager {
                     if (!isInAfkWorld(player)) continue;
 
                     int elapsed = secondsElapsed.getOrDefault(uuid, 0) + 1;
-                    int coins = getCoinsPerCycle(player);
+                    int baseCoins = getCoinsPerCycle(player);
+                    int vipBonus = VipBonus.getBonusCoins(player);
+                    int coins = baseCoins + vipBonus;
                     int remaining = (int) (FARM_INTERVAL_SECONDS - (elapsed % FARM_INTERVAL_SECONDS));
 
+                    String plural = (coins > 1 ? "s" : "");
                     if (elapsed % FARM_INTERVAL_SECONDS == 0) {
                         plugin.getEconomyManager().addCoins(uuid, player.getName(), coins);
                         player.sendActionBar(mm.deserialize(
-                                "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>" + coins +
-                                " coin" + (coins > 1 ? "s" : "") + "<#a4a4a4>]"));
+                                "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>" + coins + " coin" + plural + "<#a4a4a4>]"));
                     } else {
                         player.sendActionBar(mm.deserialize(
-                                "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>" + coins +
-                                " coin" + (coins > 1 ? "s" : "") +
-                                " em " + remaining + "s<#a4a4a4>]"));
+                                "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>" + coins + " coin" + plural + " em " + remaining + "s<#a4a4a4>]"));
                     }
 
                     secondsElapsed.put(uuid, elapsed);
@@ -117,8 +121,16 @@ public class AfkManager {
         }.runTaskTimer(plugin, 20L, 20L);
     }
 
-    public static boolean isInAfkWorld(Player player) {
-        return player.getWorld().getName().equalsIgnoreCase(AFK_WORLD);
+    /**
+     * Verifica se o jogador está no mundo de AFK. Considera tanto o mundo cujo
+     * nome é {@code "afk"} quanto o mundo do spawn AFK configurado — assim o farm
+     * funciona independentemente do nome real do mundo no servidor.
+     */
+    public boolean isInAfkWorld(Player player) {
+        World world = player.getWorld();
+        if (world.getName().equalsIgnoreCase(AFK_WORLD)) return true;
+        return afkSpawn != null && afkSpawn.getWorld() != null
+                && world.equals(afkSpawn.getWorld());
     }
 
     private void loadAfkSpawn() {

@@ -23,7 +23,7 @@ public class TopsCommand implements CommandExecutor {
             sender.sendMessage(mm.deserialize("<color:#FF0000>Apenas jogadores."));
             return true;
         }
-        TopsGUI.open(player, 0);
+        TopsGUI.open(player);
         return true;
     }
 }

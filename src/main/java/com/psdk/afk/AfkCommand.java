@@ -23,16 +23,16 @@ public class AfkCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse comando é apenas para jogadores."));
-            return true;
-        }
-
-        if (plugin.getCombatManager().isInCombat(player)) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você está em combate! Aguarde sair do combate."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é apenas para jogadores."));
             return true;
         }
 
         AfkManager afkManager = plugin.getAfkManager();
+
+        if (plugin.getCombatManager().isInCombat(player)) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você está em combate! Aguarde sair do combate."));
+            return true;
+        }
 
         if (afkManager.isAfk(player)) {
             player.sendMessage(mm.deserialize("<#a4a4a4>Você já está AFK!"));
@@ -41,13 +41,13 @@ public class AfkCommand implements CommandExecutor {
 
         Location afkSpawn = afkManager.getAfkSpawn();
         if (afkSpawn == null) {
-            player.sendMessage(mm.deserialize("<#e22c27>O local AFK ainda não foi definido."));
+            player.sendMessage(mm.deserialize("<#FF0000>O local AFK ainda não foi definido."));
             return true;
         }
 
         final Location startPos = player.getLocation().clone();
         player.sendActionBar(mm.deserialize("<#fcc850>Teleportando em <#dea114><bold>3</bold>s"));
-        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
+        player.playSound(player.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1.0f, 1.0f);
 
         new BukkitRunnable() {
             int seconds = 2;

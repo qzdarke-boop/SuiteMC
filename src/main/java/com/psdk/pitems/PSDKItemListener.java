@@ -1,42 +1,48 @@
 package com.psdk.pitems;
 
 import com.psdk.PSDK;
-import com.psdk.pitems.PSDKItems;
+import com.psdk.thepit.BlockMineListener;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.Sound;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Queue;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PSDKItemListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
-    private static final BlockFace[] FACES = {
-            BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
-    };
-    private static final int VEIN_MAX = 64;
+
+    /** Duração das teias da TRAP, em ticks (7 segundos). */
+    private static final long TRAP_WEB_TICKS = 140L;
 
     private final PSDK plugin;
+    private final NamespacedKey keyTrapProjectile;
+    /** Locais das teias da TRAP ainda ativas — não podem ser quebradas. */
+    private final java.util.Set<org.bukkit.Location> trapWebs = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public PSDKItemListener(PSDK plugin) {
         this.plugin = plugin;
+        this.keyTrapProjectile = new NamespacedKey(plugin, "trap_projectile");
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -70,7 +76,7 @@ public class PSDKItemListener implements Listener {
             player.getInventory().setItem(slot, null);
         }
 
-        player.sendMessage(mm.deserialize("<#e22c27>Você usou seu totem infernal! <#e22c27>Usos restantes: <#10fc46>" + Math.max(uses, 0)));
+        player.sendMessage(mm.deserialize("<#FF0000>Você usou seu totem infernal! <#FF0000>Usos restantes: <#10fc46>" + Math.max(uses, 0)));
     }
 
     private EquipmentSlot findTotemSlot(Player player) {
@@ -91,48 +97,44 @@ public class PSDKItemListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
+
+        // Teia da TRAP é INQUEBRÁVEL enquanto ativa (prende o jogador pelos 7s).
+        if (event.getBlock().getType() == Material.COBWEB
+                && trapWebs.contains(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            return;
+        }
+
         ItemStack tool = player.getInventory().getItemInMainHand();
 
         String typeId = PSDKItems.getItemTypeId(tool);
-        if (!"Picareta_Lendaria".equals(typeId)) return;
+        if (!"Picareta_Infernal".equals(typeId)) return;
 
         Block broken = event.getBlock();
-        if (!isOre(broken.getType())) return;
+        // Captura o material ANTES de qualquer quebra (depois vira AR e o bônus se perde).
+        Material oreMaterial = broken.getType();
+        if (!isOre(oreMaterial)) return;
+        event.setDropItems(false);   // dá COINS no lugar do drop físico (senão era coin + minério = exploit)
 
         if (PSDKItems.isExpired(tool)) {
             event.setCancelled(true);
             player.getInventory().setItemInMainHand(null);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Sua <gradient:#55ffff:#00AAAA>Picareta Lendaria</gradient> <#e22c27>expirou!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Sua <gradient:#FF4500:#FF0000:#8B0000>Picareta Infernal</gradient> <#FF0000>expirou!"));
             return;
         }
 
-        Material oreMaterial = broken.getType();
-        Set<Block> vein = findVein(broken, oreMaterial);
+        // Sem vein mining: quebra apenas o bloco clicado (o evento segue seu fluxo normal).
+        int fortuneLevel = tool.getEnchantmentLevel(Enchantment.FORTUNE);
+        double fortuneBonus = switch (fortuneLevel) {
+            case 1 -> 2; case 2 -> 5; case 3 -> 10; case 4 -> 18; case 5 -> 25; default -> 0;
+        };
 
-        event.setCancelled(true);
-
-        for (Block b : vein) {
-            b.breakNaturally(tool);
-            b.getWorld().playSound(b.getLocation(), Sound.BLOCK_STONE_BREAK, 0.5f, 1.0f);
+        BlockMineListener.MineableBlock mineData = BlockMineListener.MINEABLE.get(oreMaterial);
+        if (mineData != null) {
+            double totalCoins = (mineData.coins() + fortuneBonus) * 1.3;
+            plugin.getEconomyManager().addCoins(player.getUniqueId(), player.getName(), totalCoins);
+            player.sendMessage(mm.deserialize("<#FF4500><bold>+</bold>" + String.format("%.0f", totalCoins) + " coins <#848c94>(x1.3 Picareta Infernal)"));
         }
-    }
-
-    private Set<Block> findVein(Block start, Material material) {
-        Set<Block> visited = new HashSet<>();
-        Queue<Block> queue = new ArrayDeque<>();
-        queue.add(start);
-        visited.add(start);
-
-        while (!queue.isEmpty() && visited.size() < VEIN_MAX) {
-            Block current = queue.poll();
-            for (BlockFace face : FACES) {
-                Block neighbor = current.getRelative(face);
-                if (neighbor.getType() == material && visited.add(neighbor)) {
-                    queue.add(neighbor);
-                }
-            }
-        }
-        return visited;
     }
 
     private boolean isOre(Material material) {
@@ -151,7 +153,7 @@ public class PSDKItemListener implements Listener {
             event.setCancelled(true);
             int slot = player.getInventory().first(item);
             if (slot >= 0) player.getInventory().setItem(slot, null);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Sua <gradient:#FFD700:#FF8C00>Mega Apple</gradient> <#e22c27>expirou!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Sua <gradient:#FFD700:#FF8C00>Maçã de Netherite</gradient> <#FF0000>expirou!"));
             return;
         }
 
@@ -175,5 +177,61 @@ public class PSDKItemListener implements Listener {
         player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 12000, 0));
 
         player.sendMessage(mm.deserialize("<#FFD700>Maçã de netherite consumida! Boa sorte!"));
+    }
+
+    // ==================== TRAP (bola de neve que gera teias) ====================
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrapLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof Snowball snowball)) return;
+        // O item arremessado carrega o PDC do item personalizado (vanilla ou Nexo).
+        if (!"TRAP".equals(PSDKItems.getItemTypeId(snowball.getItem()))) return;
+        // Marca o projétil para identificá-lo no impacto.
+        snowball.getPersistentDataContainer().set(keyTrapProjectile, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrapHit(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof Snowball snowball)) return;
+        if (!snowball.getPersistentDataContainer().has(keyTrapProjectile, PersistentDataType.BYTE)) return;
+
+        // Centro da armadilha: o bloco de AR adjacente à face atingida (ou onde o
+        // projétil parou). Assim a teia nasce no espaço livre, não dentro do bloco.
+        Block center;
+        if (event.getHitBlock() != null && event.getHitBlockFace() != null) {
+            center = event.getHitBlock().getRelative(event.getHitBlockFace());
+        } else {
+            center = snowball.getLocation().getBlock();
+        }
+
+        placeWebTrap(center);
+    }
+
+    /**
+     * Cria um quadrado 3x3 de teias no plano horizontal em volta de {@code center}.
+     * Só substitui blocos de AR — paredes/blocos existentes ficam intactos ("do
+     * tamanho que conseguir") — e remove as teias colocadas após 7 segundos.
+     */
+    private void placeWebTrap(Block center) {
+        List<Block> placed = new ArrayList<>(9);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                Block b = center.getRelative(dx, 0, dz);
+                if (b.getType().isAir()) {
+                    b.setType(Material.COBWEB, false);
+                    trapWebs.add(b.getLocation());   // marca a teia como inquebrável
+                    placed.add(b);
+                }
+            }
+        }
+        if (placed.isEmpty()) return;
+
+        // Remove apenas as teias que nós colocamos e que ainda forem teia.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Block b : placed) {
+                trapWebs.remove(b.getLocation());   // volta a poder quebrar
+                if (b.getType() == Material.COBWEB) b.setType(Material.AIR, false);
+            }
+        }, TRAP_WEB_TICKS);
     }
 }

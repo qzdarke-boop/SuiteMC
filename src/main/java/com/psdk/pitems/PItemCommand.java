@@ -1,7 +1,6 @@
 package com.psdk.pitems;
 
 import com.psdk.PSDK;
-import com.psdk.pitems.PSDKItems;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -11,7 +10,6 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,18 +29,18 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.pitem")) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Voce nao tem permissao para isso!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Voce nao tem permissao para isso!"));
             return true;
         }
 
         if (args.length < 3) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#fcc850>Uso: /pitem <jogador> <item> <tempo>"));
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /pitem <jogador> <item> <tempo>"));
             return true;
         }
 
         Player target = Bukkit.getPlayer(args[0]);
         if (target == null) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Jogador nao encontrado!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Jogador nao encontrado!"));
             return true;
         }
 
@@ -51,29 +49,45 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
 
         long duration = PSDKItems.parseTime(timeArg);
         if (duration <= 0) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Tempo invalido! Exemplos: 10d, 5h, 1d12h"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Tempo invalido! Exemplos: 10d, 5h, 1d12h"));
             return true;
         }
 
         ItemStack item;
 
+        // nexo:<id>  →  cria item Nexo puro sem tipo registrado no enum
         if (itemArg.startsWith("nexo:")) {
             String nexoId = itemArg.substring(5);
             item = tryCreateNexoRaw(nexoId, duration);
             if (item == null) {
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Item Nexo <#fcc850>" + nexoId + " <#e22c27>nao encontrado!"));
+                sender.sendMessage(mm.deserialize("<#FF0000>Item Nexo <#fcc850>" + nexoId + " <#FF0000>nao encontrado!"));
                 return true;
             }
         } else {
+            // Tenta encontrar o tipo registrado; suporta tanto o id exato
+            // quanto o nexoId diretamente (ex.: "picareta_infernal")
             PSDKItems.ItemType type = PSDKItems.ItemType.fromId(itemArg);
+
+            // Se não achou pelo id canônico, tenta pelo nexoId de cada tipo
             if (type == null) {
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#e22c27>Item <#fcc850>" + itemArg + " <#e22c27>nao encontrado!"));
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#a4a4a4>Itens disponiveis: " +
-                        Arrays.stream(PSDKItems.ItemType.values())
-                                .map(PSDKItems.ItemType::getId)
-                                .collect(Collectors.joining(", "))));
+                for (PSDKItems.ItemType t : PSDKItems.ItemType.values()) {
+                    if (t.getNexoId() != null && t.getNexoId().equalsIgnoreCase(itemArg)) {
+                        type = t;
+                        break;
+                    }
+                }
+            }
+
+            if (type == null) {
+                sender.sendMessage(mm.deserialize("<#FF0000>Item <#fcc850>" + itemArg + " <#FF0000>nao encontrado!"));
+                sender.sendMessage(mm.deserialize("<#a4a4a4>Itens disponiveis: " + Arrays.stream(PSDKItems.ItemType.values())
+                        .map(PSDKItems.ItemType::getId)
+                        .collect(Collectors.joining(", "))));
                 return true;
             }
+
+            // PSDKItems.create() já chama tryCreateFromNexo() internamente
+            // e aplica lore, PDC e enchants corretamente.
             item = PSDKItems.create(type, duration);
         }
 
@@ -82,33 +96,37 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
             for (ItemStack drop : overflow.values()) {
                 target.getWorld().dropItemNaturally(target.getLocation(), drop);
             }
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#fcc850>Inventario cheio, item dropado no chao!"));
+            sender.sendMessage(mm.deserialize("<#fcc850>Inventario cheio, item dropado no chao!"));
         }
 
-        sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Items<#a4a4a4>] <#10fc46>Item <#fcc850>" + itemArg +
-                " <#10fc46>dado para <#fcc850>" + target.getName() + " <#10fc46>com duracao de <#fcc850>" + timeArg + "<#10fc46>!"));
+        sender.sendMessage(mm.deserialize("<#10fc46>Item <#fcc850>" + itemArg + " <#10fc46>dado para <#fcc850>" + target.getName() + " <#10fc46>com duracao de <#fcc850>" + timeArg + "<#10fc46>!"));
         return true;
     }
 
+    /**
+     * Cria um item Nexo "puro" (sem tipo registrado no enum) e grava
+     * apenas o keyItemType e keyExpireTime no PDC para que o expire-task
+     * consiga removê-lo quando o tempo acabar.
+     */
     private ItemStack tryCreateNexoRaw(String nexoId, long durationMillis) {
         try {
-            Class<?> nexoItems = Class.forName("com.nexomc.nexo.api.NexoItems");
-            Method exists = nexoItems.getMethod("exists", String.class);
-            if (!(boolean) exists.invoke(null, nexoId)) return null;
-            Method itemFromId = nexoItems.getMethod("itemFromId", String.class);
-            Object builder = itemFromId.invoke(null, nexoId);
-            if (builder == null) return null;
-            Method build = builder.getClass().getMethod("build");
-            ItemStack item = (ItemStack) build.invoke(builder);
-            if (item == null) return null;
+            ItemStack result = PSDKItems.buildNexoItem(nexoId);
+            if (result == null) return null;
 
-            var meta = item.getItemMeta();
+            var meta = result.getItemMeta();
             if (meta != null) {
-                meta.getPersistentDataContainer().set(PSDKItems.getKeyItemType(), org.bukkit.persistence.PersistentDataType.STRING, "nexo:" + nexoId);
-                meta.getPersistentDataContainer().set(PSDKItems.getKeyExpireTime(), org.bukkit.persistence.PersistentDataType.LONG, System.currentTimeMillis() + durationMillis);
-                item.setItemMeta(meta);
+                meta.getPersistentDataContainer().set(
+                        PSDKItems.getKeyItemType(),
+                        org.bukkit.persistence.PersistentDataType.STRING,
+                        "nexo:" + nexoId);
+                meta.getPersistentDataContainer().set(
+                        PSDKItems.getKeyExpireTime(),
+                        org.bukkit.persistence.PersistentDataType.LONG,
+                        System.currentTimeMillis() + durationMillis);
+                result.setItemMeta(meta);
             }
-            return item;
+            return result;
+
         } catch (Exception ignored) {
             return null;
         }

@@ -22,7 +22,7 @@ public class ChatClearCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.chatclear")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão para limpar o chat!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para limpar o chat!"));
             return true;
         }
 
@@ -37,7 +37,7 @@ public class ChatClearCommand implements CommandExecutor {
         }
 
         Bukkit.broadcast(mm.deserialize(" "));
-        Bukkit.broadcast(mm.deserialize("<#00FF00>O chat foi limpo por: " + adminDisplay));
+        Bukkit.broadcast(mm.deserialize("<#00FF00>O chat foi limpo por:<reset> " + adminDisplay));
         Bukkit.broadcast(mm.deserialize(" "));
         return true;
     }

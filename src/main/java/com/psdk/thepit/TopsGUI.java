@@ -1,17 +1,20 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
+import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
+import org.jetbrains.annotations.NotNull;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,106 +22,149 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 
-public class TopsGUI implements InventoryHolder {
+/**
+ * Menu de tops do The Pit.
+ *
+ * <p>Cada categoria é um único item cujo lore exibe o ranking top-10 (linha por
+ * posição, negrito nos três primeiros e "Vago" nas posições não preenchidas).</p>
+ */
+public final class TopsGUI implements InventoryHolder {
 
-    public enum TopType { KILLS, DEATHS, LEVEL, COINS, BLOCKS_BROKEN, BLOCKS_PLACED }
+    private static final MiniMessage MM = MiniMessage.miniMessage();
+    private static final int TOP_LIMIT = 10;
+    private static final int INV_SIZE = 27;
 
-    private static final MiniMessage mm = MiniMessage.miniMessage();
-    private static final TopType[] TYPES = TopType.values();
+    /** Slots onde as categorias são posicionadas (uma por categoria). */
+    private static final int[] CATEGORY_SLOTS = {10, 11, 12, 13, 14, 15, 16};
+    public static final int CLOSE_SLOT = 22;
 
-    private Inventory inventory;
-    private TopType currentType = TopType.KILLS;
-    private int page;
+    /** Categorias disponíveis. Tabela/coluna são constantes internas (sem injeção). */
+    public enum TopType {
+        KILLS(Material.DIAMOND_SWORD, "<#ff5555>", "Kills", "abates", "player_data", "kills"),
+        DEATHS(Material.WITHER_SKELETON_SKULL, "<#a4a4a4>", "Deaths", "mortes", "player_data", "deaths"),
+        LEVEL(Material.EXPERIENCE_BOTTLE, "<#10fc46>", "Level", "nível", "player_data", "level"),
+        COINS(Material.GOLD_INGOT, "<#fcc850>", "Coins", "coins", "player_economy", "coins"),
+        TOKENS(Material.SUNFLOWER, "<#efa600>", "Tokens", "tokens", "player_economy", "tokens"),
+        BLOCKS_BROKEN(Material.DIAMOND_PICKAXE, "<#55ffff>", "Blocos Quebrados", "blocos quebrados", "player_data", "blocks_broken"),
+        BLOCKS_PLACED(Material.BRICKS, "<#efa600>", "Blocos Colocados", "blocos colocados", "player_data", "blocks_placed");
 
-    private TopsGUI() {}
+        private final Material icon;
+        private final String color;
+        private final String displayName;
+        private final String subtitle;
+        private final String table;
+        private final String column;
+
+        TopType(Material icon, String color, String displayName, String subtitle, String table, String column) {
+            this.icon = icon;
+            this.color = color;
+            this.displayName = displayName;
+            this.subtitle = subtitle;
+            this.table = table;
+            this.column = column;
+        }
+
+        public Material getIcon() { return icon; }
+        public String getColor() { return color; }
+        public String getDisplayName() { return displayName; }
+        public String getSubtitle() { return subtitle; }
+    }
+
+    private final Inventory inventory;
+
+    private TopsGUI() {
+        this.inventory = Bukkit.createInventory(this, INV_SIZE, MM.deserialize("<gray>Top Jogadores"));
+    }
 
     @Override
-    public Inventory getInventory() {
+    public @NotNull Inventory getInventory() {
         return inventory;
     }
 
-    public TopType getCurrentType() { return currentType; }
-    public int getPage() { return page; }
-
-    public static void open(Player player, int page) {
-        open(player, TopType.KILLS, page);
-    }
-
-    public static void open(Player player, TopType type, int page) {
+    public static void open(@NotNull Player player) {
         TopsGUI holder = new TopsGUI();
-        holder.currentType = type;
-        holder.page = page;
-        holder.inventory = Bukkit.createInventory(holder, 54,
-                mm.deserialize("<gray>Top Jogadores - " + label(type)));
 
-        List<TopEntry> entries = fetchTop(type, 100);
-        int perPage = 28;
-        int start = page * perPage;
-        int end = Math.min(start + perPage, entries.size());
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
-
-        for (int i = start; i < end && (i - start) < slots.length; i++) {
-            TopEntry e = entries.get(i);
-            int rank = i + 1;
-            holder.inventory.setItem(slots[i - start], skull(e.name(), "<#fcc850>#" + rank + " <white>" + e.name(),
-                    List.of("<gray>Valor: <#dea114>" + formatValue(type, e.value()))));
+        TopType[] types = TopType.values();
+        for (int i = 0; i < types.length && i < CATEGORY_SLOTS.length; i++) {
+            holder.inventory.setItem(CATEGORY_SLOTS[i], build(types[i]));
         }
-
-        int typeIdx = type.ordinal();
-        if (typeIdx > 0) {
-            TopType prev = TYPES[typeIdx - 1];
-            holder.inventory.setItem(45, item(Material.ARROW, "<yellow>← " + label(prev), List.of()));
-        }
-        if (typeIdx < TYPES.length - 1) {
-            TopType next = TYPES[typeIdx + 1];
-            holder.inventory.setItem(53, item(Material.ARROW, "<yellow>" + label(next) + " →", List.of()));
-        }
-        if (page > 0) {
-            holder.inventory.setItem(48, item(Material.SPECTRAL_ARROW, "<yellow>Página anterior", List.of()));
-        }
-        if (end < entries.size()) {
-            holder.inventory.setItem(50, item(Material.SPECTRAL_ARROW, "<yellow>Próxima página", List.of()));
-        }
-        holder.inventory.setItem(49, item(Material.BARRIER, "<red>Fechar", List.of()));
+        holder.inventory.setItem(CLOSE_SLOT, closeButton());
 
         player.openInventory(holder.inventory);
     }
 
-    private static String label(TopType type) {
-        return switch (type) {
-            case KILLS -> "Kills";
-            case DEATHS -> "Deaths";
-            case LEVEL -> "Level";
-            case COINS -> "Coins";
-            case BLOCKS_BROKEN -> "Blocos Quebrados";
-            case BLOCKS_PLACED -> "Blocos Colocados";
-        };
+    // ==================== Construção dos itens ====================
+
+    private static @NotNull ItemStack build(@NotNull TopType category) {
+        ItemStack item = new ItemStack(category.getIcon());
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return item;
+        }
+
+        meta.displayName(MM.deserialize("<!italic>" + category.getColor() + "<bold>" + category.getDisplayName()));
+
+        List<Component> lore = new ArrayList<>();
+        lore.add(MM.deserialize("<!italic><#848c94>Veja abaixo os destaques"));
+        lore.add(MM.deserialize("<!italic><#848c94>da categoria <#cbd1d7>" + category.getSubtitle() + "."));
+        lore.add(Component.empty());
+
+        List<TopEntry> entries = fetchTop(category);
+        for (int i = 1; i <= TOP_LIMIT; i++) {
+            if (i <= entries.size()) {
+                TopEntry entry = entries.get(i - 1);
+                lore.add(buildRankLine(i, playerTag(entry.name()), formatValue(entry.value())));
+            } else {
+                lore.add(buildEmptyLine(i));
+            }
+        }
+
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
     }
 
-    private static String formatValue(TopType type, double value) {
-        if (type == TopType.COINS) return String.format("%,.0f", value);
-        return String.format("%,.0f", value);
+    private static @NotNull ItemStack closeButton() {
+        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(MM.deserialize("<!italic><red>Fechar"));
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
-    private record TopEntry(String name, double value) {}
+    private static @NotNull Component buildRankLine(int position, @NotNull String playerTag, @NotNull String value) {
+        if (position <= 3) {
+            return MM.deserialize("<!italic><bold><#848c94>" + position + "<!italic>º</bold> <white>" + playerTag
+                    + "<#cbd1d7>: " + value);
+        }
+        return MM.deserialize("<!italic><#848c94>" + position + "º <white>" + playerTag + "<#cbd1d7>: " + value);
+    }
 
-    private static List<TopEntry> fetchTop(TopType type, int limit) {
+    private static @NotNull Component buildEmptyLine(int position) {
+        if (position <= 3) {
+            return MM.deserialize("<!italic><bold><#848c94>" + position + "º</bold> <#848c94>Vago");
+        }
+        return MM.deserialize("<!italic><#848c94>" + position + "º <#848c94>Vago");
+    }
+
+    // ==================== Dados ====================
+
+    private record TopEntry(@NotNull String name, double value) {}
+
+    private static @NotNull List<TopEntry> fetchTop(@NotNull TopType type) {
         PSDK plugin = PSDK.getInstance();
-        String sql = switch (type) {
-            case KILLS -> "SELECT name, kills AS v FROM player_data ORDER BY kills DESC LIMIT ?";
-            case DEATHS -> "SELECT name, deaths AS v FROM player_data ORDER BY deaths DESC LIMIT ?";
-            case LEVEL -> "SELECT name, level AS v FROM player_data ORDER BY level DESC LIMIT ?";
-            case BLOCKS_BROKEN -> "SELECT name, blocks_broken AS v FROM player_data ORDER BY blocks_broken DESC LIMIT ?";
-            case BLOCKS_PLACED -> "SELECT name, blocks_placed AS v FROM player_data ORDER BY blocks_placed DESC LIMIT ?";
-            case COINS -> "SELECT name, coins AS v FROM player_economy ORDER BY coins DESC LIMIT ?";
-        };
+        String sql = "SELECT name, " + type.column + " AS v FROM " + type.table
+                + " ORDER BY " + type.column + " DESC LIMIT ?";
         List<TopEntry> list = new ArrayList<>();
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
-            ps.setInt(1, limit);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                list.add(new TopEntry(rs.getString("name"), rs.getDouble("v")));
+            ps.setInt(1, TOP_LIMIT);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String name = rs.getString("name");
+                    list.add(new TopEntry(name != null ? name : "Desconhecido", rs.getDouble("v")));
+                }
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar top " + type, e);
@@ -126,22 +172,33 @@ public class TopsGUI implements InventoryHolder {
         return list;
     }
 
-    private static ItemStack item(Material mat, String name, List<String> lore) {
-        ItemStack stack = new ItemStack(mat);
-        ItemMeta meta = stack.getItemMeta();
-        meta.displayName(mm.deserialize(name));
-        meta.lore(lore.stream().map(mm::deserialize).toList());
-        stack.setItemMeta(meta);
-        return stack;
+    // ==================== Formatação ====================
+
+    private static @NotNull String formatValue(double value) {
+        return String.format("%,d", (long) value).replace(",", ".");
     }
 
-    private static ItemStack skull(String owner, String name, List<String> lore) {
-        ItemStack stack = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) stack.getItemMeta();
-        meta.setOwningPlayer(Bukkit.getOfflinePlayer(owner));
-        meta.displayName(mm.deserialize(name));
-        meta.lore(lore.stream().map(mm::deserialize).toList());
-        stack.setItemMeta(meta);
-        return stack;
+    private static @NotNull String playerTag(@NotNull String name) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            return name;
+        }
+
+        OfflinePlayer player = Bukkit.getOfflinePlayer(name);
+        String prefix = PlaceholderAPI.setPlaceholders(player, "%luckperms_prefix%");
+        String suffix = PlaceholderAPI.setPlaceholders(player, "%luckperms_suffix%");
+        if (prefix == null) prefix = "";
+        if (suffix == null) suffix = "";
+
+        String raw = prefix + name + suffix;
+        try {
+            Component component = LegacyComponentSerializer.legacyAmpersand()
+                    .deserialize(raw.replace('§', '&'));
+            return MM.serialize(component)
+                    .replace("\\<", "<")
+                    .replace("\\>", ">")
+                    .replace("\\/", "/");
+        } catch (Exception ignored) {
+            return name;
+        }
     }
 }

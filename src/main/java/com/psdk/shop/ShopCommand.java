@@ -1,7 +1,6 @@
 package com.psdk.shop;
 
 import com.psdk.PSDK;
-import com.psdk.shop.ShopGUI;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -21,7 +20,7 @@ public class ShopCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse comando é apenas para jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é apenas para jogadores."));
             return true;
         }
         plugin.getShopGUIListener().trackOpen(player.getUniqueId());

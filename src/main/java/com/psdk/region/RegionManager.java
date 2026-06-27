@@ -1,8 +1,6 @@
 package com.psdk.region;
 
 import com.psdk.PSDK;
-import com.psdk.region.Region;
-import com.psdk.region.RegionFlag;
 import org.bukkit.Location;
 
 import java.sql.*;

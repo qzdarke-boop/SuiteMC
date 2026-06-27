@@ -53,9 +53,11 @@ public class PSDKItemExpireTask extends BukkitRunnable {
                 player.getInventory().setItem(i, null);
 
                 if (displayName != null) {
-                    player.sendMessage(mm.deserialize("<#e22c27>Seu item ").append(displayName).append(mm.deserialize(" <#e22c27>expirou!")));
+                    player.sendMessage(mm.deserialize("<#FF0000>Seu item ")
+                            .append(displayName)
+                            .append(mm.deserialize("<#FF0000> expirou!")));
                 } else {
-                    player.sendMessage(mm.deserialize("<#e22c27>Seu item expirou!"));
+                    player.sendMessage(mm.deserialize("<#FF0000>Seu item expirou!"));
                 }
                 continue;
             }

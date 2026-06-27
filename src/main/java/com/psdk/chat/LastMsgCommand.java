@@ -24,18 +24,18 @@ public class LastMsgCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.lastmsg")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Sem permissão!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Sem permissão!"));
             return true;
         }
 
         if (args.length < 1) {
-            sender.sendMessage(mm.deserialize("<#FF2424>Uso: /lastmsg <jogador>"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Uso: /lastmsg <jogador>"));
             return true;
         }
 
         Player target = Bukkit.getPlayer(args[0]);
         if (target == null) {
-            sender.sendMessage(mm.deserialize("<#FF2424>Jogador não encontrado."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado."));
             return true;
         }
 

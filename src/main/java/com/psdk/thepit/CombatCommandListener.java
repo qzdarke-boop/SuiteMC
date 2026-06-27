@@ -8,8 +8,6 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 
-import java.util.List;
-
 public class CombatCommandListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();

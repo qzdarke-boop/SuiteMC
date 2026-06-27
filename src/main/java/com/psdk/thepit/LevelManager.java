@@ -2,7 +2,7 @@ package com.psdk.thepit;
 
 import com.psdk.PSDK;
 import com.psdk.economy.EconomyManager;
-import com.psdk.thepit.PlayerData;
+import com.psdk.vip.VipBonus;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -11,9 +11,9 @@ public class LevelManager {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
-    public static final int KILL_COINS_REWARD = 150;
-    public static final int LEVEL_REWARD_BASE = 100;
-    public static final int LEVEL_REWARD_STEP = 500;
+    public static final int KILL_COINS_REWARD = 75;
+    public static final int LEVEL_REWARD_BASE = 25;
+    public static final int LEVEL_REWARD_STEP = 25;
     public static final int MAX_LEVEL = 100;
     public static final int BAR_LENGTH = 10;
 
@@ -71,9 +71,11 @@ public class LevelManager {
         if (newLevel != data.getLevel()) data.setLevel(newLevel);
 
         EconomyManager eco = plugin.getEconomyManager();
-        eco.addCoins(killer.getUniqueId(), killer.getName(), KILL_COINS_REWARD);
+        int vipBonus = VipBonus.getBonusCoins(killer);
+        int totalKillReward = KILL_COINS_REWARD + vipBonus;
+        eco.addCoins(killer.getUniqueId(), killer.getName(), totalKillReward);
 
-        killer.sendMessage(mm.deserialize("<#fcc850>+" + KILL_COINS_REWARD + " coins"));
+        killer.sendMessage(mm.deserialize("<#fcc850>+" + totalKillReward + " coins"));
 
         if (newLevel > oldLevel) {
             int reward = LEVEL_REWARD_BASE + ((newLevel - 1) * LEVEL_REWARD_STEP);
@@ -81,8 +83,8 @@ public class LevelManager {
 
             killer.sendMessage(mm.deserialize("<#fcc850>Você subiu de level! <bold>GG!"));
             killer.sendMessage(mm.deserialize(
-                    "<#a4a4a4>Agora você é Level <#e22c27>" + newLevel +
-                    " <#a4a4a4>| <#efa600>Você recebeu +" + reward + " coins de recompensa!"));
+                    "<#a4a4a4>Agora você é Level <#e22c27>" + newLevel
+                    + " <#a4a4a4>| <#efa600>Você recebeu +" + reward + " coins de recompensa!"));
             killer.playSound(killer.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         }
     }

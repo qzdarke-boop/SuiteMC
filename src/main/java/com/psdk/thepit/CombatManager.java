@@ -15,7 +15,7 @@ public class CombatManager {
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
     public static final long COMBAT_DURATION_MS       = 15_000L;
-    public static final long COMBAT_QUIT_KILL_MS      = 60_000L;
+    public static final long COMBAT_QUIT_KILL_MS      = COMBAT_DURATION_MS;
     public static final long FREE_DISPLAY_DURATION_MS = 3_000L;
 
     private final PSDK plugin;
@@ -71,7 +71,8 @@ public class CombatManager {
 
                     if (remaining > 0) {
                         long seg = (long) Math.ceil(remaining / 1000.0);
-                        p.sendActionBar(mm.deserialize("<#e22c27>Você está em combate! Aguarde <bold>" + seg + "</bold>s"));
+                        p.sendActionBar(mm.deserialize(
+                                "<#e22c27>Você está em combate! Aguarde <bold>" + seg + "</bold>s"));
                         freeUntil.put(id, now + FREE_DISPLAY_DURATION_MS);
                     } else if (freeUntil.containsKey(id)) {
                         long until = freeUntil.get(id);

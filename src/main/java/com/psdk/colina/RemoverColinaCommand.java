@@ -19,11 +19,11 @@ public class RemoverColinaCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.removercolina")) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Sem permissao."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Sem permissao."));
             return true;
         }
         plugin.getColinaManager().remove();
-        sender.sendMessage(mm.deserialize("<#e22c27>✔ Colina removida com sucesso!"));
+        sender.sendMessage(mm.deserialize("<#10fc46>Colina removida com sucesso!"));
         return true;
     }
 }

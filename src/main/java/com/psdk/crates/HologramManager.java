@@ -1,7 +1,6 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
-import com.psdk.crates.Crate;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.BlockDisplay;
@@ -45,6 +44,12 @@ public class HologramManager {
         Location loc = crate.getLocal();
         if (loc == null || loc.getWorld() == null) return;
 
+        // CRÍTICO: garante o chunk carregado ANTES de procurar as entidades salvas.
+        // No onEnable o chunk pode não estar carregado e getEntity(uuid) retornaria null,
+        // fazendo o código spawnar entidades NOVAS e deixar as antigas órfãs (acumulando
+        // Interactions empilhadas a cada restart -> clique na órfã não abre nada).
+        if (!loc.getChunk().isLoaded()) loc.getChunk().load();
+
         String bdUUID = crate.getBlockDisplayUUID();
         String intUUID = crate.getInteractionUUID();
 
@@ -65,6 +70,10 @@ public class HologramManager {
             }
         }
 
+        // Remove qualquer holograma/hitbox órfão acumulado no local (de restarts antigos)
+        // antes de criar um novo conjunto, evitando entidades duplicadas empilhadas.
+        cleanupStrayEntities(loc);
+
         Crate.Visual visual = crate.getVisual();
         boolean isCustom = visual == Crate.Visual.CUSTOM;
         boolean isBau = visual == Crate.Visual.BAU;
@@ -77,21 +86,21 @@ public class HologramManager {
 
         if (isCustom && crate.getCustomHologramItem() != null) {
             ItemStack item = crate.getCustomHologramItem();
-            Location itemLoc = loc.clone().add(0.5, 1.5, 0.5);
+            Location itemLoc = loc.clone().add(0.5, 1.8, 0.5);
             displayEntity = loc.getWorld().spawn(itemLoc, ItemDisplay.class, entity -> {
                 entity.setItemStack(item);
                 entity.setPersistent(true);
                 entity.setInvulnerable(true);
-                entity.setBillboard(Display.Billboard.VERTICAL);
+                entity.setBillboard(Display.Billboard.FIXED);
                 Transformation t = new Transformation(
                         new Vector3f(0f, 0f, 0f),
                         new AxisAngle4f(0f, 0f, 0f, 1f),
-                        new Vector3f(1.5f, 1.5f, 1.5f),
+                        new Vector3f(2.5f, 2.5f, 2.5f),
                         new AxisAngle4f(0f, 0f, 0f, 1f)
                 );
                 entity.setTransformation(t);
             });
-            scale = 2f;
+            scale = 2.5f;
         } else {
             Material material = isBau ? Material.CHEST : Material.ENDER_CHEST;
             final float finalScale = scale;
@@ -135,5 +144,20 @@ public class HologramManager {
             Entity entity = plugin.getServer().getEntity(UUID.fromString(uuidStr));
             if (entity != null) entity.remove();
         } catch (IllegalArgumentException ignored) {}
+    }
+
+    /**
+     * Remove Interactions/Displays órfãos perto do local da crate (sobras de restarts
+     * anteriores onde os UUIDs ficaram dessincronizados). Só roda quando vamos respawnar
+     * um conjunto novo, então não mexe em hologramas válidos já existentes.
+     */
+    private void cleanupStrayEntities(Location loc) {
+        if (loc.getWorld() == null) return;
+        Location center = loc.clone().add(0.5, 0.5, 0.5);
+        for (Entity e : loc.getWorld().getNearbyEntities(center, 1.6, 2.0, 1.6)) {
+            if (e instanceof Interaction || e instanceof BlockDisplay || e instanceof ItemDisplay) {
+                e.remove();
+            }
+        }
     }
 }

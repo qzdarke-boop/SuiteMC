@@ -1,11 +1,9 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
-import com.psdk.thepit.ArenaData.BlockPosition;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
@@ -14,12 +12,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 
-import java.util.Map;
-
 public class TntListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
-    private static final double DAMAGE_MULTIPLIER = 2.0;
+    private static final double DAMAGE_MULTIPLIER = 0.5;   // dano da TNT nos players
 
     private final PSDK plugin;
 
@@ -38,16 +34,10 @@ public class TntListener implements Listener {
         if (arenaWorld == null || !arenaWorld.equals(event.getEntity().getWorld())) return;
 
         Player placer = (tnt.getSource() instanceof Player p) ? p : null;
-        Map<BlockPosition, BlockData> originalBlocks = arenaManager.getArenaData().getOriginalBlocks();
         double[] coinsEarned = {0};
 
         event.blockList().removeIf(block -> {
             if (!arenaManager.isInsideArena(block.getX(), block.getY(), block.getZ())) return false;
-
-            BlockPosition pos = new BlockPosition(block.getX(), block.getY(), block.getZ());
-
-            // Original arena block — protect it
-            if (originalBlocks.containsKey(pos)) return true;
 
             // Player-placed ore block — give coins and clear silently
             if (placer != null) {

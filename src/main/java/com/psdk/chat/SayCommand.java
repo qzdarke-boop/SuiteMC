@@ -23,12 +23,12 @@ public class SayCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.say")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão!"));
             return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(mm.deserialize("<red>Uso: /say <mensagem> [-s]"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Uso: /say <mensagem> [-s]"));
             return true;
         }
 
@@ -40,23 +40,30 @@ public class SayCommand implements CommandExecutor {
             fullMessage = fullMessage.substring(0, fullMessage.length() - 3);
         }
 
-        String content = "%luckperms_prefix%%luckperms_suffix%<white>: <reset>" + fullMessage;
-        if (sender instanceof Player p && Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            content = PlaceholderAPI.setPlaceholders(p, content);
-            content = content.replace("%player_name%", p.getName()).replace("%player%", p.getName());
-        }
-
-        Bukkit.broadcast(mm.deserialize(""));
-        Bukkit.broadcast(mm.deserialize(""));
-        Bukkit.broadcast(mm.deserialize(TextUtil.legacyToMiniMessage(content)));
-        Bukkit.broadcast(mm.deserialize(""));
-        Bukkit.broadcast(mm.deserialize(""));
-
-        if (!silent) {
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
+        String content;
+        if (sender instanceof Player p) {
+            content = "%luckperms_prefix%%luckperms_suffix%<white>: <reset>" + fullMessage;
+            if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+                content = PlaceholderAPI.setPlaceholders(p, content);
+                content = content.replace("%player_name%", p.getName()).replace("%player%", p.getName());
             }
+        } else {
+            content = "<#FF5555>CONSOLE<white>: <reset>" + fullMessage;   // enviado pelo console
         }
+
+        net.kyori.adventure.text.Component line = mm.deserialize(TextUtil.legacyToMiniMessage(content));
+        net.kyori.adventure.text.Component blank = net.kyori.adventure.text.Component.empty();
+
+        // Envia DIRETO pra cada jogador — o Bukkit.broadcast não chegava a todos nesse setup.
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendMessage(blank);
+            p.sendMessage(blank);
+            p.sendMessage(line);
+            p.sendMessage(blank);
+            p.sendMessage(blank);
+            if (!silent) p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
+        }
+        plugin.getServer().getConsoleSender().sendMessage(line);   // console vê também
         return true;
     }
 }

@@ -66,4 +66,34 @@ public final class TextUtil {
             default -> null;
         };
     }
+
+    private static final Pattern MM_HEX_TAG =
+            Pattern.compile("<#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MM_GRADIENT_OPEN =
+            Pattern.compile("<gradient:[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MM_COLOR_HEX_TAG =
+            Pattern.compile("<color:#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MM_RAINBOW_OPEN =
+            Pattern.compile("<rainbow(?:[:][^>]*)?>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEGACY_HEX_AMP =
+            Pattern.compile("&#([0-9a-fA-F]{6})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEGACY_HEX_SECTION =
+            Pattern.compile("§#([0-9a-fA-F]{6})", Pattern.CASE_INSENSITIVE);
+
+    /** Remove hex, gradientes e rainbow — quem não tem psdk.chat.hexbypass não pode usar no chat. */
+    public static String stripAdvancedColors(String text) {
+        if (text == null || text.isEmpty()) return text;
+
+        text = MM_HEX_TAG.matcher(text).replaceAll("");
+        text = MM_COLOR_HEX_TAG.matcher(text).replaceAll("");
+        text = MM_GRADIENT_OPEN.matcher(text).replaceAll("");
+        text = text.replace("</gradient>", "");
+        text = MM_RAINBOW_OPEN.matcher(text).replaceAll("");
+        text = text.replace("</rainbow>", "");
+        text = text.replace("</color>", "");
+        text = LEGACY_HEX_AMP.matcher(text).replaceAll("");
+        text = LEGACY_HEX_SECTION.matcher(text).replaceAll("");
+        text = HEX_LEGACY_PATTERN.matcher(text).replaceAll("");
+        return text;
+    }
 }

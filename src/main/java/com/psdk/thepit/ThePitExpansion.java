@@ -4,9 +4,10 @@ import com.psdk.PSDK;
 import com.psdk.clan.Clan;
 import com.psdk.economy.EconomyManager;
 import com.psdk.colina.ColinaManager;
-import com.psdk.thepit.LevelManager;
-import com.psdk.thepit.PlayerData;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -33,11 +34,11 @@ public class ThePitExpansion extends PlaceholderExpansion {
 
         if (lower.equals("coins")) {
             if (player == null) return "0";
-            return String.format("%.0f", eco.getCoins(player.getUniqueId()));
+            return com.psdk.util.NumberUtil.abbrev(eco.getCoins(player.getUniqueId()));
         }
-        if (lower.equals("reais")) {
+        if (lower.equals("tokens")) {
             if (player == null) return "0";
-            return String.format("%.0f", eco.getReais(player.getUniqueId()));
+            return com.psdk.util.NumberUtil.abbrev(eco.getTokens(player.getUniqueId()));
         }
 
         if (lower.equals("colina_dono")) {
@@ -71,14 +72,25 @@ public class ThePitExpansion extends PlaceholderExpansion {
 
         if (lower.equals("prefixafk")) {
             if (player == null || !player.isOnline()) return "";
-            return plugin.getAfkManager().isAfk(player.getUniqueId()) ? "<font:nexo:default>ꐟ</font> " : "";
+            return plugin.getAfkManager().isAfk(player.getUniqueId()) ? "<font:nexo:default>㊁</font> " : "";
         }
 
         if (lower.equals("clantag")) {
             if (player == null) return "";
-            Clan clan = plugin.getClanManager().getClanByPlayer(player.getUniqueId());
-            if (clan == null) return "";
-            return "<" + clan.getColorHex() + ">[" + clan.getTag() + "] ";
+            // UnlimitedNametags/TAB pedem este placeholder de threads ASYNC. A conexão
+            // SQLite é única e não thread-safe, então NUNCA consultamos o banco aqui:
+            // lemos só do cache em memória e agendamos o carregamento no main thread.
+            Clan clan = plugin.getClanManager().getCachedClanByPlayer(player.getUniqueId());
+            if (clan == null) {
+                plugin.getClanManager().warmPlayerClan(player.getUniqueId());
+                return "";
+            }
+            // Converte a tag (MiniMessage: hex/gradiente) para códigos legacy (§),
+            // que o tab/nametag e o scoreboard renderizam — MiniMessage cru mostraria
+            // os caracteres "<>" literais nesses contextos (diferente do chat).
+            String mmTag = com.psdk.util.ClanText.formatClanTag(clan.getColorHex(), clan.getTag());
+            Component comp = MiniMessage.miniMessage().deserialize(mmTag);
+            return LegacyComponentSerializer.legacySection().serialize(comp) + " ";
         }
 
         if (player == null || !player.isOnline()) return "";
@@ -137,11 +149,11 @@ public class ThePitExpansion extends PlaceholderExpansion {
         if (index < 0 || index > 9) return null;
 
         boolean wantValue = parts.length >= 3 && parts[2].equals("value");
-        boolean wantName = parts.length >= 3 && parts[2].equals("name");
+        boolean wantName  = parts.length >= 3 && parts[2].equals("name");
 
         EconomyManager eco = plugin.getEconomyManager();
         List<EconomyManager.TopEntry> top = switch (type) {
-            case "reais"  -> eco.getTopReais();
+            case "tokens" -> eco.getTopTokens();
             case "coins"  -> eco.getTopCoins();
             case "kills"  -> eco.getTopKills();
             case "deaths" -> eco.getTopDeaths();
@@ -153,8 +165,8 @@ public class ThePitExpansion extends PlaceholderExpansion {
         }
 
         EconomyManager.TopEntry entry = top.get(index);
-        if (wantValue) return String.format("%.0f", entry.value());
-        if (wantName) return entry.name();
+        if (wantValue) return com.psdk.util.NumberUtil.abbrev(entry.value());
+        if (wantName)  return entry.name();
         return entry.name();
     }
 }

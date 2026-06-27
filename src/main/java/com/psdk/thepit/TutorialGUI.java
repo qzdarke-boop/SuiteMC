@@ -33,7 +33,7 @@ public class TutorialGUI implements InventoryHolder {
             SLOT_COLINA, "donocolina",
             SLOT_STATS,  "tops",
             SLOT_AFK,    "afk",
-            SLOT_REAIS,  "reais",
+            SLOT_REAIS,  "tokens",
             SLOT_SPAWN,  "spawn"
     );
 
@@ -123,12 +123,12 @@ public class TutorialGUI implements InventoryHolder {
                 "<!italic><#fcc850>Clique para acessar."));
 
         inv.setItem(SLOT_REAIS, createItem(Material.EMERALD,
-                "<!italic><#10fc46>Reais (R$)",
-                "<!italic><#a4a4a4>Veja seu saldo de reais.",
+                "<!italic><#10fc46>Tokens 💰",
+                "<!italic><#a4a4a4>Veja seu saldo de tokens.",
                 "<!italic><#a4a4a4>Moeda premium usada",
                 "<!italic><#a4a4a4>para comprar chaves.",
                 " ",
-                "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/reais",
+                "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/tokens",
                 " ",
                 "<!italic><#fcc850>Clique para acessar."));
 

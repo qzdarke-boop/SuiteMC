@@ -22,12 +22,12 @@ public class LockCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.lockchat")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão!"));
             return true;
         }
 
         if (!plugin.getChatManager().isChatEnabled()) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>O chat já está bloqueado!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>O chat já está bloqueado!"));
             return true;
         }
 
@@ -39,7 +39,7 @@ public class LockCommand implements CommandExecutor {
             adminDisplay = TextUtil.legacyToMiniMessage(raw.replace("%player_name%", player.getName()).replace("%player%", player.getName()));
         }
 
-        Bukkit.broadcast(mm.deserialize("<#FF2C2C>O chat foi fechado por: " + adminDisplay));
+        Bukkit.broadcast(mm.deserialize("<#FF0000>O chat foi fechado por:<reset> " + adminDisplay));
         return true;
     }
 }

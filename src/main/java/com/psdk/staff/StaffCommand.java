@@ -1,8 +1,6 @@
 package com.psdk.staff;
 
 import com.psdk.PSDK;
-import com.psdk.util.ClanText;
-import com.psdk.util.MessageFormatter;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -26,6 +24,21 @@ public class StaffCommand implements CommandExecutor, TabCompleter {
         this.plugin = plugin;
     }
 
+    /**
+     * Envia uma mensagem do chat de staff (/sc) para todos os membros da equipe
+     * online (permissão {@code psdk.staff.chat}) e para o console. O texto do
+     * jogador é escapado para impedir injeção de tags MiniMessage.
+     */
+    public static void broadcastStaffMessage(Player sender, String message) {
+        var component = mm.deserialize(
+                "<#5c6cfa>[STAFF] <white>" + sender.getName() + "<gray>: <#dcdcdc>"
+                        + mm.escapeTags(message));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.hasPermission("psdk.staff.chat")) p.sendMessage(component);
+        }
+        Bukkit.getConsoleSender().sendMessage(component);
+    }
+
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (!(sender instanceof Player player)) {
@@ -34,61 +47,16 @@ public class StaffCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 0) {
-            if (!player.hasPermission("psdk.staff.menu")) {
-                player.sendMessage(mm.deserialize("<color:#FF0000>Sem permissão!"));
-                return true;
-            }
-            StaffMenuGUI.open(player);
+            player.sendMessage(mm.deserialize("<color:#FF0000>Uso: /staff lastcmd"));
             return true;
         }
 
         String sub = args[0].toLowerCase();
         switch (sub) {
-            case "chat" -> handleStaffChat(player, args);
             case "lastcmd" -> handleLastCmd(player, args);
-            case "invsee" -> handleInvsee(player, args);
-            case "menu" -> {
-                if (!player.hasPermission("psdk.staff.menu")) {
-                    player.sendMessage(mm.deserialize("<color:#FF0000>Sem permissão!"));
-                    return true;
-                }
-                StaffMenuGUI.open(player);
-            }
-            default -> player.sendMessage(mm.deserialize(
-                    "<color:#FF0000>Uso: /staff menu|chat|lastcmd|invsee"));
+            default -> player.sendMessage(mm.deserialize("<color:#FF0000>Uso: /staff lastcmd"));
         }
         return true;
-    }
-
-    private void handleStaffChat(Player player, String[] args) {
-        if (!player.hasPermission("psdk.staff.chat")) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Sem permissão."));
-            return;
-        }
-        if (args.length < 2) {
-            boolean on = plugin.getStaffManager().toggleStaffChat(player.getUniqueId());
-            player.sendMessage(mm.deserialize(on
-                    ? "<green>Chat staff <bold>ativado<reset><green>. Use /sc <msg> ou /staff chat <msg>"
-                    : "<red>Chat staff <bold>desativado<reset><red>."));
-            return;
-        }
-        StringBuilder msg = new StringBuilder();
-        for (int i = 1; i < args.length; i++) {
-            if (i > 1) msg.append(" ");
-            msg.append(args[i]);
-        }
-        broadcastStaffMessage(player, msg.toString());
-    }
-
-    public static void broadcastStaffMessage(Player sender, String message) {
-        PSDK plugin = PSDK.getInstance();
-        String tag = ClanText.resolvePlayerTag(sender);
-        String formatted = MessageFormatter.format(sender, "<font:nexo:default>ꐡ</font> <reset>" + tag + "<gray>: <white>" + message);
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("psdk.staff.chat")) {
-                online.sendMessage(mm.deserialize(formatted));
-            }
-        }
     }
 
     private void handleLastCmd(Player player, String[] args) {
@@ -101,42 +69,27 @@ public class StaffCommand implements CommandExecutor, TabCompleter {
             return;
         }
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
-        List<String> cmds = plugin.getStaffManager().getLastCommands(target.getUniqueId());
-        player.sendMessage(mm.deserialize("<#fcc850>Últimos comandos de <white>" + args[1] + "<#fcc850>:"));
+        String targetName = target.getName() != null ? target.getName() : args[1];
+        List<StaffManager.CmdEntry> cmds =
+                plugin.getStaffManager().getCommandLogNewestFirst(target.getUniqueId());
         if (cmds.isEmpty()) {
-            player.sendMessage(mm.deserialize("<gray>Nenhum comando registrado."));
+            player.sendMessage(mm.deserialize("<gray>Nenhum comando registrado para <white>"
+                    + targetName + "<gray>."));
             return;
         }
-        for (String line : cmds) {
-            player.sendMessage(mm.deserialize("<gray>" + line));
-        }
-    }
-
-    private void handleInvsee(Player player, String[] args) {
-        if (!player.hasPermission("psdk.staff.invsee")) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Sem permissão."));
-            return;
-        }
-        if (args.length < 2) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Uso: /staff invsee <nick>"));
-            return;
-        }
-        Player target = Bukkit.getPlayer(args[1]);
-        if (target == null) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Jogador offline."));
-            return;
-        }
-        StaffInvseeGUI.open(player, target);
+        LastCmdGUI gui = LastCmdGUI.build(target.getUniqueId(), targetName, cmds, 0);
+        player.openInventory(gui.getInventory());
+        player.playSound(player.getLocation(), org.bukkit.Sound.ITEM_BOOK_PAGE_TURN, 0.7f, 1.2f);
     }
 
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : List.of("menu", "chat", "lastcmd", "invsee")) {
+            for (String s : List.of("lastcmd")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("lastcmd") || args[0].equalsIgnoreCase("invsee"))) {
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("lastcmd")) {
             String p = args[1].toLowerCase();
             for (Player pl : Bukkit.getOnlinePlayers()) {
                 if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());

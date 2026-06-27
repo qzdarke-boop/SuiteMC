@@ -3,7 +3,6 @@ package com.psdk.chat;
 import com.psdk.PSDK;
 import com.psdk.util.TextUtil;
 import me.clip.placeholderapi.PlaceholderAPI;
-import com.psdk.util.MessageFormatter;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -16,7 +15,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public class JoinLeaveListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
-
     private final PSDK plugin;
 
     public JoinLeaveListener(PSDK plugin) {
@@ -27,6 +25,12 @@ public class JoinLeaveListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         event.joinMessage(null);
         Player player = event.getPlayer();
+
+        // Pré-carrega as settings no cache (main thread), evitando acesso ao SQLite
+        // pela thread assíncrona do chat ao verificar menções.
+        if (plugin.getSettingsManager() != null) {
+            plugin.getSettingsManager().loadPlayer(player.getUniqueId());
+        }
 
         String joinMsg = "%luckperms_prefix%%luckperms_suffix% <white>entrou no servidor!";
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
@@ -43,10 +47,15 @@ public class JoinLeaveListener implements Listener {
         event.quitMessage(null);
         Player player = event.getPlayer();
 
+        if (plugin.getSettingsManager() != null) {
+            plugin.getSettingsManager().unloadPlayer(player.getUniqueId());
+        }
+
         String quitMsg = "%luckperms_prefix%%luckperms_suffix% <white>saiu do servidor.";
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             quitMsg = PlaceholderAPI.setPlaceholders(player, quitMsg);
         }
+        quitMsg = quitMsg.replace("%player_name%", player.getName()).replace("%player%", player.getName());
 
         Bukkit.broadcast(mm.deserialize(" "));
         Bukkit.broadcast(mm.deserialize(TextUtil.legacyToMiniMessage(quitMsg)));

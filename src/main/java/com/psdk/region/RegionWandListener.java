@@ -46,15 +46,13 @@ public class RegionWandListener implements Listener {
 
         if (event.getAction() == Action.LEFT_CLICK_BLOCK) {
             plugin.getRegionManager().setPos1(player.getUniqueId(), block.getLocation());
-            player.sendMessage(mm.deserialize(
-                    "<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Pos1 definida em <#fcc850>"
-                    + block.getX() + ", " + block.getY() + ", " + block.getZ() + "<#10fc46>."));
+            player.sendMessage(mm.deserialize("<#10fc46>Pos1 definida em <#fcc850>" + block.getX()
+                    + ", " + block.getY() + ", " + block.getZ() + "<#10fc46>."));
             event.setCancelled(true);
         } else if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             plugin.getRegionManager().setPos2(player.getUniqueId(), block.getLocation());
-            player.sendMessage(mm.deserialize(
-                    "<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Pos2 definida em <#fcc850>"
-                    + block.getX() + ", " + block.getY() + ", " + block.getZ() + "<#10fc46>."));
+            player.sendMessage(mm.deserialize("<#10fc46>Pos2 definida em <#fcc850>" + block.getX()
+                    + ", " + block.getY() + ", " + block.getZ() + "<#10fc46>."));
             event.setCancelled(true);
         }
     }

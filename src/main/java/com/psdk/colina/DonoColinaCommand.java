@@ -18,12 +18,14 @@ public class DonoColinaCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!plugin.getColinaManager().isActive()) {
+        ColinaManager cm = plugin.getColinaManager();
+
+        if (!cm.isActive()) {
             sender.sendMessage(mm.deserialize("<#cbd1d7>Nenhuma colina configurada."));
             return true;
         }
 
-        String dono = plugin.getColinaManager().getDono();
+        String dono = cm.getDono();
         if (dono.equalsIgnoreCase("Sem Dono")) {
             sender.sendMessage(mm.deserialize("<#cbd1d7>Ninguém está dominando a colina."));
         } else if (dono.equalsIgnoreCase("Disputa!")) {

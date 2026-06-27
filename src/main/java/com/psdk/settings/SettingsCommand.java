@@ -20,7 +20,7 @@ public class SettingsCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse comando é para apenas jogadores!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é para apenas jogadores!"));
             return true;
         }
         player.openInventory(SettingsGUI.build(plugin, player));

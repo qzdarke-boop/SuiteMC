@@ -1,8 +1,6 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
-import com.psdk.crates.Crate;
-import com.psdk.crates.CrateKey;
 import com.psdk.util.ItemSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -20,6 +18,12 @@ public class CrateManager {
     private final PSDK plugin;
     private final Map<String, Crate> crates = new ConcurrentHashMap<>();
 
+    // Cache de saldo de chaves (uuid -> (crate -> saldo)) para leitura SEM banco em
+    // threads assíncronas (placeholders do FancyHolograms). O banco continua sendo a
+    // fonte da verdade; o cache é atualizado a cada mutação e carregado sob demanda.
+    private final Map<UUID, Map<String, Integer>> saldoCache = new ConcurrentHashMap<>();
+    private final Set<UUID> saldoWarming = ConcurrentHashMap.newKeySet();
+
     public CrateManager(PSDK plugin) {
         this.plugin = plugin;
     }
@@ -28,6 +32,11 @@ public class CrateManager {
         crates.clear();
         try {
             Connection conn = plugin.getDatabaseManager().getConnection();
+
+            // Migração: adiciona coluna nexo_key_id se não existir
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE crates ADD COLUMN nexo_key_id TEXT NOT NULL DEFAULT ''");
+            } catch (SQLException ignored) {}
 
             try (Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT * FROM crates")) {
@@ -80,6 +89,13 @@ public class CrateManager {
         crate.setBlockDisplayUUID(rs.getString("block_display_uuid"));
         crate.setInteractionUUID(rs.getString("interaction_uuid"));
 
+        String nexoKeyId = rs.getString("nexo_key_id");
+        if (nexoKeyId != null && !nexoKeyId.isEmpty()) {
+            crate.setNexoKeyId(nexoKeyId);
+        }
+
+        try { crate.setPrecoToken(rs.getDouble("preco_token")); } catch (Exception ignored) {}
+
         CrateKey key = new CrateKey();
         String matStr = rs.getString("key_material");
         Material mat = matStr != null ? Material.matchMaterial(matStr) : null;
@@ -109,13 +125,16 @@ public class CrateManager {
 
     private void loadCrateItems(Connection conn, Crate crate) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT item_data FROM crate_items WHERE crate_name = ? ORDER BY slot")) {
+                "SELECT slot, item_data FROM crate_items WHERE crate_name = ? ORDER BY slot")) {
             ps.setString(1, crate.getNome());
             ResultSet rs = ps.executeQuery();
-            List<ItemStack> items = new ArrayList<>();
+            // Reconstrói posicionalmente: índice = slot armazenado, preservando lacunas.
+            List<ItemStack> items = new ArrayList<>(Collections.nCopies(Crate.MAX_ITENS, null));
             while (rs.next()) {
+                int slot = rs.getInt("slot");
+                if (slot < 0 || slot >= Crate.MAX_ITENS) continue;
                 ItemStack item = ItemSerializer.fromBase64(rs.getString("item_data"));
-                if (item != null) items.add(item);
+                if (item != null) items.set(slot, item);
             }
             crate.setItens(items);
         }
@@ -130,8 +149,8 @@ public class CrateManager {
             try (PreparedStatement ps = conn.prepareStatement("""
                     INSERT OR REPLACE INTO crates
                     (name, tipo, visual, custom_hologram_item, cor, titulo_menu, limite_global, mundo, loc_x, loc_y, loc_z,
-                     block_display_uuid, interaction_uuid, key_material, key_display_name, key_lore, key_nbt_key)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                     block_display_uuid, interaction_uuid, key_material, key_display_name, key_lore, key_nbt_key, nexo_key_id, preco_token)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
                 ps.setString(1, crate.getNome());
                 ps.setString(2, crate.getTipo().name());
                 ps.setString(3, crate.getVisual().name());
@@ -157,6 +176,8 @@ public class CrateManager {
                 ps.setString(15, key != null ? key.getDisplayName() : "");
                 ps.setString(16, key != null && key.getLore() != null ? String.join("\n", key.getLore()) : "");
                 ps.setString(17, key != null ? key.getNbtKey() : "psdk_key_" + crate.getNome());
+                ps.setString(18, crate.getNexoKeyId() != null ? crate.getNexoKeyId() : "");
+                ps.setDouble(19, crate.getPrecoToken());
 
                 ps.executeUpdate();
             }
@@ -192,6 +213,17 @@ public class CrateManager {
             }
         }
     }
+    public void updateNexoKeyId(Crate crate) {
+        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
+                "UPDATE crates SET nexo_key_id = ? WHERE name = ?")) {
+            ps.setString(1, crate.getNexoKeyId() != null ? crate.getNexoKeyId() : "");
+            ps.setString(2, crate.getNome());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao atualizar nexo_key_id", e);
+        }
+    }
+
     public void updateLimiteGlobal(Crate crate) {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "UPDATE crates SET limite_global = ? WHERE name = ?")) {
@@ -210,12 +242,68 @@ public class CrateManager {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
             ps.setString(1, playerUUID.toString());
             ps.setString(2, crateName);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) return rs.getInt("saldo");
+            try (ResultSet rs = ps.executeQuery()) {
+                int val = rs.next() ? rs.getInt("saldo") : 0;
+                cacheSet(playerUUID, crateName, val);   // mantém o cache aquecido
+                return val;
+            }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao obter saldo", e);
         }
         return 0;
+    }
+
+    /**
+     * Saldo de chaves SEM acessar o banco — seguro para threads assíncronas
+     * (placeholders/FancyHolograms). Se ainda não estiver em cache, dispara um
+     * carregamento na thread principal e retorna o último valor conhecido (ou 0).
+     */
+    public int getSaldoCached(UUID playerUUID, String crateName) {
+        Map<String, Integer> m = saldoCache.get(playerUUID);
+        if (m != null) {
+            Integer v = m.get(crateName);
+            if (v != null) return v;
+        }
+        warmSaldoCache(playerUUID);
+        m = saldoCache.get(playerUUID);
+        return (m != null && m.get(crateName) != null) ? m.get(crateName) : 0;
+    }
+
+    /** Carrega todos os saldos do jogador para o cache (na thread principal, sem corrida com o banco). */
+    private void warmSaldoCache(UUID uuid) {
+        if (!saldoWarming.add(uuid)) return;   // já existe um carregamento em andamento
+        Runnable load = () -> {
+            try {
+                Map<String, Integer> m = new ConcurrentHashMap<>();
+                String sql = "SELECT crate_name, saldo FROM crate_keys WHERE player_uuid = ?";
+                try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) m.put(rs.getString("crate_name"), rs.getInt("saldo"));
+                    }
+                } catch (SQLException e) {
+                    plugin.getLogger().log(Level.WARNING, "Erro ao carregar saldos (cache)", e);
+                }
+                saldoCache.put(uuid, m);
+            } finally {
+                saldoWarming.remove(uuid);
+            }
+        };
+        if (Bukkit.isPrimaryThread()) load.run();
+        else Bukkit.getScheduler().runTask(plugin, load);
+    }
+
+    private void cacheSet(UUID uuid, String crateName, int val) {
+        saldoCache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(crateName, Math.max(0, val));
+    }
+
+    /** Ajusta o saldo em cache por um delta (só se já houver valor em cache; senão será recarregado sob demanda). */
+    private void cacheBump(UUID uuid, String crateName, int delta) {
+        Map<String, Integer> m = saldoCache.get(uuid);
+        if (m != null) {
+            Integer cur = m.get(crateName);
+            if (cur != null) m.put(crateName, Math.max(0, cur + delta));
+        }
     }
 
     public void setSaldo(UUID playerUUID, String crateName, int saldo) {
@@ -228,21 +316,42 @@ public class CrateManager {
             ps.setString(2, crateName);
             ps.setInt(3, Math.max(0, saldo));
             ps.executeUpdate();
+            cacheSet(playerUUID, crateName, saldo);
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao salvar saldo", e);
         }
     }
 
     public void addSaldo(UUID playerUUID, String crateName, int amount) {
-        int atual = getSaldo(playerUUID, crateName);
-        setSaldo(playerUUID, crateName, atual + amount);
+        // ATÔMICO: soma direto no banco (sem ler-depois-escrever) -> sem dupe em clique duplo.
+        String sql = """
+                INSERT INTO crate_keys (player_uuid, crate_name, saldo) VALUES (?, ?, ?)
+                ON CONFLICT(player_uuid, crate_name) DO UPDATE SET saldo = saldo + ?""";
+        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
+            ps.setString(1, playerUUID.toString());
+            ps.setString(2, crateName);
+            ps.setInt(3, Math.max(0, amount));
+            ps.setInt(4, amount);
+            ps.executeUpdate();
+            cacheBump(playerUUID, crateName, amount);
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao adicionar saldo", e);
+        }
     }
 
     public boolean consumeSaldo(UUID playerUUID, String crateName) {
-        int atual = getSaldo(playerUUID, crateName);
-        if (atual <= 0) return false;
-        setSaldo(playerUUID, crateName, atual - 1);
-        return true;
+        // ATÔMICO: debita 1 só se saldo > 0, numa única operação -> sem dupe de recompensa.
+        String sql = "UPDATE crate_keys SET saldo = saldo - 1 WHERE player_uuid = ? AND crate_name = ? AND saldo > 0";
+        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
+            ps.setString(1, playerUUID.toString());
+            ps.setString(2, crateName);
+            boolean ok = ps.executeUpdate() == 1;
+            if (ok) cacheBump(playerUUID, crateName, -1);
+            return ok;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao consumir saldo", e);
+            return false;
+        }
     }
 
     public void deleteCrate(String nome) {

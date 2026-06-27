@@ -28,7 +28,7 @@ public class CoinsCommand implements CommandExecutor, TabCompleter {
         if (args.length >= 1 && sender.hasPermission("psdk.eco")) {
             target = Bukkit.getPlayer(args[0]);
             if (target == null) {
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Coins<#a4a4a4>] <#e22c27>Jogador nao encontrado."));
+                sender.sendMessage(mm.deserialize("<#FF0000>Jogador nao encontrado."));
                 return true;
             }
         } else if (sender instanceof Player p) {
@@ -41,10 +41,10 @@ public class CoinsCommand implements CommandExecutor, TabCompleter {
         double bal = plugin.getEconomyManager().getCoins(target.getUniqueId());
 
         if (target == sender) {
-            sender.sendMessage(mm.deserialize("<#fcc850>Suas coins: <#10fc46>" + String.format("%.0f", bal)));
+            sender.sendMessage(mm.deserialize("<#fcc850>Suas coins: <#10fc46>" + com.psdk.util.NumberUtil.abbrev(bal)));
         } else {
             sender.sendMessage(mm.deserialize("<#fcc850>Coins de <#efa600>" + target.getName() +
-                    "<#fcc850>: <#10fc46>" + String.format("%.0f", bal)));
+                    "<#fcc850>: <#10fc46>" + com.psdk.util.NumberUtil.abbrev(bal)));
         }
 
         return true;

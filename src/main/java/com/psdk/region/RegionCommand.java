@@ -1,9 +1,6 @@
 package com.psdk.region;
 
 import com.psdk.PSDK;
-import com.psdk.region.RegionManager;
-import com.psdk.region.Region;
-import com.psdk.region.RegionFlag;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -32,14 +29,18 @@ public class RegionCommand implements CommandExecutor, TabCompleter {
         this.wandKey = new NamespacedKey(plugin, "psdk_region_wand");
     }
 
+    private RegionManager rm() {
+        return plugin.getRegionManager();
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Este comando é apenas para jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Este comando é apenas para jogadores."));
             return true;
         }
         if (!player.hasPermission("psdk.regiao")) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Você não tem permissão para isso."));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para isso."));
             return true;
         }
         if (args.length == 0) { sendUsage(player); return true; }
@@ -64,82 +65,82 @@ public class RegionCommand implements CommandExecutor, TabCompleter {
 
     private void handleWand(Player player) {
         player.getInventory().addItem(createWand());
-        player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Você recebeu a ferramenta de seleção de regiões."));
+        player.sendMessage(mm.deserialize("<#10fc46>Você recebeu a ferramenta de seleção de regiões."));
     }
 
     private void handleCriar(Player player, String[] args, RegionManager rm) {
         if (args.length < 2) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao criar <nome>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao criar <nome>"));
             return;
         }
         String name = args[1];
         if (rm.hasRegion(name)) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Já existe uma região com esse nome."));
+            player.sendMessage(mm.deserialize("<#FF0000>Já existe uma região com esse nome."));
             return;
         }
         if (!rm.hasBothPositions(player.getUniqueId())) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Selecione pos1 e pos2 com a wand primeiro."));
+            player.sendMessage(mm.deserialize("<#FF0000>Selecione pos1 e pos2 com a wand primeiro."));
             return;
         }
         Location p1 = rm.getPos1(player.getUniqueId());
         Location p2 = rm.getPos2(player.getUniqueId());
         if (p1.getWorld() == null || !p1.getWorld().equals(p2.getWorld())) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>As duas posições devem estar no mesmo mundo."));
+            player.sendMessage(mm.deserialize("<#FF0000>As duas posições devem estar no mesmo mundo."));
             return;
         }
         Region region = new Region(name, p1.getWorld().getName(),
                 p1.getBlockX(), p1.getBlockY(), p1.getBlockZ(),
                 p2.getBlockX(), p2.getBlockY(), p2.getBlockZ());
         rm.saveRegion(region);
-        player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Regiao <#fcc850>" + name + " <#10fc46>criada com sucesso!"));
+        player.sendMessage(mm.deserialize("<#10fc46>Regiao <#fcc850>" + name + " <#10fc46>criada com sucesso!"));
     }
 
     private void handleDeletar(Player player, String[] args, RegionManager rm) {
         if (args.length < 2) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao deletar <nome>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao deletar <nome>"));
             return;
         }
         String name = args[1];
         if (!rm.hasRegion(name)) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         rm.deleteRegion(name);
-        player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Regiao <#fcc850>" + name + " <#10fc46>deletada."));
+        player.sendMessage(mm.deserialize("<#10fc46>Regiao <#fcc850>" + name + " <#10fc46>deletada."));
     }
 
     private void handleFlag(Player player, String[] args, RegionManager rm) {
         if (args.length < 4) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao flag <nome> <flag> <allow|deny>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao flag <nome> <flag> <allow|deny>"));
             return;
         }
         Region region = rm.getRegion(args[1]);
         if (region == null) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         RegionFlag flag;
         try {
             flag = RegionFlag.valueOf(args[2].toUpperCase());
         } catch (IllegalArgumentException e) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Flag inválida. Use /regiao flags para ver as disponíveis."));
+            player.sendMessage(mm.deserialize("<#FF0000>Flag inválida. Use /regiao flags para ver as disponíveis."));
             return;
         }
         boolean allowed = args[3].equalsIgnoreCase("allow");
         region.setFlag(flag, allowed);
         rm.saveRegion(region);
-        String state = allowed ? "<#10fc46>ALLOW" : "<#e22c27>DENY";
-        player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#fcc850>" + flag.name() + " <#a4a4a4>em <#fcc850>" + region.getName() + " <#a4a4a4>-> " + state));
+        String state = allowed ? "<#10fc46>ALLOW" : "<#FF0000>DENY";
+        player.sendMessage(mm.deserialize("<#fcc850>" + flag.name() + " <#a4a4a4>em <#fcc850>" + region.getName() + " <#a4a4a4>-> " + state));
     }
 
     private void handleInfo(Player player, String[] args, RegionManager rm) {
         if (args.length < 2) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao info <nome>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao info <nome>"));
             return;
         }
         Region region = rm.getRegion(args[1]);
         if (region == null) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         player.sendMessage(mm.deserialize("<#efa600><bold>Regiao: " + region.getName()));
@@ -148,17 +149,21 @@ public class RegionCommand implements CommandExecutor, TabCompleter {
                 + " <#a4a4a4>Ate: <#fcc850>" + region.getX2() + ", " + region.getY2() + ", " + region.getZ2()));
         player.sendMessage(mm.deserialize("<#a4a4a4>Prioridade: <#fcc850>" + region.getPriority()));
         if (region.hasEntryTp()) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>Entry TP: <#fcc850>" + region.getEntryTpWorld() + " "
-                    + String.format("%.1f, %.1f, %.1f", region.getEntryTpX(), region.getEntryTpY(), region.getEntryTpZ())));
+            player.sendMessage(mm.deserialize("<#a4a4a4>Entry TP: <#fcc850>" + region.getEntryTpWorld()
+                    + " " + String.format("%.1f", region.getEntryTpX())
+                    + ", " + String.format("%.1f", region.getEntryTpY())
+                    + ", " + String.format("%.1f", region.getEntryTpZ())));
         }
         if (region.hasExitTp()) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>Exit TP: <#fcc850>" + region.getExitTpWorld() + " "
-                    + String.format("%.1f, %.1f, %.1f", region.getExitTpX(), region.getExitTpY(), region.getExitTpZ())));
+            player.sendMessage(mm.deserialize("<#a4a4a4>Exit TP: <#fcc850>" + region.getExitTpWorld()
+                    + " " + String.format("%.1f", region.getExitTpX())
+                    + ", " + String.format("%.1f", region.getExitTpY())
+                    + ", " + String.format("%.1f", region.getExitTpZ())));
         }
         player.sendMessage(mm.deserialize("<#efa600>Flags:"));
         for (RegionFlag flag : RegionFlag.values()) {
             boolean allowed = region.isAllowed(flag);
-            String state = allowed ? "<#10fc46>ALLOW" : "<#e22c27>DENY";
+            String state = allowed ? "<#10fc46>ALLOW" : "<#FF0000>DENY";
             player.sendMessage(mm.deserialize("  <#fcc850>" + flag.name() + " <#a4a4a4>-> " + state));
         }
     }
@@ -166,14 +171,16 @@ public class RegionCommand implements CommandExecutor, TabCompleter {
     private void handleList(Player player, RegionManager rm) {
         Collection<Region> all = rm.getAllRegions();
         if (all.isEmpty()) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Nenhuma região cadastrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Nenhuma região cadastrada."));
             return;
         }
         player.sendMessage(mm.deserialize("<#efa600><bold>Regiões (" + all.size() + "):"));
         for (Region r : all) {
-            player.sendMessage(mm.deserialize("<#fcc850>" + r.getName() + " <#a4a4a4>- " + r.getWorld()
+            player.sendMessage(mm.deserialize("<#fcc850>" + r.getName()
+                    + " <#a4a4a4>- " + r.getWorld()
                     + " [" + r.getX1() + "," + r.getY1() + "," + r.getZ1()
-                    + " -> " + r.getX2() + "," + r.getY2() + "," + r.getZ2() + "] P:" + r.getPriority()));
+                    + " -> " + r.getX2() + "," + r.getY2() + "," + r.getZ2()
+                    + "] P:" + r.getPriority()));
         }
     }
 
@@ -186,71 +193,76 @@ public class RegionCommand implements CommandExecutor, TabCompleter {
 
     private void handlePrioridade(Player player, String[] args, RegionManager rm) {
         if (args.length < 3) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao prioridade <nome> <numero>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao prioridade <nome> <numero>"));
             return;
         }
         Region region = rm.getRegion(args[1]);
         if (region == null) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         int prio;
         try {
             prio = Integer.parseInt(args[2]);
         } catch (NumberFormatException e) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Número inválido."));
+            player.sendMessage(mm.deserialize("<#FF0000>Número inválido."));
             return;
         }
         region.setPriority(prio);
         rm.saveRegion(region);
-        player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Prioridade de <#fcc850>" + region.getName() + " <#10fc46>definida para <#fcc850>" + prio + "<#10fc46>."));
+        player.sendMessage(mm.deserialize("<#10fc46>Prioridade de <#fcc850>" + region.getName()
+                + " <#10fc46>definida para <#fcc850>" + prio + "<#10fc46>."));
     }
 
     private void handleSetTp(Player player, String[] args, RegionManager rm) {
         if (args.length < 3) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao settp <nome> <entry|exit>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao settp <nome> <entry|exit>"));
             return;
         }
         Region region = rm.getRegion(args[1]);
         if (region == null) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         String type = args[2].toLowerCase();
         if (type.equals("entry")) {
             region.setEntryTp(player.getLocation());
             rm.saveRegion(region);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Entry TP de <#fcc850>" + region.getName() + " <#10fc46>definido na sua posicao."));
+            player.sendMessage(mm.deserialize("<#10fc46>Entry TP de <#fcc850>" + region.getName()
+                    + " <#10fc46>definido na sua posicao."));
         } else if (type.equals("exit")) {
             region.setExitTp(player.getLocation());
             rm.saveRegion(region);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Exit TP de <#fcc850>" + region.getName() + " <#10fc46>definido na sua posicao."));
+            player.sendMessage(mm.deserialize("<#10fc46>Exit TP de <#fcc850>" + region.getName()
+                    + " <#10fc46>definido na sua posicao."));
         } else {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use 'entry' ou 'exit'."));
+            player.sendMessage(mm.deserialize("<#FF0000>Use 'entry' ou 'exit'."));
         }
     }
 
     private void handleRemoveTp(Player player, String[] args, RegionManager rm) {
         if (args.length < 3) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use: /regiao removetp <nome> <entry|exit>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Use: /regiao removetp <nome> <entry|exit>"));
             return;
         }
         Region region = rm.getRegion(args[1]);
         if (region == null) {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Região não encontrada."));
+            player.sendMessage(mm.deserialize("<#FF0000>Região não encontrada."));
             return;
         }
         String type = args[2].toLowerCase();
         if (type.equals("entry")) {
             region.clearEntryTp();
             rm.saveRegion(region);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Entry TP de <#fcc850>" + region.getName() + " <#10fc46>removido."));
+            player.sendMessage(mm.deserialize("<#10fc46>Entry TP de <#fcc850>" + region.getName()
+                    + " <#10fc46>removido."));
         } else if (type.equals("exit")) {
             region.clearExitTp();
             rm.saveRegion(region);
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#10fc46>Exit TP de <#fcc850>" + region.getName() + " <#10fc46>removido."));
+            player.sendMessage(mm.deserialize("<#10fc46>Exit TP de <#fcc850>" + region.getName()
+                    + " <#10fc46>removido."));
         } else {
-            player.sendMessage(mm.deserialize("<#a4a4a4>[<#efa600>Region<#a4a4a4>] <#e22c27>Use 'entry' ou 'exit'."));
+            player.sendMessage(mm.deserialize("<#FF0000>Use 'entry' ou 'exit'."));
         }
     }
 

@@ -1,9 +1,6 @@
 package com.psdk.region;
 
 import com.psdk.PSDK;
-import com.psdk.region.RegionManager;
-import com.psdk.region.Region;
-import com.psdk.region.RegionFlag;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -65,6 +62,12 @@ public class RegionProtectionListener implements Listener {
         startRegionTracker();
     }
 
+    // Evita vazamento: tira o jogador do mapa de regiões quando ele sai.
+    @EventHandler
+    public void onQuitClearRegions(PlayerQuitEvent event) {
+        playerRegions.remove(event.getPlayer().getUniqueId());
+    }
+
     private RegionManager rm() {
         return plugin.getRegionManager();
     }
@@ -74,8 +77,12 @@ public class RegionProtectionListener implements Listener {
     }
 
     // ---- Block Break ----
-
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    // LOWEST: a proteção precisa cancelar ANTES dos listeners de gameplay (ex.:
+    // BlockMineListener e a Picareta Infernal dão coins em HIGH com ignoreCancelled).
+    // Se rodasse junto deles (mesma prioridade), a ordem de registro fazia os coins
+    // serem dados antes do cancelamento -> dava pra ganhar dinheiro de graça no
+    // mesmo minério dentro de uma região com BLOCK_BREAK negado.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         if (bypass(event.getPlayer())) return;
         if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.BLOCK_BREAK)) {
@@ -85,8 +92,8 @@ public class RegionProtectionListener implements Listener {
     }
 
     // ---- Block Place ----
-
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    // LOWEST pelo mesmo motivo: cancelar antes de qualquer listener de gameplay.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
         if (bypass(event.getPlayer())) return;
         if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.BLOCK_PLACE)) {
@@ -103,9 +110,20 @@ public class RegionProtectionListener implements Listener {
         Player attacker = resolvePlayerAttacker(event);
         if (attacker == null) return;
         if (bypass(attacker)) return;
-        if (!rm().isAllowed(victim.getLocation(), RegionFlag.PVP)) {
+        // Flag de flecha/projétil: bloqueia dano de arco/tridente/etc. na região (independente do PvP).
+        if (event.getDamager() instanceof Projectile
+                && !rm().isAllowed(victim.getLocation(), RegionFlag.PROJECTILES)) {
             event.setCancelled(true);
-            attacker.sendActionBar(mm.deserialize("<#e22c27>PvP esta desativado nesta regiao!"));
+            attacker.sendActionBar(mm.deserialize("<#e22c27>Flechas/projéteis estão desativados nesta região!"));
+            return;
+        }
+        if (!rm().isAllowed(victim.getLocation(), RegionFlag.PVP)) {
+            // Exceção: se AMBOS já estão em combate, o PvP CONTINUA mesmo na zona segura
+            // (não dá pra fugir do combate entrando numa área sem PvP). Vale pra todos os envolvidos:
+            // qualquer dupla que esteja em combate pode se atacar dentro da área.
+            if (plugin.getCombatManager().isInCombat(attacker) && plugin.getCombatManager().isInCombat(victim)) return;
+            event.setCancelled(true);
+            attacker.sendActionBar(mm.deserialize("<#e22c27>PvP está desativado nesta região!"));
         }
     }
 
@@ -254,6 +272,20 @@ public class RegionProtectionListener implements Listener {
         }
     }
 
+    // ---- Colocar líquido com balde (água/lava no chão) ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        if (bypass(event.getPlayer())) return;
+        Location loc = event.getBlock().getLocation();
+        // Bloqueia água/lava onde o flag LIQUID_PLACE estiver negado OU em zona
+        // segura (PvP desligado): ninguém pode despejar líquido na área segura.
+        if (!rm().isAllowed(loc, RegionFlag.LIQUID_PLACE) || !rm().isAllowed(loc, RegionFlag.PVP)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode colocar água/lava aqui!"));
+        }
+    }
+
     // ---- Tree Growth ----
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -272,7 +304,6 @@ public class RegionProtectionListener implements Listener {
         if (bypass(player)) return;
         if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL)) {
             event.setCancelled(true);
-            player.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.ENDER_PEARL, 1));
             player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
         }
     }
@@ -298,7 +329,6 @@ public class RegionProtectionListener implements Listener {
         if (bypass(player)) return;
         if (!rm().isAllowed(player.getLocation(), RegionFlag.WIND_CHARGE)) {
             event.setCancelled(true);
-            player.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.WIND_CHARGE, 1));
             player.sendActionBar(mm.deserialize("<#e22c27>Wind charges estão desativadas nesta região!"));
         }
     }

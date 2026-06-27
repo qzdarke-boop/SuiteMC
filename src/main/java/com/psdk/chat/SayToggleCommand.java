@@ -29,7 +29,7 @@ public class SayToggleCommand implements CommandExecutor {
         if (cm.getSayTogglePlayers().contains(uuid)) {
             cm.getSayTogglePlayers().remove(uuid);
             cm.getSaySilentPlayers().remove(uuid);
-            player.sendMessage(mm.deserialize("<#FF2424>Modo /say desativado."));
+            player.sendMessage(mm.deserialize("<#FF0000>Modo /say desativado."));
         } else {
             cm.getSayTogglePlayers().add(uuid);
             if (args.length > 0 && args[0].equalsIgnoreCase("-s")) {

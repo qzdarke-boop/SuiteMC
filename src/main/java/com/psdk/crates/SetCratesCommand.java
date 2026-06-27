@@ -20,19 +20,20 @@ public class SetCratesCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Apenas jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores."));
             return true;
         }
         if (!player.hasPermission("psdk.setcrates")) {
-            player.sendMessage(mm.deserialize("<#e22c27>Sem permissão!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Sem permissão!"));
             return true;
         }
 
         plugin.setCratesSpawn(player.getLocation());
-        player.sendMessage(mm.deserialize("<#10fc46>Local das crates definido em <#fcc850>" +
-                String.format("%.0f, %.0f, %.0f", player.getLocation().getX(),
-                        player.getLocation().getY(), player.getLocation().getZ()) +
-                " <#a4a4a4>(" + player.getWorld().getName() + ")"));
+        String coords = String.format("%.0f, %.0f, %.0f",
+                player.getLocation().getX(),
+                player.getLocation().getY(),
+                player.getLocation().getZ());
+        player.sendMessage(mm.deserialize("<#10fc46>Local das crates definido em <#fcc850>" + coords + " <#a4a4a4>(" + player.getWorld().getName() + ")"));
         return true;
     }
 }

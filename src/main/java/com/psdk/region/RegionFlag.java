@@ -2,6 +2,7 @@ package com.psdk.region;
 
 public enum RegionFlag {
     PVP,
+    PROJECTILES,
     BLOCK_BREAK,
     BLOCK_PLACE,
     FALL_DAMAGE,
@@ -13,6 +14,7 @@ public enum RegionFlag {
     FIRE_SPREAD,
     PISTONS,
     LIQUID_FLOW,
+    LIQUID_PLACE,
     TREE_GROWTH,
     MOB_DAMAGE,
     ENDERPEARL,

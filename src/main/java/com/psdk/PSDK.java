@@ -3,15 +3,21 @@ package com.psdk;
 // database
 import com.psdk.chat.*;
 import com.psdk.database.DatabaseManager;
+// vip
+import com.psdk.vip.VipManager;
+import com.psdk.vip.commands.*;
+import com.psdk.vip.listeners.ProxyMessageListener;
+import com.psdk.vip.util.ProxyMessenger;
 // economy
 import com.psdk.economy.EconomyManager;
 import com.psdk.economy.CoinsCommand;
-import com.psdk.economy.ReaisCommand;
+import com.psdk.economy.TokensCommand;
 import com.psdk.economy.EcoCommand;
 // crates
 import com.psdk.crates.CrateManager;
 import com.psdk.crates.KeyManager;
 import com.psdk.crates.HologramManager;
+import com.psdk.crates.PlaytimeKeyManager;
 import com.psdk.crates.CrateBlockListener;
 import com.psdk.crates.CrateGUIListener;
 import com.psdk.crates.HologramInteractListener;
@@ -29,6 +35,7 @@ import com.psdk.thepit.KitLootManager;
 import com.psdk.thepit.CombatManager;
 import com.psdk.thepit.ArenaWandListener;
 import com.psdk.thepit.BlockMineListener;
+import com.psdk.thepit.ArenaProtectionListener;
 import com.psdk.thepit.CombatCommandListener;
 import com.psdk.thepit.CombatListener;
 import com.psdk.thepit.PlayerSessionListener;
@@ -67,14 +74,28 @@ import com.psdk.pitems.PSDKItemExpireTask;
 import com.psdk.pitems.PSDKItems;
 import com.psdk.pitems.PSDKItemListener;
 import com.psdk.pitems.PItemCommand;
+// lootchest
+import com.psdk.lootchest.LootChestManager;
+import com.psdk.lootchest.LootChestListener;
+import com.psdk.lootchest.LootChestCommand;
+import com.psdk.lixeiro.LixeiroManager;
+import com.psdk.lixeiro.LixeiroCommand;
 // util
 import com.psdk.util.WandUtils;
 import com.psdk.util.EnderChestCommand;
+import com.psdk.util.EcSeeCommand;
+import com.psdk.util.RedstoneDisableListener;
 // social
 import com.psdk.social.SociasCommand;
 import com.psdk.social.DiscordCommand;
+import com.psdk.social.marriage.MarriageManager;
+import com.psdk.social.marriage.MarriageCommand;
+import com.psdk.social.marriage.DivorceCommand;
+import com.psdk.social.marriage.KissCommand;
+import com.psdk.social.marriage.HugCommand;
+import com.psdk.social.birthday.BirthdayManager;
+import com.psdk.social.birthday.BirthdayCommand;
 // chat
-import com.psdk.chat.AnnouncementManager;
 // settings
 import com.psdk.settings.SettingsManager;
 import com.psdk.settings.SettingsCommand;
@@ -83,19 +104,26 @@ import com.psdk.settings.SettingsGUIListener;
 import com.psdk.clan.ClanManager;
 import com.psdk.clan.ClanCommand;
 import com.psdk.clan.ClanGUIListener;
+import com.psdk.clan.ClanFriendlyFireListener;
 import com.psdk.clan.ClanChatInputListener;
 import com.psdk.clan.ClanChatCommand;
+import com.psdk.clan.AllyChatCommand;
+import com.psdk.clan.AllyCommand;
+import com.psdk.clan.ColorManager;
+import com.psdk.clan.ClanColorManager;
+import com.psdk.clan.ColorPacketManager;
+import com.psdk.clan.ClanAdminCommand;
+import com.psdk.clan.ClanColorActivateListener;
 // staff
 import com.psdk.staff.StaffManager;
 import com.psdk.staff.StaffCommand;
-import com.psdk.staff.StaffChatCommand;
 import com.psdk.staff.StaffCommandLogListener;
-import com.psdk.staff.StaffMenuListener;
-import com.psdk.staff.StaffInvseeListener;
+import com.psdk.staff.StaffHudCommand;
+import com.psdk.staff.NetworkTrafficMonitor;
 // tops
-import com.psdk.thepit.TopsCommand;
-import com.psdk.thepit.TopsGUIListener;
 import com.psdk.thepit.BlockStatsListener;
+import com.psdk.thepit.ResetKillsCommand;
+import com.psdk.thepit.ResetCommand;
 // vault
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
@@ -118,6 +146,7 @@ public final class PSDK extends JavaPlugin {
     private CrateManager crateManager;
     private KeyManager keyManager;
     private HologramManager hologramManager;
+    private PlaytimeKeyManager playtimeKeyManager;
     private PlayerDataManager playerDataManager;
     private KitLootManager kitLootManager;
     private LevelManager levelManager;
@@ -127,6 +156,7 @@ public final class PSDK extends JavaPlugin {
     private RegionManager regionManager;
     private ShopManager shopManager;
     private ColinaManager colinaManager;
+    private com.psdk.social.DiscordNpcManager discordNpcManager;
     private AfkManager afkManager;
     private ShopGUIListener shopGUIListener;
     private ChatManager chatManager;
@@ -134,7 +164,22 @@ public final class PSDK extends JavaPlugin {
     private SettingsManager settingsManager;
     private ClanManager clanManager;
     private ClanChatInputListener clanChatInputListener;
+    private ColorManager colorManager;
+    private ClanColorManager clanColorManager;
+    private ColorPacketManager colorPacketManager;
     private StaffManager staffManager;
+    private VipManager vipManager;
+    private LootChestManager lootChestManager;
+    private LixeiroManager lixeiroManager;
+    private com.psdk.boss.BossManager bossManager;
+    private com.psdk.boss.BossArenaManager bossArenaManager;
+    private com.psdk.adminabuse.AdminAbuseManager adminAbuseManager;
+    private com.psdk.adminabuse.AdminAbuseScheduler adminAbuseScheduler;
+    private com.psdk.ec.EnderChestManager enderChestManager;
+    private com.psdk.kits.KitCooldownManager kitCooldownManager;
+    private MarriageManager marriageManager;
+    private BirthdayManager birthdayManager;
+    private com.psdk.bounty.BountyManager bountyManager;
     private Location cratesSpawn;
     private Location spawnLocation;
     private Location deathSpawnLocation;
@@ -143,12 +188,22 @@ public final class PSDK extends JavaPlugin {
     public void onEnable() {
         instance = this;
 
+        try {
+            vipManager = new VipManager(this);
+        } catch (Exception e) {
+            getLogger().warning("VipManager não carregado (LuckPerms ausente?): " + e.getMessage());
+        }
+
         databaseManager = new DatabaseManager(this);
         if (!databaseManager.initialize()) {
             getLogger().severe("Falha ao inicializar banco de dados! Desabilitando plugin.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+
+        // Backup automático do banco a cada boot (mantém os 10 mais recentes em
+        // plugins/PSDK/backups/). Roda em segundo plano pra não atrasar o start.
+        getServer().getScheduler().runTaskAsynchronously(this, () -> databaseManager.backupDatabase(10));
 
         economyManager = new EconomyManager(this);
         setupEconomy();
@@ -160,6 +215,7 @@ public final class PSDK extends JavaPlugin {
         crateManager.loadAll();
 
         keyManager = new KeyManager(this);
+        playtimeKeyManager = new PlaytimeKeyManager(this);
 
         hologramManager = new HologramManager(this, crateManager);
         hologramManager.spawnAll();
@@ -173,6 +229,9 @@ public final class PSDK extends JavaPlugin {
         regionManager = new RegionManager(this);
         shopManager = new ShopManager();
         colinaManager = new ColinaManager(this);
+        getServer().getPluginManager().registerEvents(colinaManager, this);   // grace de morte na colina
+        discordNpcManager = new com.psdk.social.DiscordNpcManager(this);
+        discordNpcManager.load();                                             // NPC do Discord (Wumpus)
         afkManager = new AfkManager(this);
 
         arenaManager.loadArena();
@@ -185,11 +244,34 @@ public final class PSDK extends JavaPlugin {
         settingsManager = new SettingsManager(this);
         clanManager = new ClanManager(this);
         clanChatInputListener = new ClanChatInputListener(this);
+        colorManager = new ColorManager(this);
+        colorManager.loadAll();
+        clanColorManager = new ClanColorManager();
+        colorPacketManager = new ColorPacketManager(this);
         staffManager = new StaffManager(this);
+
+        lootChestManager = new LootChestManager(this);
+        lixeiroManager = new LixeiroManager(this);
+        bossManager = new com.psdk.boss.BossManager(this);
+        bossArenaManager = new com.psdk.boss.BossArenaManager(this);
+        adminAbuseManager   = new com.psdk.adminabuse.AdminAbuseManager(this);
+        adminAbuseScheduler = new com.psdk.adminabuse.AdminAbuseScheduler(this);
+        enderChestManager   = new com.psdk.ec.EnderChestManager(this);
+        kitCooldownManager  = new com.psdk.kits.KitCooldownManager(this);
+        marriageManager     = new MarriageManager(this);
+        birthdayManager     = new BirthdayManager(this);
+        bountyManager       = new com.psdk.bounty.BountyManager(this);
+
+        // HUD de staff (TPS/MSPT/CPU/Heap/Net/Online/Ping).
+        NetworkTrafficMonitor netMonitor = new NetworkTrafficMonitor(this);
+        getServer().getPluginManager().registerEvents(netMonitor, this);
+        netMonitor.injectOnline();
+        registerCmd("staffhud", new StaffHudCommand(this, netMonitor));
 
         registerCommands();
         registerListeners();
         startTasks();
+        registerVip();
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new CratesExpansion(this).register();
@@ -202,9 +284,18 @@ public final class PSDK extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (hologramManager != null) hologramManager.despawnAll();
+        // Salva dados ANTES de cancelar tasks e limpar entidades — evita perda.
+        if (playtimeKeyManager != null) playtimeKeyManager.saveAll();
         if (playerDataManager != null) playerDataManager.saveAllPlayers();
-        if (arenaManager != null) arenaManager.saveArena();
+        com.psdk.ec.EnderChestGUIListener.saveAllOpen();
+
+        if (vipManager != null) vipManager.shutdown();
+        if (bossManager != null) bossManager.despawn();
+        if (discordNpcManager != null) discordNpcManager.despawn();
+        if (adminAbuseManager != null) adminAbuseManager.stop();
+        if (lootChestManager != null) lootChestManager.clearAll();
+        if (hologramManager != null) hologramManager.despawnAll();
+        getServer().getScheduler().cancelTasks(this);
         if (databaseManager != null) databaseManager.close();
     }
 
@@ -214,9 +305,11 @@ public final class PSDK extends JavaPlugin {
         registerCmd("thepit", new ThePitCommand(this));
         registerCmd("spawn",  new SpawnCommand(this));
         registerCmd("setspawn", new SetSpawnCommand(this));
-        registerCmd("reais",  new ReaisCommand(this));
+        registerCmd("tokens",  new TokensCommand(this));
         registerCmd("coins",  new CoinsCommand(this));
         registerCmd("eco",    new EcoCommand(this));
+        registerCmd("pay",    new com.psdk.economy.PayCommand(this));
+        registerCmd("bounty",  new com.psdk.bounty.BountyCommand(this));
         registerCmd("stats",  new StatsCommand(this));
         registerCmd("kills",  new KillsCommand(this));
         registerCmd("regiao", new RegionCommand(this));
@@ -243,13 +336,44 @@ public final class PSDK extends JavaPlugin {
         registerCmd("anunciar", new AnnounceCommand(this));
         registerCmd("settings", new SettingsCommand(this));
         registerCmd("clan", new ClanCommand(this));
-        registerCmd("c", new ClanChatCommand(this));
+        registerCmd("c",    new ClanChatCommand(this));
+        registerCmd("a",    new AllyChatCommand(this));
+        registerCmd("ally", new AllyCommand(this));
+        registerCmd("clanAdmin", new ClanAdminCommand(this));
         registerCmd("staff", new StaffCommand(this));
-        registerCmd("sc", new StaffChatCommand());
-        registerCmd("tops", new TopsCommand(this));
-        registerCmd("ec", new EnderChestCommand());
+        registerCmd("sc", new com.psdk.staff.StaffChatCommand());
+        registerCmd("ec", new EnderChestCommand(this));
+        registerCmd("kit", new com.psdk.kits.KitCommand());
+        com.psdk.util.EcSeeCommand ecSee = new com.psdk.util.EcSeeCommand(this);
+        registerCmd("ecsee", ecSee);
+        getServer().getPluginManager().registerEvents(ecSee, this);   // listener que salva a EC editada (online/offline)
+        com.psdk.staff.InvSeeCommand invSee = new com.psdk.staff.InvSeeCommand(this);
+        registerCmd("invsee", invSee);
+        getServer().getPluginManager().registerEvents(new com.psdk.staff.InvSeeListener(this), this);
         registerCmd("socias", new SociasCommand());
         registerCmd("discord", new DiscordCommand());
+        registerCmd("spawnnpcdiscord", new com.psdk.social.SpawnNpcDiscordCommand(this));
+        registerCmd("live", new com.psdk.social.LiveCommand(this));
+        registerCmd("baus", new LootChestCommand(this));
+        registerCmd("lixeiro", new LixeiroCommand(this));
+        registerCmd("boss", new com.psdk.boss.BossCommand(this));
+        registerCmd("pboss", new com.psdk.boss.PBossCommand(this));
+        com.psdk.boss.BossSetCommand bossSetCmd = new com.psdk.boss.BossSetCommand(this);
+        registerCmd("setbossarena", bossSetCmd);
+        registerCmd("setbossspawn", bossSetCmd);
+        registerCmd("bossarena", new com.psdk.boss.BossArenaCommand(this));
+        registerCmd("adminabuse", new com.psdk.adminabuse.AdminAbuseCommand(this));
+
+        // Casamento
+        registerCmd("casar",    new MarriageCommand(this));
+        registerCmd("divorcio", new DivorceCommand(this));
+        registerCmd("beijar",   new KissCommand(this));
+        registerCmd("abracar",  new HugCommand(this));
+        registerCmd("aniversariante", new BirthdayCommand(this));
+
+        // Resets de playerdata
+        registerCmd("resetkills",  new ResetKillsCommand(this));
+        registerCmd("resetplayer", new ResetCommand(this));
     }
 
     private void registerCmd(String name, Object handler) {
@@ -264,9 +388,11 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new CrateBlockListener(this), this);
         getServer().getPluginManager().registerEvents(new HologramInteractListener(this), this);
         getServer().getPluginManager().registerEvents(new CrateGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(playtimeKeyManager, this);
 
         getServer().getPluginManager().registerEvents(new PlayerSessionListener(this), this);
         getServer().getPluginManager().registerEvents(new BlockMineListener(this), this);
+        getServer().getPluginManager().registerEvents(new ArenaProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new BlockStatsListener(this), this);
         getServer().getPluginManager().registerEvents(new TntListener(this), this);
         getServer().getPluginManager().registerEvents(new CombatListener(this), this);
@@ -276,25 +402,70 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new AfkListener(this), this);
 
         getServer().getPluginManager().registerEvents(new PSDKItemListener(this), this);
+        getServer().getPluginManager().registerEvents(new LootChestListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionWandListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionProtectionListener(this), this);
 
         shopGUIListener = new ShopGUIListener(this);
         getServer().getPluginManager().registerEvents(shopGUIListener, this);
+        getServer().getPluginManager().registerEvents(new com.psdk.shop.SafeTntListener(this), this);
 
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new JoinLeaveListener(this), this);
         getServer().getPluginManager().registerEvents(new SettingsGUIListener(this), this);
         getServer().getPluginManager().registerEvents(new ClanGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new ClanFriendlyFireListener(this), this);
         getServer().getPluginManager().registerEvents(clanChatInputListener, this);
+        getServer().getPluginManager().registerEvents(new ClanColorActivateListener(this), this);
         getServer().getPluginManager().registerEvents(new StaffCommandLogListener(this), this);
-        getServer().getPluginManager().registerEvents(new StaffMenuListener(), this);
-        getServer().getPluginManager().registerEvents(new StaffInvseeListener(), this);
-        getServer().getPluginManager().registerEvents(new TopsGUIListener(), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.staff.LastCmdGUIListener(this), this); // paginação do /staff lastcmd
+        getServer().getPluginManager().registerEvents(new com.psdk.staff.PromoterRestrictionListener(this), this);   // trava abuso do cargo promoter
+
+        // Redstone desativada globalmente.
+        getServer().getPluginManager().registerEvents(new RedstoneDisableListener(), this);
+        // Portais do Nether e do End desativados.
+        getServer().getPluginManager().registerEvents(new com.psdk.util.PortalDisableListener(), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.util.PortableShulkerListener(), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.social.DiscordNpcListener(this), this);
+        getServer().getPluginManager().registerEvents(bossManager, this);
+        getServer().getPluginManager().registerEvents(bossArenaManager, this);
+        getServer().getPluginManager().registerEvents(adminAbuseManager, this);
+        getServer().getPluginManager().registerEvents(new com.psdk.adminabuse.AdminAbuseGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.adminabuse.AdminAbuseItemListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.ec.EnderChestGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.kits.KitsGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.bounty.BountyGUIListener(this), this);
     }
 
     private void startTasks() {
         new PSDKItemExpireTask(this).start();
+        playtimeKeyManager.startTask();
+
+        // Baús de loot: limpa displays órfãos de um restart e inicia os timers de spawn.
+        lootChestManager.clearOrphans();
+        lootChestManager.startSchedulers();
+
+        // Lixeiro (limpa itens do chão) e regen automático da arena.
+        lixeiroManager.start();
+        arenaManager.startAutoReset();
+    }
+
+    private void registerVip() {
+        if (vipManager == null) return;
+
+        getServer().getMessenger().registerOutgoingPluginChannel(this, ProxyMessenger.CHANNEL_ANNOUNCE);
+
+        SetVipCommand setVipCmd = new SetVipCommand(this);
+        ProxyMessageListener proxyListener = new ProxyMessageListener(this, setVipCmd);
+        getServer().getMessenger().registerIncomingPluginChannel(this, ProxyMessenger.CHANNEL_ANNOUNCE, proxyListener);
+        getServer().getMessenger().registerIncomingPluginChannel(this, ProxyMessenger.CHANNEL_COMMAND, proxyListener);
+
+        registerCmd("setvip",    setVipCmd);
+        registerCmd("removevip", new RemoveVipCommand(this));
+        registerCmd("viptime",   new VipTimeCommand(this));
+        registerCmd("gg",        new GGCommand(this));
+
+        getLogger().info("VipManager (FrostyAnnounce) carregado.");
     }
 
     private void setupEconomy() {
@@ -307,6 +478,7 @@ public final class PSDK extends JavaPlugin {
     }
 
     public static PSDK getInstance() { return instance; }
+    public VipManager getVipManager() { return vipManager; }
     public DatabaseManager getDatabaseManager() { return databaseManager; }
     public EconomyManager getEconomyManager() { return economyManager; }
     public Economy getEconomy() { return economy; }
@@ -323,18 +495,32 @@ public final class PSDK extends JavaPlugin {
     public RegionManager getRegionManager() { return regionManager; }
     public ShopManager getShopManager() { return shopManager; }
     public ColinaManager getColinaManager() { return colinaManager; }
+    public com.psdk.social.DiscordNpcManager getDiscordNpcManager() { return discordNpcManager; }
     public AfkManager getAfkManager() { return afkManager; }
     public ShopGUIListener getShopGUIListener() { return shopGUIListener; }
     public ChatManager getChatManager() { return chatManager; }
     public SettingsManager getSettingsManager() { return settingsManager; }
     public ClanManager getClanManager() { return clanManager; }
     public ClanChatInputListener getClanChatInputListener() { return clanChatInputListener; }
+    public ColorManager getColorManager() { return colorManager; }
+
+    public ClanColorManager getClanColorManager() { return clanColorManager; }
+    public ColorPacketManager getColorPacketManager() { return colorPacketManager; }
     public StaffManager getStaffManager() { return staffManager; }
+    public LootChestManager getLootChestManager() { return lootChestManager; }
+    public LixeiroManager getLixeiroManager() { return lixeiroManager; }
+    public com.psdk.boss.BossManager getBossManager() { return bossManager; }
+    public com.psdk.boss.BossArenaManager getBossArenaManager() { return bossArenaManager; }
+    public com.psdk.adminabuse.AdminAbuseManager getAdminAbuseManager() { return adminAbuseManager; }
+    public com.psdk.adminabuse.AdminAbuseScheduler getAdminAbuseScheduler() { return adminAbuseScheduler; }
+    public com.psdk.ec.EnderChestManager getEnderChestManager()      { return enderChestManager; }
+    public com.psdk.kits.KitCooldownManager getKitCooldownManager() { return kitCooldownManager; }
+    public MarriageManager getMarriageManager() { return marriageManager; }
+    public BirthdayManager getBirthdayManager() { return birthdayManager; }
+    public com.psdk.bounty.BountyManager getBountyManager() { return bountyManager; }
 
     public Location getCratesSpawn() { return cratesSpawn; }
-
     public Location getSpawnLocation() { return spawnLocation; }
-
     public Location getDeathSpawnLocation() { return deathSpawnLocation; }
 
     public void setSpawnLocation(Location loc) {

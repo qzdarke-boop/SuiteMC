@@ -23,16 +23,16 @@ public class ClanChatCommand implements CommandExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<color:#FF0000>Apenas jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores."));
             return true;
         }
         if (args.length == 0) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Uso: /c <mensagem>"));
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /c <mensagem>"));
             return true;
         }
         Clan clan = plugin.getClanManager().getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            player.sendMessage(mm.deserialize("<color:#FF0000>Você não está em um clan!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
             return true;
         }
         StringBuilder msg = new StringBuilder();
@@ -40,14 +40,21 @@ public class ClanChatCommand implements CommandExecutor {
             if (i > 0) msg.append(" ");
             msg.append(args[i]);
         }
-        broadcastClanMessage(plugin, clan, player, msg.toString());
+        String text = msg.toString();
+        if (!player.hasPermission("psdk.chat.hexbypass")) {
+            text = com.psdk.util.TextUtil.stripAdvancedColors(text);
+        }
+        if (!player.hasPermission("psdk.colors")) {
+            text = text.replace("\\", "\\\\").replace("<", "\\<");
+        }
+        broadcastClanMessage(plugin, clan, player, text);
         return true;
     }
 
     public static void broadcastClanMessage(PSDK plugin, Clan clan, Player sender, String message) {
         String tag = ClanText.resolvePlayerTag(sender);
         String clanTag = ClanText.formatClanTag(clan.getColorHex(), clan.getTag());
-        String formatted = MessageFormatter.format(sender, "<gray>[CLAN] " + tag + " " + clanTag + "<gray>: <white>" + message);
+        String formatted = MessageFormatter.format(sender, "<reset><font:nexo:default>ꐠ</font><reset> " + clanTag + "<reset> " + tag + "<gray>: <white>" + message);
 
         for (ClanMember member : clan.getMembers()) {
             Player online = Bukkit.getPlayer(member.uuid());

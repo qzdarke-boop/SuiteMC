@@ -1,6 +1,7 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
+import com.psdk.thepit.CombatManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
@@ -24,19 +25,19 @@ public class CaixasCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Apenas jogadores podem usar este comando."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores podem usar este comando."));
             return true;
         }
 
         Location dest = plugin.getCratesSpawn();
         if (dest == null) {
-            player.sendMessage(mm.deserialize("<#e22c27>Local das crates não configurado!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Local das crates não configurado!"));
             return true;
         }
 
-        com.psdk.thepit.CombatManager cm = plugin.getCombatManager();
+        CombatManager cm = plugin.getCombatManager();
         if (cm.isInCombat(player)) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você está em combate! Aguarde sair do combate."));
+            player.sendMessage(mm.deserialize("<#FF0000>Você está em combate! Aguarde sair do combate."));
             return true;
         }
 
@@ -50,11 +51,11 @@ public class CaixasCommand implements CommandExecutor {
             public void run() {
                 if (!player.isOnline()) { cancel(); return; }
                 if (player.getLocation().distance(startPos) > 0.5) {
-                    player.sendMessage(mm.deserialize("<#e22c27>Cancelado! Você se moveu!"));
+                    player.sendMessage(mm.deserialize("<#FF0000>Cancelado! Você se moveu!"));
                     cancel(); return;
                 }
                 if (cm.isInCombat(player)) {
-                    player.sendMessage(mm.deserialize("<#e22c27>Cancelado! Você entrou em combate!"));
+                    player.sendMessage(mm.deserialize("<#FF0000>Cancelado! Você entrou em combate!"));
                     cancel(); return;
                 }
                 if (seconds <= 0) {
@@ -66,8 +67,7 @@ public class CaixasCommand implements CommandExecutor {
                             5, 40, 10);
                     cancel(); return;
                 }
-                player.sendActionBar(mm.deserialize(
-                        "<#fcc850>Teleportando em <#dea114><bold>" + seconds + "</bold>s"));
+                player.sendActionBar(mm.deserialize("<#fcc850>Teleportando em <#dea114><bold>" + seconds + "</bold>s"));
                 player.playSound(player.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1.0f, 1.0f);
                 seconds--;
             }

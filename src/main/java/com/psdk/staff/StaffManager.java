@@ -9,45 +9,38 @@ import java.util.concurrent.ConcurrentHashMap;
 public class StaffManager {
 
     private final PSDK plugin;
-    private final Set<UUID> staffChatEnabled = ConcurrentHashMap.newKeySet();
-    private final Map<UUID, Deque<String>> commandHistory = new ConcurrentHashMap<>();
-    private static final int MAX_COMMAND_LOG = 15;
+    private final Map<UUID, Deque<CmdEntry>> commandHistory = new ConcurrentHashMap<>();
+    /** Quantos comandos manter por jogador (sessão atual, em memória). */
+    private static final int MAX_COMMAND_LOG = 200;
+
+    /** Um comando registrado: instante (epoch millis) + linha digitada. */
+    public record CmdEntry(long time, String command) {}
 
     public StaffManager(PSDK plugin) {
         this.plugin = plugin;
     }
 
     public void logCommand(Player player, String commandLine) {
-        commandHistory.computeIfAbsent(player.getUniqueId(), u -> new ArrayDeque<>());
-        Deque<String> deque = commandHistory.get(player.getUniqueId());
+        Deque<CmdEntry> deque = commandHistory.computeIfAbsent(player.getUniqueId(), u -> new ArrayDeque<>());
         synchronized (deque) {
-            deque.addLast("[" + System.currentTimeMillis() + "] " + commandLine);
+            deque.addLast(new CmdEntry(System.currentTimeMillis(), commandLine));
             while (deque.size() > MAX_COMMAND_LOG) deque.removeFirst();
         }
     }
 
-    public List<String> getLastCommands(UUID uuid) {
-        Deque<String> deque = commandHistory.get(uuid);
+    /** Histórico do jogador na ordem cronológica (mais antigo primeiro). */
+    public List<CmdEntry> getCommandLog(UUID uuid) {
+        Deque<CmdEntry> deque = commandHistory.get(uuid);
         if (deque == null) return List.of();
         synchronized (deque) {
             return new ArrayList<>(deque);
         }
     }
 
-    public boolean toggleStaffChat(UUID uuid) {
-        if (staffChatEnabled.contains(uuid)) {
-            staffChatEnabled.remove(uuid);
-            return false;
-        }
-        staffChatEnabled.add(uuid);
-        return true;
-    }
-
-    public boolean isStaffChatEnabled(UUID uuid) {
-        return staffChatEnabled.contains(uuid);
-    }
-
-    public Set<UUID> getStaffChatPlayers() {
-        return Collections.unmodifiableSet(staffChatEnabled);
+    /** Histórico com os mais recentes primeiro (para exibição no GUI). */
+    public List<CmdEntry> getCommandLogNewestFirst(UUID uuid) {
+        List<CmdEntry> list = new ArrayList<>(getCommandLog(uuid));
+        Collections.reverse(list);
+        return list;
     }
 }

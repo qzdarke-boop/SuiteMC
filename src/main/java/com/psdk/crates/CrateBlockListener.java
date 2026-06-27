@@ -1,8 +1,6 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
-import com.psdk.crates.CrateGUI;
-import com.psdk.crates.Crate;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -24,7 +22,9 @@ public class CrateBlockListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_BLOCK && action != Action.LEFT_CLICK_BLOCK) return;
 
         Block block = event.getClickedBlock();
         if (block == null) return;
@@ -36,9 +36,9 @@ public class CrateBlockListener implements Listener {
         Player player = event.getPlayer();
 
         int saldo = plugin.getCrateManager().getSaldo(player.getUniqueId(), crate.getNome());
-        double reais = plugin.getEconomyManager().getReais(player.getUniqueId());
+        double tokens = plugin.getEconomyManager().getTokens(player.getUniqueId());
 
         player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.0f);
-        new CrateGUI(crate, player, saldo, reais).open(player);
+        new CrateGUI(crate, player, saldo, tokens).open(player);
     }
 }

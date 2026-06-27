@@ -21,7 +21,7 @@ public class TutorialCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse comando é apenas para jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é apenas para jogadores."));
             return true;
         }
 

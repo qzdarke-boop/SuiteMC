@@ -1,7 +1,6 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
-import com.psdk.crates.Crate;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -22,18 +21,26 @@ public class CratesExpansion extends PlaceholderExpansion {
 
     @Override
     public String onRequest(OfflinePlayer player, @NotNull String params) {
-        if (params.equalsIgnoreCase("reais") && player != null) {
-            return String.format("%.0f", plugin.getEconomyManager().getReais(player.getUniqueId()));
+        if (params.equalsIgnoreCase("tokens") && player != null) {
+            return com.psdk.util.NumberUtil.abbrev(plugin.getEconomyManager().getTokens(player.getUniqueId()));
         }
 
         if (params.startsWith("saldo_") && player instanceof Player p) {
             String crateId = params.substring(6);
-            int saldo = plugin.getCrateManager().getSaldo(p.getUniqueId(), crateId);
+            // getSaldoCached: NÃO toca no banco (placeholders rodam em thread assíncrona).
+            int saldo = plugin.getCrateManager().getSaldoCached(p.getUniqueId(), crateId);
             Crate crate = plugin.getCrateManager().getCrate(crateId);
             if (crate != null) {
                 return crate.getCor() + saldo;
             }
             return String.valueOf(saldo);
+        }
+
+        // Igual ao saldo_, mas SEM a cor da caixa (só o número) — ideal para hologramas
+        // onde você quer controlar a cor manualmente.
+        if (params.startsWith("qtd_") && player instanceof Player p) {
+            String crateId = params.substring(4);
+            return String.valueOf(plugin.getCrateManager().getSaldoCached(p.getUniqueId(), crateId));
         }
 
         if (params.startsWith("restantes_")) {

@@ -47,7 +47,8 @@ public class PlayerSessionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (plugin.getCombatManager().shouldKillOnQuit(player)) {
+        // No reinício/parada do servidor NÃO pune combat log (senão todo mundo em combate morre e perde tudo).
+        if (!plugin.getServer().isStopping() && plugin.getCombatManager().shouldKillOnQuit(player)) {
             player.setHealth(0);
         }
         plugin.getCombatManager().clear(player.getUniqueId());

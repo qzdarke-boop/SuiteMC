@@ -20,13 +20,13 @@ public class SpyCommand implements CommandExecutor {
         if (!(sender instanceof Player player)) return true;
 
         if (!player.hasPermission("psdk.spy")) {
-            player.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão!"));
             return true;
         }
 
         if (spying.contains(player.getUniqueId())) {
             spying.remove(player.getUniqueId());
-            player.sendMessage(mm.deserialize("<#FF2424>Monitoramento de mensagens (SPY) desativado."));
+            player.sendMessage(mm.deserialize("<#FF0000>Monitoramento de mensagens (SPY) desativado."));
         } else {
             spying.add(player.getUniqueId());
             player.sendMessage(mm.deserialize("<#00FF00>Monitoramento de mensagens (SPY) ativado!"));

@@ -19,8 +19,24 @@ public class ShopGUIListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
-    private enum Screen { MAIN, ARMOR_MAT, CATEGORY, QUANTITY }
+    private enum Screen { MAIN, SUBMENU, CATEGORY, QUANTITY }
     private record ShopState(Screen screen, String category, int index, int page) {}
+
+    /**
+     * Retorna a categoria-pai para navegação de "Voltar" no sub-menu.
+     * armas_* → armas | armaduras_* → armaduras | utilitarios_* → utilitarios
+     */
+    private static String parentOf(String category) {
+        if (category == null) return null;
+        if (category.startsWith("armaduras_"))              return "armaduras";
+        if (category.startsWith("armas_diamante_"))         return "armas_diamante";
+        if (category.startsWith("armas_netherite_"))        return "armas_netherite";
+        if (category.startsWith("armas_"))                  return "armas";
+        if (category.startsWith("utilitarios_picaretas_"))  return "utilitarios_picaretas";
+        if (category.startsWith("utilitarios_pas_"))        return "utilitarios_pas";
+        if (category.startsWith("utilitarios_"))            return "utilitarios";
+        return null;
+    }
 
     private final PSDK plugin;
     private final Map<UUID, ShopState> states = new HashMap<>();
@@ -39,123 +55,72 @@ public class ShopGUIListener implements Listener {
 
         int slot = event.getSlot();
         ShopState state = states.getOrDefault(player.getUniqueId(), new ShopState(Screen.MAIN, null, -1, 0));
-        ShopManager sm = plugin.getShopManager();
+        ShopManager sm  = plugin.getShopManager();
 
         switch (state.screen) {
             case MAIN -> {
                 if (slot == 31) { player.closeInventory(); return; }
-                if (slot == 11) {
-                    states.put(player.getUniqueId(), new ShopState(Screen.ARMOR_MAT, "armaduras", -1, 0));
-                    transitioning.add(player.getUniqueId());
-                    player.openInventory(ShopGUI.buildArmorMat(sm));
-                    transitioning.remove(player.getUniqueId());
-                    return;
-                }
+
+                // Categorias que têm sub-menu: armas (10), armaduras (11), utilitarios (15)
+                if (slot == 10) { open(player, new ShopState(Screen.SUBMENU, "armas",       -1, 0), ShopGUI.buildSubMenu(sm, "armas"));       return; }
+                if (slot == 11) { open(player, new ShopState(Screen.SUBMENU, "armaduras",   -1, 0), ShopGUI.buildSubMenu(sm, "armaduras"));   return; }
+                if (slot == 15) { open(player, new ShopState(Screen.SUBMENU, "utilitarios", -1, 0), ShopGUI.buildSubMenu(sm, "utilitarios")); return; }
+
+                // Categorias diretas: blocos(12), pocoes(13), comida(14), misto(16)
                 String cat = getCategoryForSlot(slot);
-                if (cat != null) {
-                    states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, cat, -1, 0));
-                    transitioning.add(player.getUniqueId());
-                    player.openInventory(ShopGUI.buildCategory(sm, cat, 0));
-                    transitioning.remove(player.getUniqueId());
-                }
+                if (cat != null) openCategory(player, sm, cat, 0);
             }
-            case ARMOR_MAT -> {
+
+            case SUBMENU -> {
                 if (slot == 31) {
-                    states.put(player.getUniqueId(), new ShopState(Screen.MAIN, null, -1, 0));
-                    transitioning.add(player.getUniqueId());
-                    player.openInventory(ShopGUI.buildMain(sm));
-                    transitioning.remove(player.getUniqueId());
+                    // Se estiver num sub-menu de nível 2 (picaretas/pás), volta pro nível 1
+                    String grandParent = parentOf(state.category);
+                    if (grandParent != null && !grandParent.equals(state.category)) {
+                        open(player, new ShopState(Screen.SUBMENU, grandParent, -1, 0), ShopGUI.buildSubMenu(sm, grandParent));
+                    } else {
+                        open(player, new ShopState(Screen.MAIN, null, -1, 0), ShopGUI.buildMain(sm));
+                    }
                     return;
                 }
-                String armorCat = switch (slot) {
-                    case 11 -> "armaduras_diamante";
-                    case 15 -> "armaduras_netherite";
-                    default -> null;
-                };
-                if (armorCat != null) {
-                    states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, armorCat, -1, 0));
-                    transitioning.add(player.getUniqueId());
-                    player.openInventory(ShopGUI.buildArmorCategory(sm, armorCat));
-                    transitioning.remove(player.getUniqueId());
+                String sub = subCategoryForSlot(state.category, slot);
+                if (sub != null) {
+                    // Se o sub também tem sub-menu próprio, abre sub-menu; senão vai direto pra categoria
+                    if (hasSubMenu(sub)) {
+                        open(player, new ShopState(Screen.SUBMENU, sub, -1, 0), ShopGUI.buildSubMenu(sm, sub));
+                    } else {
+                        openCategory(player, sm, sub, 0);
+                    }
                 }
             }
+
             case CATEGORY -> {
-                if (slot == 49) {
-                    if (state.category != null && state.category.startsWith("armaduras_")) {
-                        states.put(player.getUniqueId(), new ShopState(Screen.ARMOR_MAT, "armaduras", -1, 0));
-                        transitioning.add(player.getUniqueId());
-                        player.openInventory(ShopGUI.buildArmorMat(sm));
-                        transitioning.remove(player.getUniqueId());
-                    } else {
-                        states.put(player.getUniqueId(), new ShopState(Screen.MAIN, null, -1, 0));
-                        transitioning.add(player.getUniqueId());
-                        player.openInventory(ShopGUI.buildMain(sm));
-                        transitioning.remove(player.getUniqueId());
-                    }
+                if (slot == 49) { // Voltar
+                    String parent = parentOf(state.category);
+                    if (parent != null) open(player, new ShopState(Screen.SUBMENU, parent, -1, 0), ShopGUI.buildSubMenu(sm, parent));
+                    else                open(player, new ShopState(Screen.MAIN, null, -1, 0),       ShopGUI.buildMain(sm));
                     return;
                 }
-
-                boolean isArmor = state.category != null && state.category.startsWith("armaduras_");
-                if (isArmor) {
-                    int itemIndex = getArmorItemIndexForSlot(slot);
-                    int totalItems = sm.getItems(state.category).size();
-                    if (itemIndex >= 0 && itemIndex < totalItems) {
-                        ShopManager.ShopEntry entry = sm.getEntry(state.category, itemIndex);
-                        if (entry != null) {
-                            states.put(player.getUniqueId(), new ShopState(Screen.QUANTITY, state.category, itemIndex, 0));
-                            transitioning.add(player.getUniqueId());
-                            player.openInventory(ShopGUI.buildQuantity(sm, state.category, itemIndex, player));
-                            transitioning.remove(player.getUniqueId());
-                        }
-                    }
-                    return;
-                }
-
                 if (slot == 48 && state.page > 0) {
-                    int newPage = state.page - 1;
-                    states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, state.category, -1, newPage));
-                    transitioning.add(player.getUniqueId());
-                    player.openInventory(ShopGUI.buildCategory(sm, state.category, newPage));
-                    transitioning.remove(player.getUniqueId());
+                    openCategory(player, sm, state.category, state.page - 1);
                     return;
                 }
                 if (slot == 50) {
-                    int totalItems = sm.getItems(state.category).size();
-                    int maxPage = (totalItems - 1) / 28;
-                    if (state.page < maxPage) {
-                        int newPage = state.page + 1;
-                        states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, state.category, -1, newPage));
-                        transitioning.add(player.getUniqueId());
-                        player.openInventory(ShopGUI.buildCategory(sm, state.category, newPage));
-                        transitioning.remove(player.getUniqueId());
-                    }
+                    int maxPage = ShopGUI.maxPage(state.category, sm.getItems(state.category).size());
+                    if (state.page < maxPage) openCategory(player, sm, state.category, state.page + 1);
                     return;
                 }
-
-                int itemIndex = getItemIndexForSlot(slot, state.page);
-                int totalItems = sm.getItems(state.category).size();
-                if (itemIndex >= 0 && itemIndex < totalItems) {
-                    ShopManager.ShopEntry entry = sm.getEntry(state.category, itemIndex);
-                    if (entry != null) {
-                        states.put(player.getUniqueId(), new ShopState(Screen.QUANTITY, state.category, itemIndex, state.page));
-                        transitioning.add(player.getUniqueId());
-                        player.openInventory(ShopGUI.buildQuantity(sm, state.category, itemIndex, player));
-                        transitioning.remove(player.getUniqueId());
-                    }
+                int itemIndex = getItemIndexForSlot(state.category, slot, state.page);
+                if (itemIndex >= 0 && itemIndex < sm.getItems(state.category).size()
+                        && sm.getEntry(state.category, itemIndex) != null) {
+                    open(player,
+                         new ShopState(Screen.QUANTITY, state.category, itemIndex, state.page),
+                         ShopGUI.buildQuantity(sm, state.category, itemIndex, player));
                 }
             }
+
             case QUANTITY -> {
                 if (slot == 27) {
-                    boolean isArmor = state.category != null && state.category.startsWith("armaduras_");
-                    transitioning.add(player.getUniqueId());
-                    if (isArmor) {
-                        states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, state.category, -1, 0));
-                        player.openInventory(ShopGUI.buildArmorCategory(sm, state.category));
-                    } else {
-                        states.put(player.getUniqueId(), new ShopState(Screen.CATEGORY, state.category, -1, state.page));
-                        player.openInventory(ShopGUI.buildCategory(sm, state.category, state.page));
-                    }
-                    transitioning.remove(player.getUniqueId());
+                    openCategory(player, sm, state.category, state.page);
                     return;
                 }
                 int qty = switch (slot) {
@@ -170,13 +135,97 @@ public class ShopGUIListener implements Listener {
         }
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof ShopGUI) event.setCancelled(true);
+    }
+
+    private void open(Player player, ShopState state, org.bukkit.inventory.Inventory inv) {
+        states.put(player.getUniqueId(), state);
+        transitioning.add(player.getUniqueId());
+        player.openInventory(inv);
+        transitioning.remove(player.getUniqueId());
+    }
+
+    private void openCategory(Player player, ShopManager sm, String category, int page) {
+        open(player, new ShopState(Screen.CATEGORY, category, -1, page), ShopGUI.buildCategory(sm, category, page));
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Mapeamento de slots → sub-categorias
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Sub-categorias que abrem outro sub-menu (mais um nível) em vez de ir direto pra lista. */
+    private static boolean hasSubMenu(String cat) {
+        return cat.equals("armas_diamante") || cat.equals("armas_netherite")
+                || cat.equals("utilitarios_picaretas") || cat.equals("utilitarios_pas");
+    }
+
+    private String subCategoryForSlot(String parent, int slot) {
+        return switch (parent) {
+            case "armas" -> switch (slot) {
+                case 10 -> "armas_diamante";
+                case 13 -> "armas_netherite";
+                case 16 -> "armas_outros";
+                default -> null;
+            };
+            case "armas_diamante" -> switch (slot) {
+                case 11 -> "armas_diamante_espada";
+                case 15 -> "armas_diamante_machado";
+                default -> null;
+            };
+            case "armas_netherite" -> switch (slot) {
+                case 11 -> "armas_netherite_espada";
+                case 15 -> "armas_netherite_machado";
+                default -> null;
+            };
+            case "armaduras" -> switch (slot) {
+                case 11 -> "armaduras_diamante";
+                case 15 -> "armaduras_netherite";
+                default -> null;
+            };
+            case "utilitarios" -> switch (slot) {
+                case 13 -> "utilitarios_picaretas";   // botão Picaretas (slot 13) — alinhado com o GUI
+                default -> null;
+            };
+            case "utilitarios_picaretas" -> switch (slot) {
+                case 11 -> "utilitarios_picaretas_diamante";
+                case 15 -> "utilitarios_picaretas_netherite";
+                default -> null;
+            };
+            case "utilitarios_pas" -> switch (slot) {
+                case 11 -> "utilitarios_pas_diamante";
+                case 15 -> "utilitarios_pas_netherite";
+                default -> null;
+            };
+            default -> null;
+        };
+    }
+
+    /** Categorias sem sub-menu acessíveis direto do menu principal. */
+    private String getCategoryForSlot(int slot) {
+        return switch (slot) {
+            case 12 -> "blocos";
+            case 13 -> "pocoes";
+            case 14 -> "comida";
+            case 16 -> "misto";
+            default -> null;
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Compra
+    // ─────────────────────────────────────────────────────────────────────────
+
     private void buy(Player player, String category, int index, int qty) {
         ShopManager.ShopEntry entry = plugin.getShopManager().getEntry(category, index);
         if (entry == null) return;
 
         double total = qty * entry.price();
         if (!plugin.getEconomyManager().removeCoins(player.getUniqueId(), total)) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você não tem coins suficientes!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem coins suficientes!"));
             return;
         }
 
@@ -190,6 +239,13 @@ public class ShopGUIListener implements Listener {
                 item.setItemMeta(meta);
             }
         }
+        ShopManager.applyPotion(item, entry.potion());
+
+        // TNT da loja: explode (dano + knockback) mas NÃO quebra blocos. Tagueia o
+        // item para o SafeTntListener reconhecer quando for colocada e detonada.
+        if (entry.material() == org.bukkit.Material.TNT) {
+            SafeTntListener.tagItem(plugin, item);
+        }
 
         Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
         for (ItemStack drop : overflow.values()) {
@@ -198,6 +254,7 @@ public class ShopGUIListener implements Listener {
 
         player.sendMessage(mm.deserialize("<#10fc46>Compra realizada!"));
 
+        // Reabre a tela de quantidade com saldo atualizado
         ShopState state = states.get(player.getUniqueId());
         if (state != null) {
             transitioning.add(player.getUniqueId());
@@ -206,40 +263,46 @@ public class ShopGUIListener implements Listener {
         }
     }
 
-    private String getCategoryForSlot(int slot) {
-        return switch (slot) {
-            case 10 -> "armas";
-            case 11 -> "armaduras";
-            case 12 -> "blocos";
-            case 13 -> "pocoes";
-            case 14 -> "comida";
-            case 15 -> "utilitarios";
-            case 16 -> "misto";
-            default -> null;
-        };
-    }
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Index de item por slot
+    // ─────────────────────────────────────────────────────────────────────────
 
-    // Maps fixed armor layout slots → list index (piece × 4 + level)
-    private int getArmorItemIndexForSlot(int slot) {
-        return switch (slot) {
-            case 10 -> 0;  case 11 -> 1;  case 12 -> 2;  case 13 -> 3;   // helmets
-            case 19 -> 4;  case 20 -> 5;  case 21 -> 6;  case 22 -> 7;   // chestplates
-            case 28 -> 8;  case 29 -> 9;  case 30 -> 10; case 31 -> 11;  // leggings
-            case 37 -> 12; case 38 -> 13; case 39 -> 14; case 40 -> 15;  // boots
-            default -> -1;
+    private int getItemIndexForSlot(String category, int slot, int page) {
+        if (ShopGUI.isColumnArmor(category)) {
+            int total = plugin.getShopManager().getItems(category).size();
+            int varPerPiece = total / ShopManager.ARMOR_PIECES;
+            return armorIndex(slot, page, varPerPiece);
+        }
+        int[] slots = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
         };
-    }
-
-    private int getItemIndexForSlot(int slot, int page) {
-        int[] slots = {10, 11, 12, 13, 14, 15, 16,
-                       19, 20, 21, 22, 23, 24, 25,
-                       28, 29, 30, 31, 32, 33, 34,
-                       37, 38, 39, 40, 41, 42, 43};
         for (int i = 0; i < slots.length; i++) {
             if (slots[i] == slot) return (page * 28) + i;
         }
         return -1;
     }
+
+    /**
+     * Mapeia um slot do layout das armaduras → índice na lista agrupada.
+     * Cada COLUNA é um set: linha 1=capacete, 2=peitoral, 3=calça, 4=bota.
+     * A coluna (offset 1..7) indica a variação; colunas à direita = melhores.
+     */
+    private static int armorIndex(int slot, int page, int varPerPiece) {
+        int guiRow = slot / 9;   // 1=capacete, 2=peitoral, 3=calça, 4=bota
+        int colOffset = slot % 9; // 1..7
+        if (guiRow < 1 || guiRow > ShopManager.ARMOR_PIECES) return -1;
+        if (colOffset < 1 || colOffset > ShopGUI.ARMOR_COLS_PER_PAGE) return -1;
+        int pieceIdx = guiRow - 1;       // 0=capacete .. 3=bota
+        int c = colOffset - 1;           // 0..6
+        int varIdx = page * ShopGUI.ARMOR_COLS_PER_PAGE + c;
+        if (varIdx >= varPerPiece) return -1;
+        return pieceIdx * varPerPiece + varIdx;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
 
     public void trackOpen(UUID uuid) {
         states.put(uuid, new ShopState(Screen.MAIN, null, -1, 0));

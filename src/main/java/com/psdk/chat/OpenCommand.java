@@ -22,7 +22,7 @@ public class OpenCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.openchat")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão!"));
             return true;
         }
 

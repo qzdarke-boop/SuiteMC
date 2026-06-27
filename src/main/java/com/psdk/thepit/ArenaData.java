@@ -1,21 +1,15 @@
 package com.psdk.thepit;
 
 import org.bukkit.Location;
-import org.bukkit.block.data.BlockData;
-
-import java.util.HashMap;
-import java.util.Map;
 
 public class ArenaData {
 
     private Location pos1;
     private Location pos2;
-    private Map<BlockPosition, BlockData> originalBlocks;
     private boolean defined;
     private int blocksInDatabase;
 
     public ArenaData() {
-        this.originalBlocks = new HashMap<>();
         this.defined = false;
         this.blocksInDatabase = 0;
     }
@@ -25,9 +19,6 @@ public class ArenaData {
 
     public Location getPos2() { return pos2; }
     public void setPos2(Location pos2) { this.pos2 = pos2; }
-
-    public Map<BlockPosition, BlockData> getOriginalBlocks() { return originalBlocks; }
-    public void setOriginalBlocks(Map<BlockPosition, BlockData> blocks) { this.originalBlocks = blocks; }
 
     public boolean isDefined() { return defined; }
     public void setDefined(boolean defined) { this.defined = defined; }

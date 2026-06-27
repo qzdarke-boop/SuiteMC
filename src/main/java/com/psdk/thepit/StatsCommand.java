@@ -1,8 +1,6 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
-import com.psdk.thepit.LevelManager;
-import com.psdk.thepit.PlayerData;
 import com.psdk.util.TextUtil;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -29,37 +27,37 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse comando é apenas para jogadores."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é apenas para jogadores."));
             return true;
         }
 
         Player target = player;
         if (args.length >= 1) {
             if (!player.hasPermission("psdk.thepit")) {
-                player.sendMessage(mm.deserialize("<#e22c27>Você não tem permissão para ver estatísticas de outros jogadores!"));
+                player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para ver estatísticas de outros jogadores!"));
                 return true;
             }
             target = Bukkit.getPlayer(args[0]);
             if (target == null) {
-                player.sendMessage(mm.deserialize("<#e22c27>O Jogador não foi encontrado."));
+                player.sendMessage(mm.deserialize("<#FF0000>O Jogador não foi encontrado."));
                 return true;
             }
         }
 
         PlayerData data = plugin.getPlayerDataManager().getPlayerData(target);
         if (data == null) {
-            player.sendMessage(mm.deserialize("<#e22c27>Dados não encontrados."));
+            player.sendMessage(mm.deserialize("<#FF0000>Dados não encontrados."));
             return true;
         }
 
         LevelManager lm = plugin.getLevelManager();
-        int level     = lm.getLevel(data.getKills());
-        int nextKills = lm.killsForNextLevel(level);
+        int level            = lm.getLevel(data.getKills());
+        int nextKills        = lm.killsForNextLevel(level);
         int currentLevelKills = lm.killsForLevel(level);
-        int progressKills = Math.max(0, data.getKills() - currentLevelKills);
-        int neededKills = Math.max(1, nextKills - currentLevelKills);
-        double coins  = plugin.getEconomyManager().getCoins(target.getUniqueId());
-        double reais  = plugin.getEconomyManager().getReais(target.getUniqueId());
+        int progressKills    = Math.max(0, data.getKills() - currentLevelKills);
+        int neededKills      = Math.max(1, nextKills - currentLevelKills);
+        double coins         = plugin.getEconomyManager().getCoins(target.getUniqueId());
+        double tokens        = plugin.getEconomyManager().getTokens(target.getUniqueId());
 
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize(TextUtil.legacyToMiniMessage(
@@ -67,16 +65,16 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
                         resolvePlayerTag(target) + " <#a4a4a4><strikethrough>----------")));
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Combate"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ Level: <#efa600><bold>" + level));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ Kills: <#10fc46>" + data.getKills()));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ Mortes: <#e22c27>" + data.getDeaths()));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Level: <#efa600><bold>" + level));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Kills: <#10fc46>" + data.getKills()));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Mortes: <#e22c27>" + data.getDeaths()));
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Economia"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ Coins: <#10fc46>" + String.format("%.0f", coins)));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ Reais: <#10fc46>" + String.format("%.0f", reais) + " R$"));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Coins: <#10fc46>" + String.format("%.0f", coins)));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Tokens: <#10fc46>" + String.format("%.0f", tokens)));
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Progresso"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>▸ " + progressKills + "<#a4a4a4>/<#fcc850>" + neededKills + " <#a4a4a4>kills para o próximo level"));
+        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>" + progressKills + "<#a4a4a4>/<#fcc850>" + neededKills + " <#a4a4a4>kills para o próximo level"));
         player.sendMessage(mm.deserialize("<!italic>  " + lm.buildBar(data.getKills(), level)));
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize("<#a4a4a4><strikethrough>----------------------------------------"));
@@ -88,9 +86,13 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
         if (!HAS_PAPI) return "<reset>" + player.getName();
         String prefix = PlaceholderAPI.setPlaceholders(player, "%luckperms_prefix%");
         String suffix = PlaceholderAPI.setPlaceholders(player, "%luckperms_suffix%");
-        suffix = suffix.replace("%player_name%", player.getName());
-        prefix = prefix.replace("%player_name%", player.getName());
-        return prefix + player.getName() + suffix;
+        String name = player.getName();
+        suffix = suffix.replace("%player_name%", name).replace("%player%", name);
+        prefix = prefix.replace("%player_name%", name).replace("%player%", name);
+        // o nome já pode vir no prefix/suffix (via %player_name%); só adiciona se faltar (não duplica).
+        String raw = prefix + suffix;
+        if (!raw.contains(name)) raw = prefix + name + suffix;
+        return raw;
     }
 
     @Override

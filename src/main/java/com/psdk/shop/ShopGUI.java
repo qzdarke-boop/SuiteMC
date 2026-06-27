@@ -23,8 +23,12 @@ public class ShopGUI implements InventoryHolder {
 
     private static final int[] CAT_SLOTS = {10, 11, 12, 13, 14, 15, 16};
     private static final String[] CAT_DISPLAY = {
-            "<!italic><#e22c27><bold>Armas", "<!italic><#e22c27><bold>Armaduras", "<!italic><#e22c27><bold>Blocos",
-            "<!italic><#e22c27><bold>Poções", "<!italic><#e22c27><bold>Comida", "<!italic><#e22c27><bold>Utilitários",
+            "<!italic><#e22c27><bold>Armas",
+            "<!italic><#e22c27><bold>Armaduras",
+            "<!italic><#e22c27><bold>Blocos",
+            "<!italic><#e22c27><bold>Poções",
+            "<!italic><#e22c27><bold>Comida",
+            "<!italic><#e22c27><bold>Utilitários",
             "<!italic><#e22c27><bold>Misto"
     };
 
@@ -35,6 +39,10 @@ public class ShopGUI implements InventoryHolder {
     @Override
     public Inventory getInventory() { return inventory; }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Tela principal
+    // ─────────────────────────────────────────────────────────────────────────
+
     public static Inventory buildMain(ShopManager sm) {
         ShopGUI holder = new ShopGUI();
         Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
@@ -42,7 +50,10 @@ public class ShopGUI implements InventoryHolder {
 
         List<String> cats = sm.getCategories();
         for (int i = 0; i < CAT_SLOTS.length && i < cats.size(); i++) {
-            ItemStack icon = new ItemStack(sm.getIcon(cats.get(i)));
+            String cat = cats.get(i);
+            ItemStack icon = new ItemStack(sm.getIcon(cat));
+            // Aplica poção no ícone se a categoria usa poção (ex: pocoes → velocidade)
+            ShopManager.applyPotion(icon, sm.getIconPotion(cat));
             ItemMeta meta = icon.getItemMeta();
             if (meta != null) {
                 meta.displayName(mm.deserialize(CAT_DISPLAY[i]));
@@ -63,28 +74,41 @@ public class ShopGUI implements InventoryHolder {
         return inv;
     }
 
-    public static Inventory buildArmorMat(ShopManager sm) {
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Sub-menu de tipos (Armas / Armaduras / Utilitários)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public static Inventory buildSubMenu(ShopManager sm, String parent) {
         ShopGUI holder = new ShopGUI();
         Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
         holder.inventory = inv;
 
-        ItemStack diamond = new ItemStack(Material.DIAMOND_CHESTPLATE);
-        ItemMeta diamondMeta = diamond.getItemMeta();
-        if (diamondMeta != null) {
-            diamondMeta.displayName(mm.deserialize("<!italic><#55FFFF><bold>Armaduras de Diamante"));
-            diamondMeta.lore(List.of(mm.deserialize("<!italic><#a4a4a4>Clique para ver")));
-            diamond.setItemMeta(diamondMeta);
+        switch (parent) {
+            case "armas" -> {
+                inv.setItem(10, subButton(Material.DIAMOND_SWORD,   "<!italic><#55FFFF><bold>Armas de Diamante"));
+                inv.setItem(13, subButton(Material.NETHERITE_SWORD, "<!italic><#8B8B8B><bold>Armas de Netherita"));
+                inv.setItem(16, subButton(Material.BOW,             "<!italic><#fcc850><bold>Arcos & Outros"));
+            }
+            case "armas_diamante" -> {
+                inv.setItem(11, subButton(Material.DIAMOND_SWORD, "<!italic><#55FFFF><bold>Espadas de Diamante"));
+                inv.setItem(15, subButton(Material.DIAMOND_AXE,   "<!italic><#55FFFF><bold>Machados de Diamante"));
+            }
+            case "armas_netherite" -> {
+                inv.setItem(11, subButton(Material.NETHERITE_SWORD, "<!italic><#8B8B8B><bold>Espadas de Netherita"));
+                inv.setItem(15, subButton(Material.NETHERITE_AXE,   "<!italic><#8B8B8B><bold>Machados de Netherita"));
+            }
+            case "armaduras" -> {
+                inv.setItem(11, subButton(Material.DIAMOND_CHESTPLATE,   "<!italic><#55FFFF><bold>Armaduras de Diamante"));
+                inv.setItem(15, subButton(Material.NETHERITE_CHESTPLATE, "<!italic><#8B8B8B><bold>Armaduras de Netherita"));
+            }
+            case "utilitarios" -> {
+                inv.setItem(13, subButton(Material.DIAMOND_PICKAXE, "<!italic><#55FFFF><bold>Picaretas"));
+            }
+            case "utilitarios_picaretas" -> {
+                inv.setItem(11, subButton(Material.DIAMOND_PICKAXE,   "<!italic><#55FFFF><bold>Picaretas de Diamante"));
+                inv.setItem(15, subButton(Material.NETHERITE_PICKAXE, "<!italic><#8B8B8B><bold>Picaretas de Netherita"));
+            }
         }
-        inv.setItem(11, diamond);
-
-        ItemStack netherite = new ItemStack(Material.NETHERITE_CHESTPLATE);
-        ItemMeta netheriteMeta = netherite.getItemMeta();
-        if (netheriteMeta != null) {
-            netheriteMeta.displayName(mm.deserialize("<!italic><#8B8B8B><bold>Armaduras de Netherita"));
-            netheriteMeta.lore(List.of(mm.deserialize("<!italic><#a4a4a4>Clique para ver")));
-            netherite.setItemMeta(netheriteMeta);
-        }
-        inv.setItem(15, netherite);
 
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta backMeta = back.getItemMeta();
@@ -97,46 +121,49 @@ public class ShopGUI implements InventoryHolder {
         return inv;
     }
 
-    // Armor-specific layout: each row = one piece type, each column = enchantment level
-    private static final int[] ARMOR_SLOTS = {
-        10, 11, 12, 13,   // helmets   (row 1, cols 1-4)
-        19, 20, 21, 22,   // chestplates (row 2)
-        28, 29, 30, 31,   // leggings  (row 3)
-        37, 38, 39, 40    // boots     (row 4)
-    };
-
-    public static Inventory buildArmorCategory(ShopManager sm, String category) {
-        ShopGUI holder = new ShopGUI();
-        Inventory inv = Bukkit.createInventory(holder, 54, TITLE);
-        holder.inventory = inv;
-
-        List<ShopManager.ShopEntry> entries = sm.getItems(category);
-        for (int i = 0; i < ARMOR_SLOTS.length && i < entries.size(); i++) {
-            ShopManager.ShopEntry entry = entries.get(i);
-            ItemStack display = new ItemStack(entry.material());
-            ItemMeta meta = display.getItemMeta();
-            if (meta != null) {
-                List<Component> lore = new ArrayList<>();
-                for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
-                    lore.add(mm.deserialize("<!italic><#a4a4a4>" + formatEnchantName(ench.getKey()) + " " + toRoman(ench.getValue())));
-                }
-                if (!lore.isEmpty()) lore.add(Component.empty());
-                lore.add(mm.deserialize("<!italic><#e22c27>💲 " + String.format("%.0f", entry.price()) + " coins"));
-                meta.lore(lore);
-                display.setItemMeta(meta);
-            }
-            inv.setItem(ARMOR_SLOTS[i], display);
+    private static ItemStack subButton(Material mat, String name) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(mm.deserialize(name));
+            meta.lore(List.of(mm.deserialize("<!italic><#a4a4a4>Clique para ver")));
+            item.setItemMeta(meta);
         }
+        return item;
+    }
 
-        ItemStack back = new ItemStack(Material.ARROW);
-        ItemMeta backMeta = back.getItemMeta();
-        if (backMeta != null) {
-            backMeta.displayName(mm.deserialize("<!italic><#fcc850>Voltar"));
-            back.setItemMeta(backMeta);
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Tela de categoria
+    //
+    //  Layout padrão (28 itens por página, slots contínuos):
+    //  slots: 10-16, 19-25, 28-34, 37-43
+    //
+    //  Layout enfileirado por coluna (armaduras e picaretas):
+    //  Nessas categorias os itens são gerados em ordem intercalada por coluna,
+    //  então o layout padrão já posiciona cada peça na sua coluna corretamente.
+    //  Ex: armaduras_diamante[0]=capacete_var0 → slot10, [1]=peitoral_var0 → slot11, etc.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // Layout das armaduras: cada COLUNA é um SET inteiro lido de cima pra baixo
+    // (capacete, peitoral, calça, bota). As colunas ao lado são as outras variações,
+    // do pior (esquerda) ao melhor (direita).
+    public static final int ARMOR_COLS_PER_PAGE = 7;
+    // Slot mais à esquerda de cada LINHA de peça: capacete, peitoral, calça, bota.
+    private static final int[] ARMOR_PIECE_ROW_BASE = {10, 19, 28, 37};
+
+    /** Categorias de armadura usam o layout em colunas (1 coluna = 1 set). */
+    public static boolean isColumnArmor(String category) {
+        return category != null && category.startsWith("armaduras_");
+    }
+
+    /** Última página da categoria (0-based). */
+    public static int maxPage(String category, int totalEntries) {
+        if (totalEntries <= 0) return 0;
+        if (isColumnArmor(category)) {
+            int varPerPiece = totalEntries / ShopManager.ARMOR_PIECES;
+            return Math.max(0, (varPerPiece - 1) / ARMOR_COLS_PER_PAGE);
         }
-        inv.setItem(49, back);
-
-        return inv;
+        return Math.max(0, (totalEntries - 1) / 28);
     }
 
     public static Inventory buildCategory(ShopManager sm, String category, int page) {
@@ -145,35 +172,40 @@ public class ShopGUI implements InventoryHolder {
         holder.inventory = inv;
 
         List<ShopManager.ShopEntry> entries = sm.getItems(category);
-        int perPage = 28;
-        int start = page * perPage;
-        int end = Math.min(start + perPage, entries.size());
+        boolean hasNext;
 
-        int[] slots = {10, 11, 12, 13, 14, 15, 16,
-                       19, 20, 21, 22, 23, 24, 25,
-                       28, 29, 30, 31, 32, 33, 34,
-                       37, 38, 39, 40, 41, 42, 43};
-
-        for (int i = start; i < end; i++) {
-            ShopManager.ShopEntry entry = entries.get(i);
-            ItemStack display = new ItemStack(entry.material());
-            ItemMeta meta = display.getItemMeta();
-            if (meta != null) {
-                List<Component> lore = new ArrayList<>();
-                if (!entry.enchantments().isEmpty()) {
-                    for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
-                        String enchName = formatEnchantName(ench.getKey());
-                        lore.add(mm.deserialize("<!italic><#a4a4a4>" + enchName + " " + toRoman(ench.getValue())));
-                    }
-                    lore.add(Component.empty());
+        if (isColumnArmor(category)) {
+            int varPerPiece = entries.size() / ShopManager.ARMOR_PIECES;
+            int base = page * ARMOR_COLS_PER_PAGE; // 1ª variação (coluna) desta página
+            for (int c = 0; c < ARMOR_COLS_PER_PAGE; c++) {
+                int varIdx = base + c;
+                if (varIdx >= varPerPiece) continue;
+                // Empilha o set inteiro na coluna c: capacete, peitoral, calça, bota.
+                for (int pieceIdx = 0; pieceIdx < ShopManager.ARMOR_PIECES; pieceIdx++) {
+                    int entryIdx = pieceIdx * varPerPiece + varIdx;
+                    if (entryIdx >= entries.size()) continue;
+                    int slot = ARMOR_PIECE_ROW_BASE[pieceIdx] + c;
+                    inv.setItem(slot, createDisplay(entries.get(entryIdx)));
                 }
-                lore.add(mm.deserialize("<!italic><#e22c27>\uD83D\uDCB2 " + String.format("%.0f", entry.price()) + " coins"));
-                meta.lore(lore);
-                display.setItemMeta(meta);
             }
-            inv.setItem(slots[i - start], display);
+            hasNext = (page + 1) * ARMOR_COLS_PER_PAGE < varPerPiece;
+        } else {
+            int perPage = 28;
+            int start   = page * perPage;
+            int end     = Math.min(start + perPage, entries.size());
+            int[] slots = {
+                10, 11, 12, 13, 14, 15, 16,
+                19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34,
+                37, 38, 39, 40, 41, 42, 43
+            };
+            for (int i = start; i < end; i++) {
+                inv.setItem(slots[i - start], createDisplay(entries.get(i)));
+            }
+            hasNext = end < entries.size();
         }
 
+        // Botão Voltar
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta backMeta = back.getItemMeta();
         if (backMeta != null) {
@@ -182,6 +214,7 @@ public class ShopGUI implements InventoryHolder {
         }
         inv.setItem(49, back);
 
+        // Página anterior
         if (page > 0) {
             ItemStack prev = new ItemStack(Material.ARROW);
             ItemMeta prevMeta = prev.getItemMeta();
@@ -192,7 +225,8 @@ public class ShopGUI implements InventoryHolder {
             inv.setItem(48, prev);
         }
 
-        if (end < entries.size()) {
+        // Próxima página
+        if (hasNext) {
             ItemStack next = new ItemStack(Material.ARROW);
             ItemMeta nextMeta = next.getItemMeta();
             if (nextMeta != null) {
@@ -205,6 +239,30 @@ public class ShopGUI implements InventoryHolder {
         return inv;
     }
 
+    /** Cria o item de exibição (com encantamentos e preço no lore) de uma oferta. */
+    private static ItemStack createDisplay(ShopManager.ShopEntry entry) {
+        ItemStack display = new ItemStack(entry.material());
+        ShopManager.applyPotion(display, entry.potion());
+        ItemMeta meta = display.getItemMeta();
+        if (meta != null) {
+            List<Component> lore = new ArrayList<>();
+            if (!entry.enchantments().isEmpty()) {
+                for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
+                    lore.add(mm.deserialize("<!italic><#a4a4a4>" + formatEnchantName(ench.getKey()) + " " + toRoman(ench.getValue())));
+                }
+                lore.add(Component.empty());
+            }
+            lore.add(mm.deserialize("<!italic><#e22c27>\uD83D\uDCB2 " + String.format("%.0f", entry.price()) + " coins"));
+            meta.lore(lore);
+            display.setItemMeta(meta);
+        }
+        return display;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Tela de quantidade
+    // ─────────────────────────────────────────────────────────────────────────
+
     public static Inventory buildQuantity(ShopManager sm, String category, int index, Player player) {
         ShopGUI holder = new ShopGUI();
         Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
@@ -216,13 +274,13 @@ public class ShopGUI implements InventoryHolder {
         double playerCoins = PSDK.getInstance().getEconomyManager().getCoins(player.getUniqueId());
 
         ItemStack preview = new ItemStack(entry.material());
+        ShopManager.applyPotion(preview, entry.potion());
         ItemMeta previewMeta = preview.getItemMeta();
         if (previewMeta != null) {
             List<Component> lore = new ArrayList<>();
             if (!entry.enchantments().isEmpty()) {
                 for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
-                    String enchName = formatEnchantName(ench.getKey());
-                    lore.add(mm.deserialize("<!italic><#a4a4a4>" + enchName + " " + toRoman(ench.getValue())));
+                    lore.add(mm.deserialize("<!italic><#a4a4a4>" + formatEnchantName(ench.getKey()) + " " + toRoman(ench.getValue())));
                 }
                 lore.add(Component.empty());
             }
@@ -233,12 +291,12 @@ public class ShopGUI implements InventoryHolder {
         inv.setItem(11, preview);
 
         int[] qtdSlots = {12, 13, 14, 15};
-        int[] qtds = {1, 5, 10, 32};
+        int[] qtds     = {1, 5, 10, 32};
         for (int i = 0; i < qtdSlots.length; i++) {
-            double total = qtds[i] * entry.price();
+            double total     = qtds[i] * entry.price();
             boolean canAfford = playerCoins >= total;
             Material glassMat = canAfford ? Material.GREEN_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE;
-            ItemStack btn = new ItemStack(glassMat);
+            ItemStack btn  = new ItemStack(glassMat);
             ItemMeta btnMeta = btn.getItemMeta();
             if (btnMeta != null) {
                 if (canAfford) {
@@ -263,18 +321,26 @@ public class ShopGUI implements InventoryHolder {
         return inv;
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Helpers
+    // ─────────────────────────────────────────────────────────────────────────
+
     private static String formatEnchantName(Enchantment ench) {
         String key = ench.getKey().getKey();
         return switch (key) {
-            case "sharpness" -> "Afiação";
-            case "protection" -> "Proteção";
-            case "efficiency" -> "Eficiência";
-            case "power" -> "Força";
-            case "quick_charge" -> "Recarga Rápida";
-            case "unbreaking" -> "Inquebrável";
-            case "fire_aspect" -> "Aspecto Flamejante";
-            case "knockback" -> "Repulsão";
-            default -> key.replace("_", " ");
+            case "sharpness"       -> "Afiação";
+            case "protection"      -> "Proteção";
+            case "efficiency"      -> "Eficiência";
+            case "power"           -> "Força";
+            case "quick_charge"    -> "Recarga Rápida";
+            case "unbreaking"      -> "Inquebrável";
+            case "fire_aspect"     -> "Aspecto Flamejante";
+            case "knockback"       -> "Repulsão";
+            case "fortune"         -> "Fortuna";
+            case "silk_touch"      -> "Toque de Seda";
+            case "luck_of_the_sea" -> "Sorte do Mar";
+            case "lure"            -> "Chamariz";
+            default                -> key.replace("_", " ");
         };
     }
 

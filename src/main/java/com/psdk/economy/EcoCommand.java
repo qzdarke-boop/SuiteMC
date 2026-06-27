@@ -1,7 +1,6 @@
 package com.psdk.economy;
 
 import com.psdk.PSDK;
-import com.psdk.economy.EconomyManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -26,21 +25,26 @@ public class EcoCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.eco")) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#e22c27>Você não tem permissão para isso."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para isso."));
             return true;
         }
         if (args.length < 3) { sendHelp(sender); return true; }
 
         Player target = Bukkit.getPlayer(args[1]);
         if (target == null) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#e22c27>Jogador não encontrado."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado."));
             return true;
         }
 
         double amount;
         try { amount = Double.parseDouble(args[2]); }
         catch (NumberFormatException e) {
-            sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#e22c27>Quantidade inválida!"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Quantidade inválida!"));
+            return true;
+        }
+        // Rejeita NaN/Infinity/negativos — valores que corromperiam o saldo no banco.
+        if (!Double.isFinite(amount) || amount <= 0) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Quantidade deve ser um número positivo!"));
             return true;
         }
 
@@ -50,41 +54,41 @@ public class EcoCommand implements CommandExecutor, TabCompleter {
             case "givecoins" -> {
                 eco.addCoins(target.getUniqueId(), target.getName(), amount);
                 double bal = eco.getCoins(target.getUniqueId());
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>+" + fmt(amount) +
+                sender.sendMessage(mm.deserialize("<#10fc46>+" + fmt(amount) +
                         " coins para <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal)));
             }
             case "setcoins" -> {
                 eco.setCoins(target.getUniqueId(), target.getName(), amount);
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>Coins de <#fcc850>" + target.getName() +
+                sender.sendMessage(mm.deserialize("<#10fc46>Coins de <#fcc850>" + target.getName() +
                         " <#10fc46>definido para <#efa600>" + fmt(amount)));
             }
             case "removecoins" -> {
                 if (eco.removeCoins(target.getUniqueId(), amount)) {
                     double bal = eco.getCoins(target.getUniqueId());
-                    sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>-" + fmt(amount) +
+                    sender.sendMessage(mm.deserialize("<#10fc46>-" + fmt(amount) +
                             " coins de <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal)));
                 } else {
-                    sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#e22c27>Saldo insuficiente!"));
+                    sender.sendMessage(mm.deserialize("<#FF0000>Saldo insuficiente!"));
                 }
             }
-            case "givereais" -> {
-                eco.addReais(target.getUniqueId(), target.getName(), amount);
-                double bal = eco.getReais(target.getUniqueId());
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>+" + fmt(amount) +
-                        " reais para <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal) + " R$"));
+            case "givetokens" -> {
+                eco.addTokens(target.getUniqueId(), target.getName(), amount);
+                double bal = eco.getTokens(target.getUniqueId());
+                sender.sendMessage(mm.deserialize("<#10fc46>+" + fmt(amount) +
+                        " tokens para <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal)));
             }
-            case "setreais" -> {
-                eco.setReais(target.getUniqueId(), target.getName(), amount);
-                sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>Reais de <#fcc850>" + target.getName() +
-                        " <#10fc46>definido para <#efa600>" + fmt(amount) + " R$"));
+            case "settokens" -> {
+                eco.setTokens(target.getUniqueId(), target.getName(), amount);
+                sender.sendMessage(mm.deserialize("<#10fc46>Tokens de <#fcc850>" + target.getName() +
+                        " <#10fc46>definido para <#efa600>" + fmt(amount)));
             }
-            case "removereais" -> {
-                if (eco.removeReais(target.getUniqueId(), amount)) {
-                    double bal = eco.getReais(target.getUniqueId());
-                    sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#10fc46>-" + fmt(amount) +
-                            " reais de <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal) + " R$"));
+            case "removetokens" -> {
+                if (eco.removeTokens(target.getUniqueId(), amount)) {
+                    double bal = eco.getTokens(target.getUniqueId());
+                    sender.sendMessage(mm.deserialize("<#10fc46>-" + fmt(amount) +
+                            " tokens de <#fcc850>" + target.getName() + "<#10fc46>. Saldo: <#efa600>" + fmt(bal)));
                 } else {
-                    sender.sendMessage(mm.deserialize("<#a4a4a4>[<#fcc850>Eco<#a4a4a4>] <#e22c27>Saldo insuficiente!"));
+                    sender.sendMessage(mm.deserialize("<#FF0000>Saldo insuficiente!"));
                 }
             }
             default -> sendHelp(sender);
@@ -92,16 +96,16 @@ public class EcoCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private String fmt(double v) { return String.format("%.0f", v); }
+    private String fmt(double v) { return com.psdk.util.NumberUtil.abbrev(v); }
 
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(mm.deserialize("<#efa600><bold>Economia Admin:"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/eco givecoins <jogador> <qtd>"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/eco setcoins <jogador> <qtd>"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/eco removecoins <jogador> <qtd>"));
-        sender.sendMessage(mm.deserialize("  <#fcc850>/eco givereais <jogador> <qtd>"));
-        sender.sendMessage(mm.deserialize("  <#fcc850>/eco setreais <jogador> <qtd>"));
-        sender.sendMessage(mm.deserialize("  <#fcc850>/eco removereais <jogador> <qtd>"));
+        sender.sendMessage(mm.deserialize("  <#fcc850>/eco givetokens <jogador> <qtd>"));
+        sender.sendMessage(mm.deserialize("  <#fcc850>/eco settokens <jogador> <qtd>"));
+        sender.sendMessage(mm.deserialize("  <#fcc850>/eco removetokens <jogador> <qtd>"));
     }
 
     @Override
@@ -109,7 +113,7 @@ public class EcoCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission("psdk.eco")) return List.of();
 
         if (args.length == 1) {
-            return List.of("givecoins", "setcoins", "removecoins", "givereais", "setreais", "removereais").stream()
+            return List.of("givecoins", "setcoins", "removecoins", "givetokens", "settokens", "removetokens").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
         if (args.length == 2) {

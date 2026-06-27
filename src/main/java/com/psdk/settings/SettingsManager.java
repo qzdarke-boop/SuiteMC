@@ -26,6 +26,8 @@ public class SettingsManager {
         if (playerSettings != null && playerSettings.containsKey(setting)) {
             return playerSettings.get(setting);
         }
+        // Fora da thread principal e sem cache: NÃO toca o banco (a conexão é só da main thread).
+        if (!plugin.getServer().isPrimaryThread()) return true;
         return loadSetting(uuid, setting);
     }
 
@@ -51,11 +53,12 @@ public class SettingsManager {
                 "SELECT value FROM player_settings WHERE uuid = ? AND setting = ?")) {
             ps.setString(1, uuid.toString());
             ps.setString(2, setting);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                boolean val = rs.getInt("value") == 1;
-                cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(setting, val);
-                return val;
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    boolean val = rs.getInt("value") == 1;
+                    cache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(setting, val);
+                    return val;
+                }
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao carregar setting", e);
@@ -68,9 +71,10 @@ public class SettingsManager {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "SELECT setting, value FROM player_settings WHERE uuid = ?")) {
             ps.setString(1, uuid.toString());
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                settings.put(rs.getString("setting"), rs.getInt("value") == 1);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    settings.put(rs.getString("setting"), rs.getInt("value") == 1);
+                }
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao carregar settings do jogador", e);

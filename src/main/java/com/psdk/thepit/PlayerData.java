@@ -56,9 +56,11 @@ public class PlayerData {
     public void addDeath() { this.deaths++; markDirty(); }
 
     public long getBlocksPlaced() { return blocksPlaced; }
+    public void setBlocksPlaced(long v) { this.blocksPlaced = Math.max(0, v); markDirty(); }
     public void addBlockPlaced() { this.blocksPlaced++; markDirty(); }
 
     public long getBlocksBroken() { return blocksBroken; }
+    public void setBlocksBroken(long v) { this.blocksBroken = Math.max(0, v); markDirty(); }
     public void addBlockBroken() { this.blocksBroken++; markDirty(); }
 
     public double getKdr() {

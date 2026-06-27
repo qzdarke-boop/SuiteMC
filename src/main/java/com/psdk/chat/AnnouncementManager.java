@@ -27,7 +27,7 @@ public class AnnouncementManager extends BukkitRunnable {
                     player.sendMessage(mm.deserialize(""));
                     player.sendMessage(mm.deserialize("   <#626CFF><bold>Discord da Suite!"));
                     player.sendMessage(mm.deserialize("<reset>"));
-                    player.sendMessage(mm.deserialize("<font:nexo:default>⛁</font> <hover:show_text:'<#626CFF>Clique para entrar no Discord!'><click:open_url:'https://discord.gg/suitemc'><#626CFF>discord.gg/suitemc</click></hover><reset>"));
+                    player.sendMessage(mm.deserialize("<font:nexo:default></font><hover:show_text:'<#626CFF>Clique para entrar no Discord!'><click:open_url:'https://discord.gg/suitemc'><#626CFF>discord.gg/suitemc</click></hover><reset>"));
                     player.sendMessage(mm.deserialize(""));
                 }
             }

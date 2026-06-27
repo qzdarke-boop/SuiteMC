@@ -20,7 +20,7 @@ public class AnnounceCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.anunciar")) {
-            sender.sendMessage(mm.deserialize("<#FF2C2C>Você não tem permissão para usar este comando."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para usar este comando."));
             return true;
         }
 

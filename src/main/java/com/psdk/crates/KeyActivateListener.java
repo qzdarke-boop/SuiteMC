@@ -1,7 +1,6 @@
 package com.psdk.crates;
 
 import com.psdk.PSDK;
-import com.psdk.crates.Crate;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
@@ -18,6 +17,7 @@ public class KeyActivateListener implements Listener {
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
     private final PSDK plugin;
+    private final java.util.Map<java.util.UUID, Long> lastUse = new java.util.concurrent.ConcurrentHashMap<>();
 
     public KeyActivateListener(PSDK plugin) {
         this.plugin = plugin;
@@ -43,8 +43,24 @@ public class KeyActivateListener implements Listener {
 
         event.setCancelled(true);
 
+        // Cooldown anti clique-duplo (evita ativar a mesma chave 2x no mesmo instante).
+        long now = System.currentTimeMillis();
+        Long last = lastUse.get(player.getUniqueId());
+        if (last != null && now - last < 300) return;
+
         boolean isSneaking = player.isSneaking();
         int amountToActivate = isSneaking ? itemNaMao.getAmount() : 1;
+
+        int saldoAntes = plugin.getCrateManager().getSaldo(player.getUniqueId(), crateName);
+        plugin.getCrateManager().addSaldo(player.getUniqueId(), crateName, amountToActivate);
+        int novoSaldo = plugin.getCrateManager().getSaldo(player.getUniqueId(), crateName);
+        if (novoSaldo < saldoAntes + amountToActivate) {
+            player.sendActionBar(mm.deserialize("<#FF0000>Erro ao ativar a chave. Tente novamente."));
+            return;
+        }
+
+        // Cooldown só após sucesso confirmado.
+        lastUse.put(player.getUniqueId(), now);
 
         if (isSneaking || itemNaMao.getAmount() == 1) {
             player.getInventory().setItemInMainHand(null);
@@ -52,15 +68,9 @@ public class KeyActivateListener implements Listener {
             itemNaMao.setAmount(itemNaMao.getAmount() - 1);
         }
 
-        plugin.getCrateManager().addSaldo(player.getUniqueId(), crateName, amountToActivate);
-        int novoSaldo = plugin.getCrateManager().getSaldo(player.getUniqueId(), crateName);
-
         player.getWorld().spawnParticle(Particle.ENCHANT,
                 player.getLocation().add(0, 1.2, 0), 20, 0.3, 0.3, 0.3, 0.5);
 
-        player.sendActionBar(mm.deserialize(
-                "<#10fc46>+" + amountToActivate + " chave(s) ativada(s)! " +
-                "<#a4a4a4>Saldo: <#fcc850>" + novoSaldo +
-                " <#a4a4a4>para <#efa600>" + crateName + "<#a4a4a4>."));
+        player.sendActionBar(mm.deserialize(crate.getCor() + "Você ativou " + amountToActivate + " chave(s) da caixa " + crateName));
     }
 }

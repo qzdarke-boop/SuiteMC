@@ -17,6 +17,8 @@ repositories {
     maven { url 'https://repo.papermc.io/repository/maven-public/' }
     maven { url 'https://jitpack.io' }
     maven { url 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+    maven { url 'https://repo.nexomc.com/releases' }
+    maven { url 'https://repo.dmulloy2.net/repository/public/' }
 }
 
 dependencies {
@@ -24,6 +26,9 @@ dependencies {
     compileOnly 'com.github.MilkBowl:VaultAPI:1.7.1'
     compileOnly 'me.clip:placeholderapi:2.11.6'
     compileOnly 'net.luckperms:api:5.4'
+    compileOnly 'com.nexomc:nexo:0.9.0'
+    compileOnly 'io.netty:netty-all:4.1.115.Final'
+    compileOnly 'com.comphenix.protocol:ProtocolLib:5.3.0'
     implementation 'org.xerial:sqlite-jdbc:3.46.0.0'
 }
 

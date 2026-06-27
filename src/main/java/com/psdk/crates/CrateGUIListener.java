@@ -2,9 +2,6 @@ package com.psdk.crates;
 
 import com.psdk.PSDK;
 import com.psdk.economy.EconomyManager;
-import com.psdk.crates.CrateGUI;
-import com.psdk.crates.CrateManager;
-import com.psdk.crates.Crate;
 import com.psdk.util.MessageFormatter;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -52,21 +49,34 @@ public class CrateGUIListener implements Listener {
         int quantidade = gui.getBuyAmount(slot);
         if (quantidade <= 0) return;
 
-        double preco = CrateGUI.getPreco(quantidade);
+        double preco = gui.getPreco(quantidade);
         EconomyManager eco = plugin.getEconomyManager();
 
-        if (!eco.hasReais(player.getUniqueId(), preco)) {
-            player.sendMessage(mm.deserialize("<#e22c27>Reais insuficientes!"));
+        if (!eco.hasTokens(player.getUniqueId(), preco)) {
+            player.sendMessage(mm.deserialize("<#FF0000>Tokens insuficientes!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
         if (crate.isEsgotada()) {
-            player.sendMessage(mm.deserialize("<#e22c27>Essa caixa exclusiva esta esgotada!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Essa caixa exclusiva esta esgotada!"));
             player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
             return;
         }
-        if (!eco.removeReais(player.getUniqueId(), preco)) {
-            player.sendMessage(mm.deserialize("<#e22c27>Reais insuficientes!"));
+        if (crate.getTipo() == Crate.Tipo.EXCLUSIVA && crate.getLimiteGlobal() > 0
+                && quantidade > crate.getLimiteGlobal()) {
+            player.sendMessage(mm.deserialize("<#FF0000>Restam apenas " + crate.getCor()
+                    + crate.getLimiteGlobal() + " <#FF0000>chave(s) dessa caixa exclusiva!"));
+            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
+            return;
+        }
+        ItemStack testKey = plugin.getKeyManager().createKeyItem(crate, 1);
+        if (testKey == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Erro interno: chave não pôde ser criada!"));
+            return;
+        }
+
+        if (!eco.removeTokens(player.getUniqueId(), preco)) {
+            player.sendMessage(mm.deserialize("<#FF0000>Tokens insuficientes!"));
             return;
         }
 
@@ -95,38 +105,32 @@ public class CrateGUIListener implements Listener {
 
         String cor = crate.getCor();
 
-        player.sendActionBar(mm.deserialize(
-                "<#10fc46>Você comprou " + cor + quantidade +
-                " <#10fc46>chave(s) de " + cor + crate.getNome() + "<#10fc46>!"));
+        player.sendActionBar(mm.deserialize("<#10fc46>Você comprou " + cor + quantidade + " <#10fc46>chave(s) de " + cor + crate.getNome() + "<#10fc46>!"));
 
         String tag = resolvePlayerTag(player);
 
         if (crate.getTipo() == Crate.Tipo.EXCLUSIVA) {
             plugin.getServer().sendMessage(mm.deserialize(
-                    "\n" + cor + "<bold>Caixa " + crate.getNome() + " </bold><#e22c27>[ᴇxᴄʟᴜsɪᴠᴀ]" +
-                    "\n<#cbd1d7>O jogador<reset> " + tag + " <#cbd1d7>comprou " + cor + quantidade + " <#cbd1d7>chave(s)!" +
-                    "\n<#9812ff><bold>POUCAS UNIDADES!" +
-                    "\n<#848c94>Apenas " + cor + crate.getLimiteGlobal() + " <#848c94>restantes!\n"));
+                    "\n" + cor + "<bold>Caixa " + crate.getNome() + " </bold><#e22c27>[ᴇxᴄʟᴜsɪᴠᴀ]\n<#cbd1d7>O jogador<reset> " + tag + " <#cbd1d7>comprou " + cor + quantidade + " <#cbd1d7>chave(s)!\n<#9812ff><bold>POUCAS UNIDADES!\n<#848c94>Apenas " + cor + crate.getLimiteGlobal() + " <#848c94>restantes!\n"));
         } else {
             plugin.getServer().sendMessage(mm.deserialize(
-                    "\n" + cor + "<bold>Caixa " + crate.getNome() +
-                    "\n<#a4a4a4>O jogador " + tag + " <#a4a4a4>comprou " + cor + quantidade + " <#a4a4a4>chave(s)!\n"));
+                    "\n" + cor + "<bold>Caixa " + crate.getNome() + "\n<#a4a4a4>O jogador " + tag + " <#a4a4a4>comprou " + cor + quantidade + " <#a4a4a4>chave(s)!\n"));
         }
 
         int newSaldo = cm.getSaldo(player.getUniqueId(), crate.getNome());
-        double newReais = eco.getReais(player.getUniqueId());
-        gui.refreshDynamic(player, newSaldo, newReais);
+        double newTokens = eco.getTokens(player.getUniqueId());
+        gui.refreshDynamic(player, newSaldo, newTokens);
     }
 
     private void handleClaim(Player player, CrateGUI gui, Crate crate, int slot) {
         int index = gui.getRewardIndex(slot);
-        if (index < 0 || index >= crate.getItens().size()) return;
+        if (index < 0 || index >= Crate.MAX_ITENS) return;
 
         ItemStack rewardItem = crate.getItens().get(index);
         if (rewardItem == null || rewardItem.getType().isAir()) return;
 
         if (!player.hasPermission("psdk.crates.use")) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você não tem permissão para fazer isso!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para fazer isso!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
@@ -134,51 +138,36 @@ public class CrateGUIListener implements Listener {
         CrateManager cm = plugin.getCrateManager();
         int saldo = cm.getSaldo(player.getUniqueId(), crate.getNome());
         if (saldo <= 0) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você não tem chaves suficientes para coletar os itens dessa caixa!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem chaves suficientes para coletar os itens dessa caixa!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
-        if (crate.isEsgotada()) {
-            player.sendMessage(mm.deserialize("<#e22c27>Essa caixa exclusiva está esgotada!"));
-            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
-            player.closeInventory();
-            return;
-        }
         if (player.getInventory().firstEmpty() == -1) {
-            player.sendMessage(mm.deserialize("<#e22c27>Seu inventário está cheio!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Seu inventário está cheio!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
 
         if (!cm.consumeSaldo(player.getUniqueId(), crate.getNome())) {
-            player.sendMessage(mm.deserialize("<#e22c27>Você não tem chaves suficientes para coletar os itens dessa caixa!"));
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem chaves suficientes para coletar os itens dessa caixa!"));
             return;
         }
 
         ItemStack toGive = rewardItem.clone();
         toGive.setAmount(1);
-        player.getInventory().addItem(toGive);
+        java.util.Map<Integer, ItemStack> overflow = player.getInventory().addItem(toGive);
+        for (ItemStack o : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), o);
 
         int novoSaldo = cm.getSaldo(player.getUniqueId(), crate.getNome());
         String cor = crate.getCor();
 
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.5f);
-
-        player.sendMessage(mm.deserialize(
-                "<#cbd1d7>Item coletado! <#cbd1d7>Chaves restante: " + cor + novoSaldo + "<#cbd1d7>."));
-
-
+        player.sendMessage(mm.deserialize("<#cbd1d7>Item coletado! <#cbd1d7>Chaves restante: " + cor + novoSaldo + "<#cbd1d7>."));
         player.getWorld().spawnParticle(Particle.ENCHANT,
                 player.getLocation().add(0, 1.5, 0), 25, 0.4, 0.3, 0.4, 0.5);
 
-        double reais = plugin.getEconomyManager().getReais(player.getUniqueId());
-        gui.refreshDynamic(player, novoSaldo, reais);
-
-        if (crate.isEsgotada()) {
-            player.closeInventory();
-            player.sendMessage(mm.deserialize("<#e22c27>Essa caixa exclusiva está esgotada!"));
-            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
-        }
+        double tokens = plugin.getEconomyManager().getTokens(player.getUniqueId());
+        gui.refreshDynamic(player, novoSaldo, tokens);
     }
 
     private String resolvePlayerTag(Player player) {

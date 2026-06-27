@@ -1,8 +1,6 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
-import com.psdk.thepit.LevelManager;
-import com.psdk.thepit.PlayerData;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -32,13 +30,13 @@ public class KillsCommand implements CommandExecutor, TabCompleter {
         }
 
         if (target == null) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Esse jogador não foi encontrado."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Esse jogador não foi encontrado."));
             return true;
         }
 
         PlayerData data = plugin.getPlayerDataManager().getPlayerData(target);
         if (data == null) {
-            sender.sendMessage(mm.deserialize("<#e22c27>Os dados desse jogador não foram encontrados."));
+            sender.sendMessage(mm.deserialize("<#FF0000>Os dados desse jogador não foram encontrados."));
             return true;
         }
 
@@ -47,9 +45,9 @@ public class KillsCommand implements CommandExecutor, TabCompleter {
         String bar = lm.buildBar(data.getKills(), level);
 
         sender.sendMessage(mm.deserialize(
-                " <#a4a4a4>| <#ffffff>Kills: <#fcc850>" + data.getKills() +
-                " <#a4a4a4>| <#ffffff>Level: <#fcc850>" + level +
-                " <#a4a4a4>| " + bar));
+                " <#a4a4a4>| <#ffffff>Kills: <#fcc850>" + data.getKills()
+                + " <#a4a4a4>| <#ffffff>Level: <#fcc850>" + level
+                + " <#a4a4a4>| " + bar));
 
         return true;
     }

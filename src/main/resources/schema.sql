@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS crates (
     key_material          TEXT DEFAULT 'TRIPWIRE_HOOK',
     key_display_name      TEXT DEFAULT '',
     key_lore              TEXT DEFAULT '',
-    key_nbt_key           TEXT DEFAULT ''
+    key_nbt_key           TEXT DEFAULT '',
+    nexo_key_id           TEXT DEFAULT '',
+    preco_token           REAL DEFAULT 100
 );
 
 CREATE TABLE IF NOT EXISTS crate_items (
@@ -73,11 +75,19 @@ CREATE TABLE IF NOT EXISTS arena_blocks (
     PRIMARY KEY (x, y, z)
 );
 
+CREATE TABLE IF NOT EXISTS boss_arena_blocks (
+    x          INTEGER NOT NULL,
+    y          INTEGER NOT NULL,
+    z          INTEGER NOT NULL,
+    block_data TEXT NOT NULL,
+    PRIMARY KEY (x, y, z)
+);
+
 CREATE TABLE IF NOT EXISTS player_economy (
-    uuid  TEXT PRIMARY KEY NOT NULL,
-    name  TEXT NOT NULL DEFAULT '',
-    reais REAL NOT NULL DEFAULT 0,
-    coins REAL NOT NULL DEFAULT 0
+    uuid   TEXT PRIMARY KEY NOT NULL,
+    name   TEXT NOT NULL DEFAULT '',
+    tokens REAL NOT NULL DEFAULT 0,
+    coins  REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS thepit_kit_loot (
@@ -117,13 +127,14 @@ CREATE TABLE IF NOT EXISTS player_settings (
 );
 
 CREATE TABLE IF NOT EXISTS clans (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    tag      TEXT NOT NULL UNIQUE,
-    name     TEXT NOT NULL,
-    leader   TEXT NOT NULL,
-    color    TEXT NOT NULL DEFAULT '#FFFFFF',
-    public   INTEGER NOT NULL DEFAULT 0,
-    created  INTEGER NOT NULL DEFAULT 0
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    tag           TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL,
+    leader        TEXT NOT NULL,
+    color         TEXT NOT NULL DEFAULT '#FFFFFF',
+    public        INTEGER NOT NULL DEFAULT 0,
+    created       INTEGER NOT NULL DEFAULT 0,
+    friendly_fire INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS clan_allies (
@@ -155,12 +166,15 @@ CREATE TABLE IF NOT EXISTS clan_permissions (
     perm_kick   INTEGER NOT NULL DEFAULT 0,
     perm_chest  INTEGER NOT NULL DEFAULT 1,
     perm_market INTEGER NOT NULL DEFAULT 1,
+    perm_pvp    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (clan_id, player_uuid)
 );
 
 CREATE TABLE IF NOT EXISTS clan_chest (
-    clan_id   INTEGER PRIMARY KEY,
-    inventory TEXT NOT NULL DEFAULT ''
+    clan_id   INTEGER NOT NULL,
+    page      INTEGER NOT NULL DEFAULT 0,
+    inventory TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (clan_id, page)
 );
 
 CREATE TABLE IF NOT EXISTS clan_market_items (
@@ -172,3 +186,83 @@ CREATE TABLE IF NOT EXISTS clan_market_items (
     listed_at INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS clan_colors (
+    name              TEXT PRIMARY KEY,
+    color_hex         TEXT NOT NULL,
+    display_name      TEXT NOT NULL,
+    lore              TEXT DEFAULT '',
+    key_material      TEXT DEFAULT 'TRIPWIRE_HOOK',
+    key_display_name  TEXT DEFAULT 'Chave de Cor',
+    key_lore          TEXT DEFAULT '',
+    animation_enabled INTEGER DEFAULT 1,
+    animation_style   TEXT DEFAULT 'PULSE'
+);
+
+CREATE TABLE IF NOT EXISTS clan_player_colors (
+    player_uuid TEXT NOT NULL,
+    color_name  TEXT NOT NULL,
+    unlocked    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (player_uuid, color_name)
+);
+
+CREATE TABLE IF NOT EXISTS clan_color_items (
+    color_name TEXT NOT NULL,
+    slot       INTEGER NOT NULL,
+    item_data  TEXT NOT NULL,
+    PRIMARY KEY (color_name, slot)
+);
+
+CREATE TABLE IF NOT EXISTS clan_activated_colors (
+    clan_id    INTEGER NOT NULL,
+    color_name TEXT NOT NULL,
+    activated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (clan_id, color_name)
+);
+
+CREATE TABLE IF NOT EXISTS clan_color_packets (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    material     TEXT NOT NULL DEFAULT 'FIREWORK_ROCKET',
+    nexo_id      TEXT NOT NULL DEFAULT '',
+    color_names  TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS player_ec_extended (
+    player_uuid TEXT NOT NULL,
+    slot        INTEGER NOT NULL,
+    item_data   TEXT NOT NULL,
+    PRIMARY KEY (player_uuid, slot)
+);
+
+CREATE TABLE IF NOT EXISTS marriages (
+    uuid1       TEXT PRIMARY KEY NOT NULL,
+    uuid2       TEXT NOT NULL,
+    married_at  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS kit_cooldowns (
+    player_uuid TEXT NOT NULL,
+    kit_key     TEXT NOT NULL,
+    expire_at   INTEGER NOT NULL,
+    PRIMARY KEY (player_uuid, kit_key)
+);
+
+CREATE TABLE IF NOT EXISTS marriage_remarry_cooldown (
+    player_uuid  TEXT PRIMARY KEY,
+    available_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS playtime_key_rewards (
+    player_uuid    TEXT NOT NULL,
+    crate_name     TEXT NOT NULL,
+    accumulated_ms INTEGER NOT NULL DEFAULT 0,
+    pending        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (player_uuid, crate_name)
+);
+
+CREATE TABLE IF NOT EXISTS bounties (
+    target_uuid TEXT PRIMARY KEY NOT NULL,
+    target_name TEXT NOT NULL,
+    amount      REAL NOT NULL DEFAULT 0
+);

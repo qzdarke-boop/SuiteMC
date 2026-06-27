@@ -1,10 +1,12 @@
 package com.psdk.economy;
 
 import com.psdk.PSDK;
+import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public class EconomyManager {
@@ -12,16 +14,20 @@ public class EconomyManager {
     public record TopEntry(String name, double value) {}
 
     private enum Currency {
-        REAIS("reais"), COINS("coins");
-        final String col;
-        Currency(String col) { this.col = col; }
+        TOKENS("tokens", 0), COINS("coins", 1);
+        final String col; final int idx;
+        Currency(String col, int idx) { this.col = col; this.idx = idx; }
     }
 
     private final PSDK plugin;
-    private volatile List<TopEntry> topReaisCache = List.of();
+    private volatile List<TopEntry> topTokensCache = List.of();
     private volatile List<TopEntry> topCoinsCache = List.of();
     private volatile List<TopEntry> topKillsCache = List.of();
     private volatile List<TopEntry> topDeathsCache = List.of();
+
+    /** Cache de saldo em memória [tokens, coins] — evita SELECT no banco a cada leitura. */
+    private final Map<UUID, double[]> balances = new ConcurrentHashMap<>();
+    private final Set<UUID> balanceWarming = ConcurrentHashMap.newKeySet();
 
     public EconomyManager(PSDK plugin) {
         this.plugin = plugin;
@@ -38,15 +44,21 @@ public class EconomyManager {
     }
 
     private void refreshTopCaches() {
-        topReaisCache = queryTop("SELECT name, reais AS value FROM player_economy ORDER BY reais DESC LIMIT 10");
-        topCoinsCache = queryTop("SELECT name, coins AS value FROM player_economy ORDER BY coins DESC LIMIT 10");
-        topKillsCache = queryTop("SELECT name, kills AS value FROM player_data ORDER BY kills DESC LIMIT 10");
-        topDeathsCache = queryTop("SELECT name, deaths AS value FROM player_data ORDER BY deaths DESC LIMIT 10");
+        // Executa em thread assíncrona: usa uma conexão própria para NÃO compartilhar
+        // a conexão da thread principal (evita corrupção de leitura/escrita).
+        try (Connection conn = plugin.getDatabaseManager().newConnection()) {
+            topTokensCache = queryTop(conn, "SELECT name, tokens AS value FROM player_economy ORDER BY tokens DESC LIMIT 10");
+            topCoinsCache = queryTop(conn, "SELECT name, coins AS value FROM player_economy ORDER BY coins DESC LIMIT 10");
+            topKillsCache = queryTop(conn, "SELECT name, kills AS value FROM player_data ORDER BY kills DESC LIMIT 10");
+            topDeathsCache = queryTop(conn, "SELECT name, deaths AS value FROM player_data ORDER BY deaths DESC LIMIT 10");
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao atualizar caches de top", e);
+        }
     }
 
-    private List<TopEntry> queryTop(String sql) {
+    private List<TopEntry> queryTop(Connection conn, String sql) {
         List<TopEntry> list = new ArrayList<>();
-        try (Statement stmt = plugin.getDatabaseManager().getConnection().createStatement();
+        try (Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 list.add(new TopEntry(rs.getString("name"), rs.getDouble("value")));
@@ -57,26 +69,26 @@ public class EconomyManager {
         return list;
     }
 
-    // ==================== REAIS (moeda paga) ====================
+    // ==================== TOKENS (moeda paga) ====================
 
-    public double getReais(UUID uuid) {
-        return getCurrency(uuid, Currency.REAIS);
+    public double getTokens(UUID uuid) {
+        return getCurrency(uuid, Currency.TOKENS);
     }
 
-    public void setReais(UUID uuid, String name, double amount) {
-        setCurrency(uuid, name, Currency.REAIS, amount);
+    public void setTokens(UUID uuid, String name, double amount) {
+        setCurrency(uuid, name, Currency.TOKENS, amount);
     }
 
-    public void addReais(UUID uuid, String name, double amount) {
-        addCurrency(uuid, name, Currency.REAIS, amount);
+    public void addTokens(UUID uuid, String name, double amount) {
+        addCurrency(uuid, name, Currency.TOKENS, amount);
     }
 
-    public boolean removeReais(UUID uuid, double amount) {
-        return removeCurrency(uuid, Currency.REAIS, amount);
+    public boolean removeTokens(UUID uuid, double amount) {
+        return removeCurrency(uuid, Currency.TOKENS, amount);
     }
 
-    public boolean hasReais(UUID uuid, double amount) {
-        return getReais(uuid) >= amount;
+    public boolean hasTokens(UUID uuid, double amount) {
+        return getTokens(uuid) >= amount;
     }
 
     // ==================== COINS (moeda in-game) ====================
@@ -103,63 +115,108 @@ public class EconomyManager {
 
     // ==================== Generic helpers ====================
 
-    private double getCurrency(UUID uuid, Currency currency) {
+    /** Carrega [tokens, coins] do banco (1 query). Usado só no primeiro acesso de cada jogador. */
+    private double[] loadFromDb(UUID uuid) {
+        double[] b = {0, 0};
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection()
-                .prepareStatement("SELECT " + currency.col + " FROM player_economy WHERE uuid = ?");) {
+                .prepareStatement("SELECT tokens, coins FROM player_economy WHERE uuid = ?")) {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getDouble(1);
+                if (rs.next()) { b[0] = rs.getDouble("tokens"); b[1] = rs.getDouble("coins"); }
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao obter " + currency.col, e);
+            plugin.getLogger().log(Level.WARNING, "Erro ao carregar saldo", e);
         }
-        return 0;
+        return b;
+    }
+
+    private double getCurrency(UUID uuid, Currency currency) {
+        double[] b = balances.get(uuid);
+        if (b == null) {
+            // NUNCA tocar no banco fora da thread principal (placeholders rodam async):
+            // a conexão SQLite é compartilhada e dá "stmt pointer is closed".
+            if (!Bukkit.isPrimaryThread()) {
+                warmBalance(uuid);
+                return 0;
+            }
+            b = loadFromDb(uuid);
+            balances.put(uuid, b);   // 1 query e nunca mais
+        }
+        return b[currency.idx];
+    }
+
+    /** Carrega o saldo do jogador para o cache na thread principal (dispara 1x). */
+    private void warmBalance(UUID uuid) {
+        if (!balanceWarming.add(uuid)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                balances.computeIfAbsent(uuid, this::loadFromDb);
+            } finally {
+                balanceWarming.remove(uuid);
+            }
+        });
     }
 
     private void setCurrency(UUID uuid, String name, Currency currency, double amount) {
+        if (!Double.isFinite(amount)) return;            // rejeita NaN/Infinity (corromperiam o saldo)
+        double value = Math.max(0, amount);
+        double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
+        b[currency.idx] = value;
+        upsert(uuid, name, currency, value);
+    }
+
+    private void addCurrency(UUID uuid, String name, Currency currency, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0) return;  // só adiciona valores finitos e positivos
+        double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
+        b[currency.idx] += amount;
+        upsert(uuid, name, currency, b[currency.idx]);
+    }
+
+    private boolean removeCurrency(UUID uuid, Currency currency, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0) return false;  // valor inválido nunca debita
+        // Tudo roda na thread principal (single-thread), então checar+debitar no cache
+        // é atômico (sem corrida/dupe). Persiste o novo valor no banco em seguida.
+        double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
+        if (b[currency.idx] < amount) return false;     // saldo insuficiente
+        b[currency.idx] -= amount;
+        updateValue(uuid, currency, b[currency.idx]);
+        return true;
+    }
+
+    /** Grava valor absoluto (cria a conta se não existir). */
+    private void upsert(UUID uuid, String name, Currency currency, double value) {
         String sql = "INSERT INTO player_economy (uuid, name, " + currency.col + ") VALUES (?, ?, ?) " +
                 "ON CONFLICT(uuid) DO UPDATE SET " + currency.col + " = excluded." + currency.col + ", name = excluded.name";
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
             ps.setString(1, uuid.toString());
             ps.setString(2, name);
-            ps.setDouble(3, Math.max(0, amount));
+            ps.setDouble(3, value);
             ps.executeUpdate();
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao definir " + currency.col, e);
+            plugin.getLogger().log(Level.WARNING, "Erro ao gravar " + currency.col, e);
         }
     }
 
-    private void addCurrency(UUID uuid, String name, Currency currency, double amount) {
-        if (amount == 0) return;
-        ensureAccount(uuid, name);
-        String sql = "UPDATE player_economy SET " + currency.col + " = " + currency.col + " + ?, name = ? WHERE uuid = ?";
+    /** Atualiza valor (a conta já existe — usado no débito). */
+    private void updateValue(UUID uuid, Currency currency, double value) {
+        String sql = "UPDATE player_economy SET " + currency.col + " = ? WHERE uuid = ?";
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
-            ps.setDouble(1, amount);
-            ps.setString(2, name);
-            ps.setString(3, uuid.toString());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao adicionar " + currency.col, e);
-        }
-    }
-    private boolean removeCurrency(UUID uuid, Currency currency, double amount) {
-        double current = getCurrency(uuid, currency);
-        if (current < amount) return false;
-        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection()
-                .prepareStatement("UPDATE player_economy SET " + currency.col + " = " + currency.col + " - ? WHERE uuid = ?")) {
-            ps.setDouble(1, amount);
+            ps.setDouble(1, value);
             ps.setString(2, uuid.toString());
             ps.executeUpdate();
-            return true;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao remover " + currency.col, e);
-            return false;
+            plugin.getLogger().log(Level.WARNING, "Erro ao atualizar " + currency.col, e);
         }
+    }
+
+    /** Limpa o cache de saldos. Chamar após mexer no banco POR FORA (ex.: /thepit reset). */
+    public void clearCache() {
+        balances.clear();
     }
 
     public void ensureAccount(UUID uuid, String name) {
         String sql = """
-                INSERT INTO player_economy (uuid, name, reais, coins) VALUES (?, ?, 0, 0)
+                INSERT INTO player_economy (uuid, name, tokens, coins) VALUES (?, ?, 0, 0)
                 ON CONFLICT(uuid) DO UPDATE SET name = excluded.name""";
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
             ps.setString(1, uuid.toString());
@@ -170,7 +227,7 @@ public class EconomyManager {
         }
     }
 
-    public List<TopEntry> getTopReais() { return topReaisCache; }
+    public List<TopEntry> getTopTokens() { return topTokensCache; }
     public List<TopEntry> getTopCoins() { return topCoinsCache; }
     public List<TopEntry> getTopKills() { return topKillsCache; }
     public List<TopEntry> getTopDeaths() { return topDeathsCache; }
