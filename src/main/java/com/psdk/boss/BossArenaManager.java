@@ -10,7 +10,12 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -177,6 +182,7 @@ public class BossArenaManager implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 blocksInDb = total;
                 saving = false;
+                placedBlocks.clear(); // o estado salvo passa a ser a "estrutura original"
                 msg(requester, "<#10fc46>Arena do boss salva! <#fcc850>" + String.format("%,d", total) + " <#10fc46>blocos no SQLite.");
             });
         });
@@ -255,7 +261,11 @@ public class BossArenaManager implements Listener {
                     if (!b.getBlockData().equals(row.data())) b.setBlockData(row.data(), false); // sem física
                     if ((++sinceCheck & 1023) == 0 && System.nanoTime() >= deadline) break;
                 }
-                if (readDone.get() && queue.isEmpty()) { cancel(); resetting = false; }
+                if (readDone.get() && queue.isEmpty()) {
+                    cancel();
+                    resetting = false;
+                    placedBlocks.clear(); // arena restaurada -> não há mais blocos de jogador
+                }
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
@@ -342,6 +352,69 @@ public class BossArenaManager implements Listener {
             held.setPitch(to.getPitch());
             event.setTo(held);
         }
+    }
+
+    // ───────────────────────── proteção dos blocos da arena ─────────────────────────
+    // Blocos colocados por jogadores dentro da arena (podem ser quebrados/explodidos);
+    // a estrutura original (snapshot) é protegida. Limpa no save e no regen.
+    private final Set<Long> placedBlocks = new HashSet<>();
+
+    private static long packKey(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF))
+                | ((long) (z & 0x3FFFFFF) << 26)
+                | ((long) (y & 0xFFF) << 52);
+    }
+    private void markPlaced(int x, int y, int z)        { placedBlocks.add(packKey(x, y, z)); }
+    private void unmarkPlaced(int x, int y, int z)      { placedBlocks.remove(packKey(x, y, z)); }
+    private boolean isPlayerPlaced(int x, int y, int z) { return placedBlocks.contains(packKey(x, y, z)); }
+
+    private boolean canBuild(Player p) {
+        return p.isOp() || p.hasPermission("psdk.boss.admin");
+    }
+
+    // Quebrar: pode quebrar bloco que VOCÊ colocou; a estrutura original é protegida.
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        Player p = event.getPlayer();
+        Block b = event.getBlock();
+        if (!isInside(b.getLocation())) return;
+        if (canBuild(p)) return;
+        if (isPlayerPlaced(b.getX(), b.getY(), b.getZ())) {
+            unmarkPlaced(b.getX(), b.getY(), b.getZ()); // bloco colocado por jogador -> liberado
+            return;
+        }
+        event.setCancelled(true);
+        p.sendActionBar(MM.deserialize("<#e22c27>Você não pode quebrar a estrutura da arena do boss!"));
+    }
+
+    // Colocar: liberado dentro da arena; o bloco é marcado pra poder ser quebrado/explodido
+    // e some no próximo regen (volta ao snapshot original).
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        Block b = event.getBlock();
+        if (!isInside(b.getLocation())) return;
+        markPlaced(b.getX(), b.getY(), b.getZ());
+    }
+
+    // Explosões só destroem blocos COLOCADOS por jogadores; a estrutura original é protegida.
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(this::protectFromExplosion);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(this::protectFromExplosion);
+    }
+
+    /** true = remove da lista (protege). Mantém apenas blocos colocados por jogadores. */
+    private boolean protectFromExplosion(Block b) {
+        if (!isInside(b.getLocation())) return false; // fora da arena: explode normal
+        if (isPlayerPlaced(b.getX(), b.getY(), b.getZ())) {
+            unmarkPlaced(b.getX(), b.getY(), b.getZ());
+            return false; // bloco do jogador: pode explodir
+        }
+        return true; // estrutura original: protegida
     }
 
     @EventHandler

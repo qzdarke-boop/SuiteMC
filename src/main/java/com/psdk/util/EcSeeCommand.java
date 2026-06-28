@@ -72,8 +72,8 @@ public class EcSeeCommand implements CommandExecutor, TabCompleter, Listener {
         UUID targetId;
         String targetName;
         if (online != null) {
-            // Fecha a EC que o alvo tiver aberta (flush) para não haver cópia em memória
-            // sobrescrevendo as mudanças do staff depois.
+            // Fecha a EC que o alvo tiver aberta (flush + libera a trava) para não haver
+            // cópia em memória sobrescrevendo as mudanças do staff depois.
             if (online.getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI) {
                 online.closeInventory();
             }
@@ -87,6 +87,14 @@ public class EcSeeCommand implements CommandExecutor, TabCompleter, Listener {
             }
             targetId = off.getUniqueId();
             targetName = off.getName();
+        }
+
+        // Anti-concorrência: trava a EC do alvo para este staff. Impede que o dono
+        // (ou outro staff) abra uma 2ª cópia e sobrescreva/duplique itens.
+        if (!plugin.getEnderChestManager().acquireLock(targetId, player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>A ender chest de <#fcc850>" + targetName
+                    + " <#FF0000>já está sendo acessada por outra pessoa. Aguarde."));
+            return true;
         }
 
         ItemStack[] contents = plugin.getEnderChestManager().load(targetId);
@@ -110,6 +118,7 @@ public class EcSeeCommand implements CommandExecutor, TabCompleter, Listener {
     public void onClose(InventoryCloseEvent e) {
         if (!(e.getInventory().getHolder() instanceof StaffEcHolder holder)) return;
         persist(holder, e.getInventory());
+        plugin.getEnderChestManager().releaseLock(holder.targetId, e.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -117,6 +126,7 @@ public class EcSeeCommand implements CommandExecutor, TabCompleter, Listener {
         Inventory top = e.getPlayer().getOpenInventory().getTopInventory();
         if (top.getHolder() instanceof StaffEcHolder holder) {
             persist(holder, top);
+            plugin.getEnderChestManager().releaseLock(holder.targetId, e.getPlayer().getUniqueId());
         }
     }
 

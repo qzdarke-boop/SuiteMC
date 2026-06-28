@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -58,6 +59,23 @@ public class KitCooldownManager {
         Long expireAt = playerCooldowns.get(kit);
         if (expireAt == null) return 0;
         return Math.max(0, expireAt - System.currentTimeMillis());
+    }
+
+    /**
+     * Reset TOTAL dos cooldowns de kit (básicos + VIP) para TODOS os jogadores:
+     * limpa o cache em memória E a tabela no banco. Usado pelo reset de lançamento
+     * para que ninguém — nem VIP/premium — fique com cooldown após o reset, sem
+     * depender de reiniciar o servidor.
+     */
+    public void clearAll() {
+        basicCooldowns.clear();
+        vipCooldowns.clear();
+        try (Connection conn = plugin.getDatabaseManager().getConnection();
+             Statement st = conn.createStatement()) {
+            st.executeUpdate("DELETE FROM kit_cooldowns");
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Falha ao limpar todos os cooldowns de kit.", e);
+        }
     }
 
     public void setCooldown(UUID playerId, Kit kit) {

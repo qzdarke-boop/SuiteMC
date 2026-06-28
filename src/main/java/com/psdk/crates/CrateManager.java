@@ -28,6 +28,12 @@ public class CrateManager {
         this.plugin = plugin;
     }
 
+    /** Limpa o cache de saldo de chaves em memória (usado no reset de lançamento). */
+    public void clearSaldoCache() {
+        saldoCache.clear();
+        saldoWarming.clear();
+    }
+
     public void loadAll() {
         crates.clear();
         try {

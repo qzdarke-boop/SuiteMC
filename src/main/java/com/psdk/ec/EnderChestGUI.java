@@ -24,26 +24,32 @@ public class EnderChestGUI implements InventoryHolder {
     private void load() {
         // Fonte única: banco (54 slots).
         ItemStack[] db = plugin.getEnderChestManager().load(player.getUniqueId());
+        boolean dbHadItems = false;
         for (int i = 0; i < EnderChestManager.SLOTS; i++) {
-            if (db[i] != null) inventory.setItem(i, db[i]);
+            if (db[i] != null) { inventory.setItem(i, db[i]); dbHadItems = true; }
         }
 
-        // Migração/segurança: se ainda houver itens na EC vanilla (versões antigas), traz
-        // para o nosso inventário e ESVAZIA a vanilla — ela nunca pode ser uma 2ª cópia.
-        ItemStack[] vanilla = player.getEnderChest().getContents();
-        boolean migrou = false;
-        for (ItemStack it : vanilla) {
-            if (it == null || it.getType().isAir()) continue;
-            int free = inventory.firstEmpty();
-            if (free >= 0 && free < EnderChestManager.SLOTS) {
-                inventory.setItem(free, it);
+        // A EC vanilla DEVE estar sempre vazia (invariante anti-dupe). Se tiver itens:
+        //  • banco vazio  -> migração legítima da EC antiga: traz pro nosso inventário.
+        //  • banco cheio  -> a vanilla é um RESÍDUO/dupe (ex.: .dat stale após crash, ou
+        //                    injeção externa). Mesclar duplicaria, então NÃO mesclamos —
+        //                    o banco é a verdade e a cópia vanilla é descartada.
+        if (!isVanillaEmpty()) {
+            if (!dbHadItems) {
+                for (ItemStack it : player.getEnderChest().getContents()) {
+                    if (it == null || it.getType().isAir()) continue;
+                    int free = inventory.firstEmpty();
+                    if (free >= 0 && free < EnderChestManager.SLOTS) {
+                        inventory.setItem(free, it);
+                    } else {
+                        player.getInventory().addItem(it).values()
+                                .forEach(o -> player.getWorld().dropItemNaturally(player.getLocation(), o));
+                    }
+                }
             } else {
-                player.getInventory().addItem(it).values()
-                        .forEach(o -> player.getWorld().dropItemNaturally(player.getLocation(), o));
+                plugin.getLogger().warning("[EC] EC vanilla de " + player.getName()
+                        + " continha itens com o banco já populado — cópia descartada (anti-dupe).");
             }
-            migrou = true;
-        }
-        if (migrou || !isVanillaEmpty()) {
             player.getEnderChest().clear();
         }
     }

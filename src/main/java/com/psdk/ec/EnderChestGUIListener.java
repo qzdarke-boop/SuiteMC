@@ -38,7 +38,16 @@ public class EnderChestGUIListener implements Listener {
      * dar /ec de novo lia a EC antiga, ainda com o item).
      */
     public static void open(PSDK plugin, Player player) {
-        player.closeInventory();
+        UUID id = player.getUniqueId();
+        player.closeInventory(); // dispara save + libera trava da EC atual
+        // Anti-concorrência: se um staff (ou outra sessão) está editando esta EC agora,
+        // não abrir uma 2ª cópia em memória (evita sobrescrita/dupe).
+        if (!plugin.getEnderChestManager().acquireLock(id, id)) {
+            player.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<#FF0000>Sua ender chest está sendo acessada por um administrador. Tente novamente em instantes."));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+            return;
+        }
         EnderChestGUI gui = new EnderChestGUI(player, plugin);
         player.openInventory(gui.getInventory());
         player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.7f, 1.0f);
@@ -48,6 +57,8 @@ public class EnderChestGUIListener implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof EnderChestGUI gui) {
             gui.save();
+            UUID id = gui.getPlayer().getUniqueId();
+            plugin.getEnderChestManager().releaseLock(id, id);
         }
     }
 
@@ -70,6 +81,8 @@ public class EnderChestGUIListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         if (event.getPlayer().getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI gui) {
             gui.save();
+            UUID id = gui.getPlayer().getUniqueId();
+            plugin.getEnderChestManager().releaseLock(id, id);
         }
     }
 
@@ -87,9 +100,12 @@ public class EnderChestGUIListener implements Listener {
 
     /** Salva todas as EC abertas (chamado no onDisable do plugin). */
     public static void saveAllOpen() {
+        var mgr = PSDK.getInstance().getEnderChestManager();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI gui) {
                 gui.save();
+                UUID id = gui.getPlayer().getUniqueId();
+                mgr.releaseLock(id, id);
             }
         }
     }

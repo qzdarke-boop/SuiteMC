@@ -72,12 +72,35 @@ public class PortableShulkerListener implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof PortableShulkerHolder holder)) return;
         if (!(event.getPlayer() instanceof Player player)) return;
+        returnShulker(player, holder, event.getInventory());
+    }
 
+    /**
+     * Devolve o shulker (com o conteúdo atualizado) ao jogador. Idempotente: o flag
+     * {@code closed} garante que isto rode UMA vez só — sem isso, o flush de desligamento
+     * + o onClose poderiam devolver o item duas vezes (dupe).
+     */
+    private static void returnShulker(Player player, PortableShulkerHolder holder, Inventory inv) {
+        if (holder.closed) return;
+        holder.closed = true;
         ItemStack updated = holder.item.clone();
-        saveContents(updated, event.getInventory());
-
+        saveContents(updated, inv);
         var overflow = player.getInventory().addItem(updated);
         overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+
+    /**
+     * Flush de desligamento: no shutdown os listeners são desregistrados ANTES de os
+     * jogadores desconectarem, então o onClose não dispara e o shulker aberto (que está
+     * "fora da mão") sumiria. Chamado no onDisable, devolve todos antes do save final.
+     */
+    public static void saveAllOpen() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Inventory top = p.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof PortableShulkerHolder holder) {
+                returnShulker(p, holder, top);
+            }
+        }
     }
 
     private static void loadContents(ItemStack item, Inventory inventory) {
@@ -120,6 +143,7 @@ public class PortableShulkerListener implements Listener {
     private static final class PortableShulkerHolder implements InventoryHolder {
         private final ItemStack item;
         private Inventory inventory;
+        private boolean closed; // anti-dupe: garante devolução única
 
         private PortableShulkerHolder(ItemStack item) {
             this.item = item;

@@ -4,13 +4,16 @@ import com.psdk.PSDK;
 
 import java.io.File;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.sql.*;
 import java.util.logging.Level;
 
 public class DatabaseManager {
 
     private final PSDK plugin;
-    private Connection connection;
+    private Connection connection;       // conexão real (thread principal)
+    private Connection sharedView;       // wrapper não-fechável devolvido por getConnection()
     private File databaseFile;
 
     public DatabaseManager(PSDK plugin) {
@@ -70,8 +73,32 @@ public class DatabaseManager {
                 stmt.execute("PRAGMA foreign_keys=ON");
                 stmt.execute("PRAGMA busy_timeout=10000");
             }
+            sharedView = null; // conexão recriada -> reconstruir o wrapper
         }
-        return connection;
+        if (sharedView == null) sharedView = uncloseable(connection);
+        return sharedView;
+    }
+
+    /**
+     * Envolve a conexão compartilhada num proxy cujo {@code close()} é NO-OP. Vários
+     * managers usam {@code try (Connection c = getConnection())}; sem isto, o
+     * try-with-resources FECHARIA a conexão compartilhada — e se outro código estivesse
+     * iterando um ResultSet nela, dava "stmt pointer is closed". A conexão real só é
+     * fechada em {@link #close()} (onDisable).
+     */
+    private static Connection uncloseable(Connection real) {
+        return (Connection) Proxy.newProxyInstance(
+                DatabaseManager.class.getClassLoader(),
+                new Class[]{Connection.class},
+                (proxy, method, args) -> {
+                    if ("close".equals(method.getName())) return null; // no-op
+                    if ("isClosed".equals(method.getName())) return real.isClosed();
+                    try {
+                        return method.invoke(real, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
     }
 
     /**
@@ -134,6 +161,7 @@ public class DatabaseManager {
     }
 
     public void close() {
+        sharedView = null;
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();

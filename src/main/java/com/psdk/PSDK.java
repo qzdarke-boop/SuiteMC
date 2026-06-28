@@ -142,6 +142,7 @@ public final class PSDK extends JavaPlugin {
 
     private DatabaseManager databaseManager;
     private EconomyManager economyManager;
+    private com.psdk.thepit.LaunchResetListener launchResetListener;
     private Economy economy;
     private CrateManager crateManager;
     private KeyManager keyManager;
@@ -279,12 +280,17 @@ public final class PSDK extends JavaPlugin {
             getLogger().info("PlaceholderAPI integrado.");
         }
 
+        if (launchResetListener != null) launchResetListener.logArmedStatus();
+
         getLogger().info("PSDK v" + getDescription().getVersion() + " iniciado com sucesso!");
     }
 
     @Override
     public void onDisable() {
         // Salva dados ANTES de cancelar tasks e limpar entidades — evita perda.
+        // Shulker portátil aberto: devolve à mão/inventário antes do save do .dat
+        // (os listeners somem antes do disconnect, então o onClose não rodaria).
+        com.psdk.util.PortableShulkerListener.saveAllOpen();
         if (playtimeKeyManager != null) playtimeKeyManager.saveAll();
         if (playerDataManager != null) playerDataManager.saveAllPlayers();
         com.psdk.ec.EnderChestGUIListener.saveAllOpen();
@@ -296,6 +302,7 @@ public final class PSDK extends JavaPlugin {
         if (lootChestManager != null) lootChestManager.clearAll();
         if (hologramManager != null) hologramManager.despawnAll();
         getServer().getScheduler().cancelTasks(this);
+        if (economyManager != null) economyManager.flushAll(); // grava saldos pendentes (write-behind)
         if (databaseManager != null) databaseManager.close();
     }
 
@@ -391,6 +398,8 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(playtimeKeyManager, this);
 
         getServer().getPluginManager().registerEvents(new PlayerSessionListener(this), this);
+        launchResetListener = new com.psdk.thepit.LaunchResetListener(this);
+        getServer().getPluginManager().registerEvents(launchResetListener, this);
         getServer().getPluginManager().registerEvents(new BlockMineListener(this), this);
         getServer().getPluginManager().registerEvents(new ArenaProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new BlockStatsListener(this), this);
@@ -481,6 +490,7 @@ public final class PSDK extends JavaPlugin {
     public VipManager getVipManager() { return vipManager; }
     public DatabaseManager getDatabaseManager() { return databaseManager; }
     public EconomyManager getEconomyManager() { return economyManager; }
+    public com.psdk.thepit.LaunchResetListener getLaunchResetListener() { return launchResetListener; }
     public Economy getEconomy() { return economy; }
     public boolean hasEconomy() { return economy != null; }
     public CrateManager getCrateManager() { return crateManager; }

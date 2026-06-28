@@ -29,9 +29,31 @@ public class EconomyManager {
     private final Map<UUID, double[]> balances = new ConcurrentHashMap<>();
     private final Set<UUID> balanceWarming = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Write-behind: o cache acima é a FONTE DA VERDADE em runtime. As operações
+     * (add/remove/set) atualizam o cache na hora e marcam o UUID como "sujo"; um flush
+     * assíncrono persiste em lote — tirando 100% das escritas de economia da main thread
+     * (antes era 1 UPDATE síncrono por bloco minerado, o que derrubava TPS no Pit).
+     */
+    private final Set<UUID> dirty = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, String> nameCache = new ConcurrentHashMap<>();
+    private final Object flushLock = new Object();
+
+    private static final String FLUSH_SQL =
+            "INSERT INTO player_economy (uuid, name, tokens, coins) VALUES (?, ?, ?, ?) " +
+            "ON CONFLICT(uuid) DO UPDATE SET tokens = excluded.tokens, coins = excluded.coins, " +
+            "name = COALESCE(excluded.name, player_economy.name)";
+
     public EconomyManager(PSDK plugin) {
         this.plugin = plugin;
         startTopCacheTask();
+        startFlushTask();
+    }
+
+    private void startFlushTask() {
+        new BukkitRunnable() {
+            @Override public void run() { flushDirty(); }
+        }.runTaskTimerAsynchronously(plugin, 60L, 60L); // a cada 3s
     }
 
     private void startTopCacheTask() {
@@ -162,59 +184,85 @@ public class EconomyManager {
         double value = Math.max(0, amount);
         double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
         b[currency.idx] = value;
-        upsert(uuid, name, currency, value);
+        if (name != null) nameCache.put(uuid, name);
+        markDirty(uuid);
     }
 
     private void addCurrency(UUID uuid, String name, Currency currency, double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return;  // só adiciona valores finitos e positivos
         double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
         b[currency.idx] += amount;
-        upsert(uuid, name, currency, b[currency.idx]);
+        if (name != null) nameCache.put(uuid, name);
+        markDirty(uuid);
     }
 
     private boolean removeCurrency(UUID uuid, Currency currency, double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return false;  // valor inválido nunca debita
         // Tudo roda na thread principal (single-thread), então checar+debitar no cache
-        // é atômico (sem corrida/dupe). Persiste o novo valor no banco em seguida.
+        // é atômico (sem corrida/dupe). A persistência é feita pelo flush assíncrono.
         double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
         if (b[currency.idx] < amount) return false;     // saldo insuficiente
         b[currency.idx] -= amount;
-        updateValue(uuid, currency, b[currency.idx]);
+        markDirty(uuid);
         return true;
     }
 
-    /** Grava valor absoluto (cria a conta se não existir). */
-    private void upsert(UUID uuid, String name, Currency currency, double value) {
-        String sql = "INSERT INTO player_economy (uuid, name, " + currency.col + ") VALUES (?, ?, ?) " +
-                "ON CONFLICT(uuid) DO UPDATE SET " + currency.col + " = excluded." + currency.col + ", name = excluded.name";
-        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
-            ps.setString(1, uuid.toString());
-            ps.setString(2, name);
-            ps.setDouble(3, value);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao gravar " + currency.col, e);
+    private void markDirty(UUID uuid) {
+        dirty.add(uuid);
+    }
+
+    /**
+     * Persiste no banco todos os saldos "sujos" (write-behind). Lê o valor atual do cache
+     * (fonte da verdade) no momento da escrita. Roda em thread async (conexão dedicada);
+     * também é chamado de forma síncrona no desligamento.
+     */
+    public void flushDirty() {
+        if (dirty.isEmpty()) return;
+        synchronized (flushLock) {
+            List<UUID> batch = new ArrayList<>(dirty);
+            // Remove ANTES de gravar: uma alteração que chegue durante o flush re-marca o
+            // UUID e é capturada no próximo ciclo (não se perde).
+            dirty.removeAll(batch);
+            try (Connection conn = plugin.getDatabaseManager().newConnection()) {
+                conn.setAutoCommit(false);
+                try (PreparedStatement ps = conn.prepareStatement(FLUSH_SQL)) {
+                    for (UUID id : batch) {
+                        double[] b = balances.get(id);
+                        if (b == null) continue;
+                        ps.setString(1, id.toString());
+                        ps.setString(2, nameCache.get(id)); // null -> COALESCE preserva o nome atual
+                        ps.setDouble(3, b[0]);
+                        ps.setDouble(4, b[1]);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                conn.commit();
+            } catch (SQLException e) {
+                dirty.addAll(batch); // falhou: tenta de novo no próximo ciclo
+                plugin.getLogger().log(Level.WARNING, "Erro ao gravar economia (write-behind)", e);
+            }
         }
     }
 
-    /** Atualiza valor (a conta já existe — usado no débito). */
-    private void updateValue(UUID uuid, Currency currency, double value) {
-        String sql = "UPDATE player_economy SET " + currency.col + " = ? WHERE uuid = ?";
-        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
-            ps.setDouble(1, value);
-            ps.setString(2, uuid.toString());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao atualizar " + currency.col, e);
-        }
-    }
+    /** Flush síncrono final — chamar no onDisable antes de fechar o banco. */
+    public void flushAll() { flushDirty(); }
 
-    /** Limpa o cache de saldos. Chamar após mexer no banco POR FORA (ex.: /thepit reset). */
+    /**
+     * Limpa o cache de saldos E a fila de gravação pendente. DEVE ser chamado ANTES de
+     * mexer no banco POR FORA (ex.: /thepit reset/resetall): com a fila zerada e o cache
+     * limpo, nenhum saldo antigo é regravado por cima do wipe pelo flush assíncrono.
+     */
     public void clearCache() {
-        balances.clear();
+        synchronized (flushLock) {
+            dirty.clear();
+            balances.clear();
+            nameCache.clear();
+        }
     }
 
     public void ensureAccount(UUID uuid, String name) {
+        if (name != null) nameCache.put(uuid, name);
         String sql = """
                 INSERT INTO player_economy (uuid, name, tokens, coins) VALUES (?, ?, 0, 0)
                 ON CONFLICT(uuid) DO UPDATE SET name = excluded.name""";
