@@ -60,8 +60,17 @@ public class EnderChestGUI implements InventoryHolder {
         for (int i = 0; i < EnderChestManager.SLOTS; i++) {
             contents[i] = inventory.getItem(i);
         }
-        plugin.getEnderChestManager().save(player.getUniqueId(), contents);
+        boolean ok = plugin.getEnderChestManager().save(player.getUniqueId(), contents);
         if (!isVanillaEmpty()) player.getEnderChest().clear();
+
+        // ANTI-DUPE/ANTI-PERDA EM CRASH: a EC vive no banco e é salva na hora, mas a
+        // mudança correspondente no inventário do jogador (item que saiu/entrou) só iria
+        // pro .dat num save limpo. Se o servidor cair entre os dois, o .dat e o banco
+        // ficam dessincronizados (item em dois lugares = dupe, ou em nenhum = perda).
+        // Persistir o .dat aqui, junto com o save no banco, mantém ambos consistentes.
+        if (ok && player.isOnline()) {
+            try { player.saveData(); } catch (Throwable ignored) {}
+        }
     }
 
     private boolean isVanillaEmpty() {

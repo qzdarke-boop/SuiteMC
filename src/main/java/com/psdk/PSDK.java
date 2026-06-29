@@ -457,6 +457,39 @@ public final class PSDK extends JavaPlugin {
         // Lixeiro (limpa itens do chão) e regen automático da arena.
         lixeiroManager.start();
         arenaManager.startAutoReset();
+
+        startPlayerAutosave();
+    }
+
+    /**
+     * Autosave periódico do .dat de todos os jogadores online. Limita a janela de perda
+     * em caso de crash/restart abrupto (inclusive de quem está em combate): mesmo sem
+     * fechar limpo, no máximo ~30s de progresso de inventário se perdem. Escalonado: salva
+     * alguns jogadores por tick em vez de todos de uma vez, pra não causar travadas de I/O.
+     */
+    private void startPlayerAutosave() {
+        final int INTERVAL_TICKS = 600; // ~30s
+        new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+                java.util.List<org.bukkit.entity.Player> online =
+                        new java.util.ArrayList<>(getServer().getOnlinePlayers());
+                if (online.isEmpty()) return;
+                // Distribui os saves ao longo de ~1s (20 ticks) pra suavizar o I/O.
+                int perBatch = Math.max(1, (int) Math.ceil(online.size() / 20.0));
+                for (int b = 0; b < online.size(); b += perBatch) {
+                    final int start = b;
+                    final int end = Math.min(online.size(), b + perBatch);
+                    getServer().getScheduler().runTaskLater(PSDK.this, () -> {
+                        for (int i = start; i < end; i++) {
+                            org.bukkit.entity.Player p = online.get(i);
+                            if (p.isOnline()) {
+                                try { p.saveData(); } catch (Throwable ignored) {}
+                            }
+                        }
+                    }, (b / perBatch));
+                }
+            }
+        }.runTaskTimer(this, INTERVAL_TICKS, INTERVAL_TICKS);
     }
 
     private void registerVip() {
