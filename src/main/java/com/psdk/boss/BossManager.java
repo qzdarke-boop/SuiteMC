@@ -62,6 +62,8 @@ public class BossManager implements Listener {
     private BukkitRunnable autoSpawnTask;  // timer do auto-spawn (reagendável)
     private int autoSpawnMinutos;          // intervalo configurável do auto-spawn
     private int lifetimeMinutos;           // tempo de vida configurável do boss
+    private long nextAutoSpawnMillis;      // quando o próximo auto-spawn vai disparar (epoch ms)
+    private long bossExpireMillis;         // quando o boss vivo atual vai embora (epoch ms; 0 = sem boss)
     private Location arenaLoc;   // destino do /boss
     private Location spawnLoc;   // onde o boss nasce (auto a cada 15 min e /pboss spawn)
     private Location forcedChunkCenter;  // centro dos chunks force-loaded enquanto o boss vive
@@ -104,6 +106,8 @@ public class BossManager implements Listener {
         if (autoSpawnTask != null) { autoSpawnTask.cancel(); autoSpawnTask = null; }
         autoSpawnTask = new BukkitRunnable() {
             @Override public void run() {
+                // Próximo disparo já fica agendado (o timer é de taxa fixa).
+                nextAutoSpawnMillis = System.currentTimeMillis() + autoSpawnMinutos * 60000L;
                 // active == null (e não !isActive()): não nasce um novo enquanto o atual
                 // ainda está na animação de morte (senão a recompensa do anterior é perdida).
                 // Exige gente online: sem isso, o boss nasceria de madrugada num servidor
@@ -115,8 +119,15 @@ public class BossManager implements Listener {
             }
         };
         long ticks = autoSpawnMinutos * 1200L;
+        nextAutoSpawnMillis = System.currentTimeMillis() + autoSpawnMinutos * 60000L;
         autoSpawnTask.runTaskTimer(plugin, ticks, ticks);
     }
+
+    /** Quando o próximo auto-spawn dispara (epoch ms). */
+    public long getNextAutoSpawnMillis() { return nextAutoSpawnMillis; }
+
+    /** Quando o boss vivo atual vai embora (epoch ms); 0 se não houver boss. */
+    public long getBossExpireMillis() { return bossExpireMillis; }
 
     private void saveLoc(String key, Location loc) {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
@@ -291,6 +302,12 @@ public class BossManager implements Listener {
             @Override public void run() { expireBoss(spawned); }
         };
         lifetimeTask.runTaskLater(plugin, lifetimeMinutos * 1200L);
+        bossExpireMillis = System.currentTimeMillis() + lifetimeMinutos * 60000L;
+
+        // Reancora o ciclo automático: o próximo auto-spawn passa a contar a partir
+        // DESTE spawn (manual ou automático), ficando previsível ("intervalo depois que
+        // o boss nasceu") em vez de um relógio fixo desde o boot do servidor.
+        startAutoSpawn();
     }
 
     /** Adiciona/remove tickets de chunk (raio 2 = área 5x5) para manter o boss carregado e "tickando". */
@@ -393,6 +410,7 @@ public class BossManager implements Listener {
         if (aliveTask != null) { aliveTask.cancel(); aliveTask = null; }
         if (lifetimeTask != null) { lifetimeTask.cancel(); lifetimeTask = null; }
         if (forcedChunkCenter != null) { setForcedChunks(forcedChunkCenter, false); }
+        bossExpireMillis = 0L;
     }
 
     /** Chamado pelo ShadowKnight ao fim da animação de morte. Premia o TOP 5 em dano. */
@@ -402,6 +420,7 @@ public class BossManager implements Listener {
         if (aliveTask != null) { aliveTask.cancel(); aliveTask = null; }
         if (lifetimeTask != null) { lifetimeTask.cancel(); lifetimeTask = null; }
         if (forcedChunkCenter != null) { setForcedChunks(forcedChunkCenter, false); }
+        bossExpireMillis = 0L;
 
         List<Map.Entry<UUID, Double>> ranked = damage.entrySet().stream()
                 .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))

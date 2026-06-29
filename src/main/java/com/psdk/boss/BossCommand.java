@@ -35,17 +35,40 @@ public class BossCommand implements CommandExecutor {
             player.sendMessage(mm.deserialize("<#FF0000>A arena do boss ainda não foi definida."));
             return true;
         }
+        // Sem boss vivo: NÃO teleporta — só informa quanto falta pro próximo.
+        // (quando o boss nascer, dar /boss leva pra arena normalmente.)
+        if (!plugin.getBossManager().isActive()) {
+            long next = plugin.getBossManager().getNextAutoSpawnMillis();
+            long remaining = next - System.currentTimeMillis();
+            player.sendMessage(mm.deserialize("<#fcc850>Não há nenhum boss vivo no momento."));
+            if (remaining > 0) {
+                player.sendMessage(mm.deserialize("<#a4a4a4>Próximo boss automático em: <#10fc46>" + formatDuration(remaining)));
+            } else {
+                player.sendMessage(mm.deserialize("<#a4a4a4>O próximo boss deve nascer a qualquer momento."));
+            }
+            player.sendMessage(mm.deserialize("<#a4a4a4>Use <#6817ff>/boss <#a4a4a4>de novo quando ele nascer para ir até a arena."));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.2f);
+            return true;
+        }
+
         CombatManager cm = plugin.getCombatManager();
         if (cm.isInCombat(player)) {
             player.sendMessage(mm.deserialize("<#FF0000>Você está em combate! Aguarde sair do combate."));
             return true;
         }
-        // Informa (sem bloquear) se não há boss vivo no momento — o jogador ainda pode ir esperar.
-        if (!plugin.getBossManager().isActive()) {
-            player.sendMessage(mm.deserialize("<#fcc850>Não há nenhum boss vivo agora. <#a4a4a4>Você será levado até a arena para aguardar o próximo."));
-        }
         startTeleport(player, cm);
         return true;
+    }
+
+    /** Formata uma duração em ms para algo como "2h 15min" ou "45min" ou "30s". */
+    private String formatDuration(long ms) {
+        long totalSec = ms / 1000L;
+        long h = totalSec / 3600L;
+        long m = (totalSec % 3600L) / 60L;
+        long s = totalSec % 60L;
+        if (h > 0) return h + "h " + m + "min";
+        if (m > 0) return m + "min " + s + "s";
+        return s + "s";
     }
 
     private void startTeleport(Player player, CombatManager cm) {

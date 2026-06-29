@@ -35,7 +35,18 @@ public class PBossCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             int min = plugin.getBossManager().getAutoSpawnMinutes();
             int life = plugin.getBossManager().getLifetimeMinutes();
+            boolean alive = plugin.getBossManager().isActive();
+            long now = System.currentTimeMillis();
             sender.sendMessage(mm.deserialize("<#efa600><bold>Boss (admin):"));
+            if (alive) {
+                long exp = plugin.getBossManager().getBossExpireMillis() - now;
+                sender.sendMessage(mm.deserialize("  <#10fc46>Boss VIVO agora<#a4a4a4>"
+                        + (exp > 0 ? " — vai embora em <#fcc850>" + formatDuration(exp) : "")));
+            } else {
+                long next = plugin.getBossManager().getNextAutoSpawnMillis() - now;
+                sender.sendMessage(mm.deserialize("  <#a4a4a4>Sem boss vivo — próximo automático em <#fcc850>"
+                        + (next > 0 ? formatDuration(next) : "instantes")));
+            }
             sender.sendMessage(mm.deserialize("  <#fcc850>/pboss spawn <cavaleiro|spooky|tower> <#a4a4a4>- Invoca o boss escolhido"));
             sender.sendMessage(mm.deserialize("  <#fcc850>/pboss kill <#a4a4a4>- Remove o boss ativo"));
             sender.sendMessage(mm.deserialize("  <#fcc850>/pboss interval <minutos> <#a4a4a4>- Intervalo do auto-spawn (atual: <#fcc850>" + min + " min<#a4a4a4>)"));
@@ -108,6 +119,16 @@ public class PBossCommand implements CommandExecutor, TabCompleter {
             default -> sender.sendMessage(mm.deserialize("<#FF0000>Use /pboss spawn, kill, interval, lifetime ou testsound."));
         }
         return true;
+    }
+
+    private String formatDuration(long ms) {
+        long totalSec = ms / 1000L;
+        long h = totalSec / 3600L;
+        long m = (totalSec % 3600L) / 60L;
+        long s = totalSec % 60L;
+        if (h > 0) return h + "h " + m + "min";
+        if (m > 0) return m + "min " + s + "s";
+        return s + "s";
     }
 
     /** Toca alguns sons custom do pack pro jogador testar se o resourcepack os tem. */
