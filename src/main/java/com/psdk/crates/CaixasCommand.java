@@ -50,7 +50,8 @@ public class CaixasCommand implements CommandExecutor {
             @Override
             public void run() {
                 if (!player.isOnline()) { cancel(); return; }
-                if (player.getLocation().distance(startPos) > 0.5) {
+                Location cur = player.getLocation();
+                if (cur.getWorld() != startPos.getWorld() || cur.distanceSquared(startPos) > 0.25) {
                     player.sendMessage(mm.deserialize("<#FF0000>Cancelado! Você se moveu!"));
                     cancel(); return;
                 }

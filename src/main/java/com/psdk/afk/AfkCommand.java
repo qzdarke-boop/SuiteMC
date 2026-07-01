@@ -54,7 +54,10 @@ public class AfkCommand implements CommandExecutor {
             @Override
             public void run() {
                 if (!player.isOnline()) { cancel(); return; }
-                if (player.getLocation().distance(startPos) > 0.5) {
+                Location cur = player.getLocation();
+                // Mudou de mundo ou se afastou = movimento -> cancela (distance() entre
+                // mundos diferentes lança exceção, por isso checamos o mundo primeiro).
+                if (cur.getWorld() != startPos.getWorld() || cur.distanceSquared(startPos) > 0.25) {
                     player.sendActionBar(mm.deserialize("<#e22c27>Cancelado! Você se moveu!"));
                     cancel(); return;
                 }
