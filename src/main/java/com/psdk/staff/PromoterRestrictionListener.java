@@ -59,7 +59,9 @@ public class PromoterRestrictionListener implements Listener {
             "minecraft.command.summon", "minecraft.command.setblock", "minecraft.command.fill",
             "minecraft.command.clear", "minecraft.command.op", "minecraft.command.deop",
             "minecraft.command.kill", "minecraft.command.time", "minecraft.command.weather",
-            "minecraft.command.gamerule",
+            "minecraft.command.gamerule", "minecraft.command.attribute", "bukkit.command.attribute",
+            // Voz / voice chat
+            "voicechat.admin", "voicechat.command.admin",
     };
 
     /** Rede de segurança: nomes de comando bloqueados pro promoter (caso a negação de perm não pegue). */
@@ -68,7 +70,8 @@ public class PromoterRestrictionListener implements Listener {
             "tp", "teleport", "tphere", "tpo", "tpohere", "tpall", "tppos", "tpaall", "tpa", "etp",
             "give", "i", "item", "give2", "fly", "efly", "god", "egod", "vanish", "v", "evanish",
             "invsee", "op", "deop", "enchant", "effect", "xp", "experience", "exp",
-            "summon", "setblock", "fill", "clear", "kill", "gamerule", "ext"
+            "summon", "setblock", "fill", "clear", "kill", "gamerule", "ext",
+            "attribute", "voice"
     );
 
     private final PSDK plugin;
