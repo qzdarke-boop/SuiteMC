@@ -189,7 +189,9 @@ public class ShopManager {
                 new ShopEntry(Material.ANVIL,            80),
                 new ShopEntry(Material.FISHING_ROD,      40),   // movido da antiga seção "Outros"
                 new ShopEntry(Material.SPYGLASS,         30),   // movido da antiga seção "Outros"
-                new ShopEntry(Material.ENCHANTED_BOOK, 25000, Map.of(Enchantment.MENDING, 1))
+                new ShopEntry(Material.ENCHANTED_BOOK, 25000, Map.of(Enchantment.MENDING, 1)),
+                new ShopEntry(Material.POINTED_DRIPSTONE, 30),
+                new ShopEntry(Material.SLIME_BALL,        50)
         ));
     }
 
