@@ -67,6 +67,7 @@ public class LevelManager {
 
         int oldLevel = getLevel(data.getKills());
         data.addKill();
+        plugin.getTopStatsTracker().addKill(killer.getUniqueId(), killer.getName());
         int newLevel = getLevel(data.getKills());
         if (newLevel != data.getLevel()) data.setLevel(newLevel);
 

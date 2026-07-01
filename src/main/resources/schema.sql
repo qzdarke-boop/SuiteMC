@@ -49,15 +49,16 @@ CREATE TABLE IF NOT EXISTS crate_items (
 );
 
 CREATE TABLE IF NOT EXISTS player_data (
-    uuid           TEXT PRIMARY KEY NOT NULL,
-    name           TEXT NOT NULL,
-    level          INTEGER DEFAULT 1,
-    xp             INTEGER DEFAULT 0,
-    kills          INTEGER DEFAULT 0,
-    deaths         INTEGER DEFAULT 0,
-    blocks_placed  INTEGER DEFAULT 0,
-    blocks_broken  INTEGER DEFAULT 0,
-    last_updated   INTEGER DEFAULT 0
+    uuid               TEXT PRIMARY KEY NOT NULL,
+    name               TEXT NOT NULL,
+    level              INTEGER DEFAULT 1,
+    xp                 INTEGER DEFAULT 0,
+    kills              INTEGER DEFAULT 0,
+    deaths             INTEGER DEFAULT 0,
+    blocks_placed      INTEGER DEFAULT 0,
+    blocks_broken      INTEGER DEFAULT 0,
+    total_playtime_ms  INTEGER DEFAULT 0,
+    last_updated       INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS arena_meta (
@@ -265,4 +266,28 @@ CREATE TABLE IF NOT EXISTS bounties (
     target_uuid TEXT PRIMARY KEY NOT NULL,
     target_name TEXT NOT NULL,
     amount      REAL NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS player_period_stats (
+    uuid                TEXT PRIMARY KEY,
+    name                TEXT NOT NULL,
+    weekly_kills        INTEGER DEFAULT 0,
+    monthly_kills       INTEGER DEFAULT 0,
+    weekly_coins        REAL DEFAULT 0,
+    monthly_coins       REAL DEFAULT 0,
+    weekly_playtime_ms  INTEGER DEFAULT 0,
+    monthly_playtime_ms INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS top_boards (
+    id                 TEXT PRIMARY KEY,
+    type               TEXT NOT NULL,
+    world              TEXT NOT NULL,
+    x                  REAL NOT NULL,
+    y                  REAL NOT NULL,
+    z                  REAL NOT NULL,
+    display_uuid       TEXT DEFAULT '',
+    interaction_uuid   TEXT DEFAULT '',
+    period             TEXT DEFAULT 'weekly',
+    page               INTEGER DEFAULT 0
 );

@@ -106,6 +106,8 @@ public class PlaytimeKeyManager implements Listener {
             acc[0] += elapsed;
             acc[1] += elapsed;
 
+            plugin.getTopStatsTracker().addPlaytime(uuid, player.getName(), elapsed);
+
             checkThreshold(player, uuid, acc);
             deliverPending(player, uuid);
         }
@@ -224,6 +226,7 @@ public class PlaytimeKeyManager implements Listener {
             long[] acc = accumulated.computeIfAbsent(uuid, k -> new long[2]);
             acc[0] += elapsed;
             acc[1] += elapsed;
+            plugin.getTopStatsTracker().addPlaytime(uuid, null, elapsed);
         }
         saveToDB(uuid);
     }

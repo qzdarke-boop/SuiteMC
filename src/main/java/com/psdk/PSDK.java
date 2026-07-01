@@ -124,6 +124,14 @@ import com.psdk.staff.NetworkTrafficMonitor;
 import com.psdk.thepit.BlockStatsListener;
 import com.psdk.thepit.ResetKillsCommand;
 import com.psdk.thepit.ResetCommand;
+import com.psdk.thepit.TopsCommand;
+import com.psdk.thepit.TopsGUIListener;
+import com.psdk.thepit.topboard.TopBoardCommand;
+import com.psdk.thepit.topboard.TopBoardListener;
+import com.psdk.thepit.topboard.TopBoardManager;
+import com.psdk.thepit.topboard.TopBoardPlayerListener;
+import com.psdk.thepit.topboard.TopQueryService;
+import com.psdk.thepit.topboard.TopStatsTracker;
 // vault
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
@@ -181,6 +189,9 @@ public final class PSDK extends JavaPlugin {
     private MarriageManager marriageManager;
     private BirthdayManager birthdayManager;
     private com.psdk.bounty.BountyManager bountyManager;
+    private TopStatsTracker topStatsTracker;
+    private TopQueryService topQueryService;
+    private TopBoardManager topBoardManager;
     private Location cratesSpawn;
     private Location spawnLocation;
     private Location deathSpawnLocation;
@@ -206,6 +217,7 @@ public final class PSDK extends JavaPlugin {
         // plugins/PSDK/backups/). Roda em segundo plano pra não atrasar o start.
         getServer().getScheduler().runTaskAsynchronously(this, () -> databaseManager.backupDatabase(10));
 
+        topStatsTracker = new TopStatsTracker(this);
         economyManager = new EconomyManager(this);
         setupEconomy();
 
@@ -262,6 +274,8 @@ public final class PSDK extends JavaPlugin {
         marriageManager     = new MarriageManager(this);
         birthdayManager     = new BirthdayManager(this);
         bountyManager       = new com.psdk.bounty.BountyManager(this);
+        topQueryService     = new TopQueryService(this);
+        topBoardManager     = new TopBoardManager(this, topQueryService);
 
         // HUD de staff (TPS/MSPT/CPU/Heap/Net/Online/Ping).
         NetworkTrafficMonitor netMonitor = new NetworkTrafficMonitor(this);
@@ -292,6 +306,7 @@ public final class PSDK extends JavaPlugin {
         // (os listeners somem antes do disconnect, então o onClose não rodaria).
         com.psdk.util.PortableShulkerListener.saveAllOpen();
         if (playtimeKeyManager != null) playtimeKeyManager.saveAll();
+        if (topStatsTracker != null) topStatsTracker.flushAll();
         if (playerDataManager != null) playerDataManager.saveAllPlayers();
         com.psdk.ec.EnderChestGUIListener.saveAllOpen();
 
@@ -300,6 +315,7 @@ public final class PSDK extends JavaPlugin {
         if (discordNpcManager != null) discordNpcManager.despawn();
         if (adminAbuseManager != null) adminAbuseManager.stop();
         if (lootChestManager != null) lootChestManager.clearAll();
+        if (topBoardManager != null) topBoardManager.despawnAll();
         if (hologramManager != null) hologramManager.despawnAll();
         getServer().getScheduler().cancelTasks(this);
         if (economyManager != null) economyManager.flushAll(); // grava saldos pendentes (write-behind)
@@ -381,6 +397,12 @@ public final class PSDK extends JavaPlugin {
         // Resets de playerdata
         registerCmd("resetkills",  new ResetKillsCommand(this));
         registerCmd("resetplayer", new ResetCommand(this));
+
+        registerCmd("tops", new TopsCommand(this));
+        TopBoardCommand topBoardCommand = new TopBoardCommand(this);
+        registerCmd("settopboard", topBoardCommand);
+        registerCmd("removetopboard", topBoardCommand);
+        registerCmd("topboard", topBoardCommand);
     }
 
     private void registerCmd(String name, Object handler) {
@@ -444,6 +466,9 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new com.psdk.ec.EnderChestGUIListener(this), this);
         getServer().getPluginManager().registerEvents(new com.psdk.kits.KitsGUIListener(this), this);
         getServer().getPluginManager().registerEvents(new com.psdk.bounty.BountyGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new TopBoardListener(this), this);
+        getServer().getPluginManager().registerEvents(new TopBoardPlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(new TopsGUIListener(), this);
     }
 
     private void startTasks() {
@@ -457,6 +482,9 @@ public final class PSDK extends JavaPlugin {
         // Lixeiro (limpa itens do chão) e regen automático da arena.
         lixeiroManager.start();
         arenaManager.startAutoReset();
+
+        topBoardManager.loadAll();
+        topBoardManager.spawnAll();
 
         startPlayerAutosave();
     }
@@ -561,6 +589,9 @@ public final class PSDK extends JavaPlugin {
     public MarriageManager getMarriageManager() { return marriageManager; }
     public BirthdayManager getBirthdayManager() { return birthdayManager; }
     public com.psdk.bounty.BountyManager getBountyManager() { return bountyManager; }
+    public TopStatsTracker getTopStatsTracker() { return topStatsTracker; }
+    public TopQueryService getTopQueryService() { return topQueryService; }
+    public TopBoardManager getTopBoardManager() { return topBoardManager; }
 
     public Location getCratesSpawn() { return cratesSpawn; }
     public Location getSpawnLocation() { return spawnLocation; }

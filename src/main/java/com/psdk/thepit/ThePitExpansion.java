@@ -4,6 +4,8 @@ import com.psdk.PSDK;
 import com.psdk.clan.Clan;
 import com.psdk.economy.EconomyManager;
 import com.psdk.colina.ColinaManager;
+import com.psdk.thepit.topboard.TopBoardType;
+import com.psdk.thepit.topboard.TopPeriod;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -137,6 +139,14 @@ public class ThePitExpansion extends PlaceholderExpansion {
 
     private String handleTop(String param) {
         String[] parts = param.split("_");
+        if (parts.length >= 3) {
+            TopPeriod period = TopPeriod.parseId(parts[0]);
+            TopBoardType boardType = TopBoardType.fromId(parts[1]);
+            if (period != null && boardType != null) {
+                return handlePeriodTop(period, boardType, parts);
+            }
+        }
+
         if (parts.length < 2) return null;
 
         String type = parts[0];
@@ -167,6 +177,33 @@ public class ThePitExpansion extends PlaceholderExpansion {
         EconomyManager.TopEntry entry = top.get(index);
         if (wantValue) return com.psdk.util.NumberUtil.abbrev(entry.value());
         if (wantName)  return entry.name();
+        return entry.name();
+    }
+
+    private String handlePeriodTop(TopPeriod period, TopBoardType boardType, String[] parts) {
+        int rank;
+        try {
+            rank = Integer.parseInt(parts[2]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (rank < 1 || rank > com.psdk.thepit.topboard.TopQueryService.MAX_RANK) return null;
+
+        boolean wantValue = parts.length >= 4 && parts[3].equals("value");
+        boolean wantName  = parts.length >= 4 && parts[3].equals("name");
+
+        com.psdk.thepit.topboard.TopEntry entry =
+                plugin.getTopQueryService().getEntry(boardType, period, rank);
+        if (entry == null || entry.value() <= 0) {
+            return wantValue ? "0" : "---";
+        }
+        if (wantValue) {
+            if (boardType == TopBoardType.HOURS) {
+                return com.psdk.thepit.topboard.TopBoardFormat.formatValue(boardType, entry.value());
+            }
+            return com.psdk.util.NumberUtil.abbrev(entry.value());
+        }
+        if (wantName) return entry.name();
         return entry.name();
     }
 }

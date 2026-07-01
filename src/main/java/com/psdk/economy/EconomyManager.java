@@ -193,6 +193,9 @@ public class EconomyManager {
         double[] b = balances.computeIfAbsent(uuid, k -> loadFromDb(uuid));
         b[currency.idx] += amount;
         if (name != null) nameCache.put(uuid, name);
+        if (currency == Currency.COINS) {
+            plugin.getTopStatsTracker().addCoins(uuid, name, amount);
+        }
         markDirty(uuid);
     }
 

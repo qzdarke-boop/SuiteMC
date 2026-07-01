@@ -2,6 +2,7 @@
 build/
 target/
 out/
+dist/
 
 # Gradle
 .gradle/
