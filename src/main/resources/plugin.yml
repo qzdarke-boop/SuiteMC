@@ -1,5 +1,5 @@
 name: PSDK
-version: '1.0.14'
+version: '1.0.16'
 main: com.psdk.PSDK
 api-version: '1.21'
 description: Paper Server Development Kit
@@ -68,6 +68,21 @@ commands:
   kills:
     description: Ver kills e level
     usage: /kills [jogador]
+  tops:
+    description: Abrir menu de rankings
+    usage: /tops
+  settopboard:
+    description: Colocar holograma de ranking
+    usage: /settopboard <kills|horas|coins>
+    permission: psdk.settopboard
+  removetopboard:
+    description: Remover holograma de ranking mais proximo
+    usage: /removetopboard
+    permission: psdk.settopboard
+  topboard:
+    description: Gerenciar hologramas de ranking
+    usage: /topboard <reload|reset>
+    permission: psdk.settopboard
   regiao:
     description: Gerenciamento de regioes protegidas
     usage: /regiao <wand|criar|deletar|flag|info|list|flags|prioridade|settp|removetp>
@@ -294,6 +309,9 @@ permissions:
     default: op
   psdk.setdeath:
     description: Definir local de respawn ao morrer
+    default: op
+  psdk.settopboard:
+    description: Colocar e gerenciar hologramas de ranking
     default: op
   psdk.regiao:
     description: Gerenciamento de regioes
