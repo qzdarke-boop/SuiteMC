@@ -5,10 +5,12 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -56,9 +58,12 @@ public class RegionProtectionListener implements Listener {
 
     private final PSDK plugin;
     private final Map<UUID, Set<String>> playerRegions = new HashMap<>();
+    /** Marca projéteis disparados de dentro de uma área segura (não podem dar dano). */
+    private final NamespacedKey safeShotKey;
 
     public RegionProtectionListener(PSDK plugin) {
         this.plugin = plugin;
+        this.safeShotKey = new NamespacedKey(plugin, "shot_in_safezone");
         startRegionTracker();
     }
 
@@ -110,6 +115,24 @@ public class RegionProtectionListener implements Listener {
         Player attacker = resolvePlayerAttacker(event);
         if (attacker == null) return;
         if (bypass(attacker)) return;
+
+        // ANTI-EXPLOIT DE SPAWN: quem está (ou disparou) de DENTRO da área segura não pode
+        // causar dano a ninguém, nem mesmo em quem está fora. Cobre soco no limite do spawn
+        // e flechas/projéteis atiradas de dentro do spawn.
+        boolean attackerSafe;
+        if (event.getDamager() instanceof Projectile proj) {
+            // Projétil: usa a marcação feita no disparo (posição de quem atirou).
+            attackerSafe = proj.getPersistentDataContainer().has(safeShotKey, PersistentDataType.BYTE)
+                    || !rm().isAllowed(attacker.getLocation(), RegionFlag.PVP);
+        } else {
+            attackerSafe = !rm().isAllowed(attacker.getLocation(), RegionFlag.PVP);
+        }
+        if (attackerSafe) {
+            event.setCancelled(true);
+            attacker.sendActionBar(mm.deserialize("<#e22c27>Você não pode causar dano estando na área segura!"));
+            return;
+        }
+
         // Flag de flecha/projétil: bloqueia dano de arco/tridente/etc. na região (independente do PvP).
         if (event.getDamager() instanceof Projectile
                 && !rm().isAllowed(victim.getLocation(), RegionFlag.PROJECTILES)) {
@@ -127,10 +150,40 @@ public class RegionProtectionListener implements Listener {
         }
     }
 
+    // Marca todo projétil disparado por um jogador que está numa área segura (PvP off).
+    // Assim, mesmo que a flecha acerte alguém fora do spawn, o dano é cancelado.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProjectileLaunchSafezone(ProjectileLaunchEvent event) {
+        if (!(event.getEntity().getShooter() instanceof Player shooter)) return;
+        if (bypass(shooter)) return;
+        if (!rm().isAllowed(shooter.getLocation(), RegionFlag.PVP)) {
+            event.getEntity().getPersistentDataContainer().set(safeShotKey, PersistentDataType.BYTE, (byte) 1);
+        }
+    }
+
     private Player resolvePlayerAttacker(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player p) return p;
         if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) return p;
         return null;
+    }
+
+    // ---- Vara de pesca (anti-puxão da/para a área segura) ----
+    // Só é possível fisgar OUTRO jogador se o pescador E o alvo estiverem fora da área
+    // segura (ou seja, na arena). Bloqueia: puxar alguém que está no spawn, e pescar
+    // estando no spawn (puxando quem está fora pra dentro/fora).
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFishPlayer(PlayerFishEvent event) {
+        if (event.getState() != PlayerFishEvent.State.CAUGHT_ENTITY) return;
+        if (!(event.getCaught() instanceof Player target)) return;
+        Player fisher = event.getPlayer();
+        if (bypass(fisher)) return;
+
+        boolean fisherSafe = !rm().isAllowed(fisher.getLocation(), RegionFlag.PVP);
+        boolean targetSafe = !rm().isAllowed(target.getLocation(), RegionFlag.PVP);
+        if (fisherSafe || targetSafe) {
+            event.setCancelled(true);
+            fisher.sendActionBar(mm.deserialize("<#e22c27>Você só pode usar a vara de pesca em jogadores na arena!"));
+        }
     }
 
     // ---- Fall Damage ----

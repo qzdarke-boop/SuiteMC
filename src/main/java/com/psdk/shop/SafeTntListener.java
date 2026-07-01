@@ -1,6 +1,7 @@
 package com.psdk.shop;
 
 import com.psdk.PSDK;
+import com.psdk.region.RegionFlag;
 import com.psdk.thepit.ArenaManager;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -92,6 +93,15 @@ public class SafeTntListener implements Listener {
         Block target = clicked.getRelative(event.getBlockFace());
         Location c = target.getLocation().add(0.5, 0, 0.5);
 
+        // BLOQUEIO EM ÁREA SEGURA/SPAWN: não deixa arremessar a TNT se o jogador OU o
+        // ponto onde ela nasceria estiver numa região protegida (PvP/explosões off).
+        if (isSafeArea(c) || isSafeArea(player.getLocation())) {
+            player.sendActionBar(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<#e22c27>Você não pode usar TNT na área segura!"));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+            return; // não gasta a TNT nem aplica cooldown
+        }
+
         TNTPrimed tnt = target.getWorld().spawn(c, TNTPrimed.class, t -> {
             t.setFuseTicks(FUSE_TICKS);
             t.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
@@ -137,6 +147,10 @@ public class SafeTntListener implements Listener {
         if (!tnt.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) return;
         if (!(event.getEntity() instanceof LivingEntity victim)) return;
 
+        // Nunca dá dano dentro da área segura/spawn (a proteção de PvP das regiões ignora
+        // TNT, então precisamos cancelar aqui explicitamente).
+        if (isSafeArea(victim.getLocation())) { event.setCancelled(true); return; }
+
         double dist = victim.getLocation().distance(tnt.getLocation());
         double factor = 1.0 - (dist / DAMAGE_RANGE);
         if (factor <= 0) { event.setCancelled(true); return; }
@@ -155,6 +169,17 @@ public class SafeTntListener implements Listener {
             }
         }
         event.setDamage(EntityDamageEvent.DamageModifier.BASE, dmg);
+    }
+
+    /**
+     * Área segura = região onde PvP ou explosões estão desativados (spawn/lobby etc.).
+     * A TNT da loja não pode ser usada nem causar dano nesses lugares.
+     */
+    private boolean isSafeArea(Location loc) {
+        if (loc == null) return false;
+        var rm = plugin.getRegionManager();
+        if (rm == null) return false;
+        return !rm.isAllowed(loc, RegionFlag.PVP) || !rm.isAllowed(loc, RegionFlag.EXPLOSIONS);
     }
 
     // Explosão da TNT da loja -> destrói os blocos ao redor, EXCETO a estrutura
