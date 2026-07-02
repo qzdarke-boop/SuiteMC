@@ -116,9 +116,16 @@ public class RegionProtectionListener implements Listener {
         if (attacker == null) return;
         if (bypass(attacker)) return;
 
+        // Se AMBOS já estão em combate, a luta CONTINUA mesmo que um (ou os dois) tenha
+        // entrado na área segura — não dá pra fugir do PvP fugindo pro spawn. Nesse caso o
+        // golpe é permitido e o combate será RENOVADO pelo CombatListener (combat-log sobe).
+        // Assim que o combate expira dentro da área segura, o PvP volta a ser bloqueado.
+        boolean bothInCombat = plugin.getCombatManager().isInCombat(attacker)
+                && plugin.getCombatManager().isInCombat(victim);
+
         // ANTI-EXPLOIT DE SPAWN: quem está (ou disparou) de DENTRO da área segura não pode
         // causar dano a ninguém, nem mesmo em quem está fora. Cobre soco no limite do spawn
-        // e flechas/projéteis atiradas de dentro do spawn.
+        // e flechas/projéteis atiradas de dentro do spawn. EXCEÇÃO: dupla já em combate.
         boolean attackerSafe;
         if (event.getDamager() instanceof Projectile proj) {
             // Projétil: usa a marcação feita no disparo (posição de quem atirou).
@@ -127,7 +134,7 @@ public class RegionProtectionListener implements Listener {
         } else {
             attackerSafe = !rm().isAllowed(attacker.getLocation(), RegionFlag.PVP);
         }
-        if (attackerSafe) {
+        if (attackerSafe && !bothInCombat) {
             event.setCancelled(true);
             attacker.sendActionBar(mm.deserialize("<#e22c27>Você não pode causar dano estando na área segura!"));
             return;
@@ -144,7 +151,7 @@ public class RegionProtectionListener implements Listener {
             // Exceção: se AMBOS já estão em combate, o PvP CONTINUA mesmo na zona segura
             // (não dá pra fugir do combate entrando numa área sem PvP). Vale pra todos os envolvidos:
             // qualquer dupla que esteja em combate pode se atacar dentro da área.
-            if (plugin.getCombatManager().isInCombat(attacker) && plugin.getCombatManager().isInCombat(victim)) return;
+            if (bothInCombat) return;
             event.setCancelled(true);
             attacker.sendActionBar(mm.deserialize("<#e22c27>PvP está desativado nesta região!"));
         }
