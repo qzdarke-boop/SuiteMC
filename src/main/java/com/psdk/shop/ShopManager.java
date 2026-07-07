@@ -186,12 +186,12 @@ public class ShopManager {
                 new ShopEntry(Material.ARROW,             3),
                 new ShopEntry(Material.SPECTRAL_ARROW,    8),
                 new ShopEntry(Material.TOTEM_OF_UNDYING, 800),
-                new ShopEntry(Material.ANVIL,            80),
+                new ShopEntry(Material.ANVIL,            50),   // 100 coins com o multiplicador global
                 new ShopEntry(Material.FISHING_ROD,      40),   // movido da antiga seção "Outros"
                 new ShopEntry(Material.SPYGLASS,         30),   // movido da antiga seção "Outros"
                 new ShopEntry(Material.ENCHANTED_BOOK, 25000, Map.of(Enchantment.MENDING, 1)),
                 new ShopEntry(Material.POINTED_DRIPSTONE, 30),
-                new ShopEntry(Material.SLIME_BALL,        50)
+                new ShopEntry(Material.SLIME_BLOCK,       50)
         ));
     }
 
