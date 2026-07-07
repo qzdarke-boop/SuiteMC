@@ -1,11 +1,14 @@
 package com.psdk.util;
 
 import me.clip.placeholderapi.PlaceholderAPI;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.model.user.User;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
+
+import java.util.UUID;
 
 /**
  * Formatação de tag de jogador e cores de clan (hex / gradient MiniMessage).
@@ -25,30 +28,78 @@ public final class ClanText {
             User user = provider.getProvider().getPlayerAdapter(Player.class).getUser(player);
             String prefix = user.getCachedData().getMetaData().getPrefix();
             String suffix = user.getCachedData().getMetaData().getSuffix();
-            prefix = prefix != null ? prefix : "";
-            suffix = suffix != null ? suffix : "";
-
-            String tag = prefix + suffix;
-            if (MessageFormatter.hasPAPI()) {
-                tag = PlaceholderAPI.setPlaceholders(player, tag);
-            }
-            tag = MessageFormatter.replaceName(player, tag);
-            tag = tag.replace("{reset}", "<reset>");
-            tag = tag.replace("&r", "<reset>");
-            tag = tag.replace("§r", "<reset>");
-
-            String name = player.getName();
-            if (suffix.contains(name) && prefix.contains(name)) {
-                prefix = prefix.replace(name, "").trim();
-                tag = prefix + suffix;
-            }
-            if (!tag.contains(name)) {
-                tag = tag + name;
-            }
-            return tag;
+            return assembleTag(prefix, suffix, player.getName(), player);
         } catch (Exception e) {
             return player.getName();
         }
+    }
+
+    /** Tag LP para jogador offline (rankings, hologramas). */
+    public static String resolveOfflinePlayerTag(UUID uuid, String fallbackName) {
+        if (uuid == null) {
+            return fallbackName != null ? fallbackName : "Desconhecido";
+        }
+        try {
+            RegisteredServiceProvider<LuckPerms> provider =
+                    Bukkit.getServicesManager().getRegistration(LuckPerms.class);
+            if (provider == null) {
+                return fallbackName != null ? fallbackName : uuid.toString();
+            }
+
+            LuckPerms lp = provider.getProvider();
+            User user = lp.getUserManager().getUser(uuid);
+            if (user == null) {
+                user = lp.getUserManager().loadUser(uuid).join();
+            }
+            if (user == null) {
+                return fallbackName != null ? fallbackName : "Desconhecido";
+            }
+
+            String prefix = user.getCachedData().getMetaData().getPrefix();
+            String suffix = user.getCachedData().getMetaData().getSuffix();
+            String name = fallbackName != null ? fallbackName : Bukkit.getOfflinePlayer(uuid).getName();
+            if (name == null) name = "Desconhecido";
+
+            return assembleTag(prefix, suffix, name, Bukkit.getOfflinePlayer(uuid));
+        } catch (Exception e) {
+            return fallbackName != null ? fallbackName : "Desconhecido";
+        }
+    }
+
+    /**
+     * Monta prefix + suffix do LuckPerms.
+     * PAPI primeiro (expande placeholders aninhados), depois %player_name%/%player%.
+     */
+    private static String assembleTag(String prefix, String suffix, String name, OfflinePlayer papiTarget) {
+        prefix = prefix != null ? prefix : "";
+        suffix = suffix != null ? suffix : "";
+        if (name == null || name.isBlank()) name = "Desconhecido";
+
+        if (papiTarget != null && MessageFormatter.hasPAPI()) {
+            prefix = PlaceholderAPI.setPlaceholders(papiTarget, prefix);
+            suffix = PlaceholderAPI.setPlaceholders(papiTarget, suffix);
+        }
+
+        prefix = replaceNameTokens(prefix, name);
+        suffix = replaceNameTokens(suffix, name);
+        prefix = normalizeReset(prefix);
+        suffix = normalizeReset(suffix);
+
+        String tag = prefix + suffix;
+        if (!tag.contains(name)) {
+            tag = prefix + name + suffix;
+        }
+        return tag;
+    }
+
+    private static String replaceNameTokens(String text, String name) {
+        return text.replace("%player_name%", name).replace("%player%", name);
+    }
+
+    private static String normalizeReset(String text) {
+        return text.replace("{reset}", "<reset>")
+                .replace("&r", "<reset>")
+                .replace("§r", "<reset>");
     }
 
     private static final java.util.regex.Pattern VALID_HEX = java.util.regex.Pattern.compile(

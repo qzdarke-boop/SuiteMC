@@ -1,3 +1,5 @@
 package com.psdk.thepit.topboard;
 
-public record TopEntry(String name, double value) {}
+import java.util.UUID;
+
+public record TopEntry(UUID uuid, String name, double value) {}

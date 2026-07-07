@@ -350,7 +350,7 @@ public class TopBoardManager {
             int rank = startRank + i;
             if (i < entries.size() && entries.get(i).value() > 0) {
                 TopEntry entry = entries.get(i);
-                String tag = TopBoardFormat.playerTag(entry.name());
+                String tag = TopBoardFormat.playerTag(entry.uuid(), entry.name());
                 String value = TopBoardFormat.formatValue(type, entry.value());
                 if (rank <= 3) {
                     sb.append("<!italic><bold><#848c94>").append(rank).append("º</bold> <white>")

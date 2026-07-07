@@ -1,16 +1,12 @@
 package com.psdk.thepit.topboard;
 
-import com.psdk.PSDK;
-import me.clip.placeholderapi.PlaceholderAPI;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import com.psdk.util.ClanText;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+
+import java.util.UUID;
 
 public final class TopBoardFormat {
-
-    private static final MiniMessage MM = MiniMessage.miniMessage();
 
     private TopBoardFormat() {}
 
@@ -24,27 +20,19 @@ public final class TopBoardFormat {
         return String.format("%,d", (long) value).replace(",", ".");
     }
 
-    public static String playerTag(String name) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            return name;
-        }
+    /** Tag LuckPerms (prefix + nick + suffix) em MiniMessage para o holograma. */
+    public static String playerTag(UUID uuid, String name) {
+        if (name == null || name.isBlank()) name = "Desconhecido";
 
-        OfflinePlayer player = Bukkit.getOfflinePlayer(name);
-        String prefix = PlaceholderAPI.setPlaceholders(player, "%luckperms_prefix%");
-        String suffix = PlaceholderAPI.setPlaceholders(player, "%luckperms_suffix%");
-        if (prefix == null) prefix = "";
-        if (suffix == null) suffix = "";
+        Player online = uuid != null ? Bukkit.getPlayer(uuid) : null;
+        if (online == null) online = Bukkit.getPlayerExact(name);
 
-        String raw = prefix + name + suffix;
-        try {
-            Component component = LegacyComponentSerializer.legacyAmpersand()
-                    .deserialize(raw.replace('§', '&'));
-            return MM.serialize(component)
-                    .replace("\\<", "<")
-                    .replace("\\>", ">")
-                    .replace("\\/", "/");
-        } catch (Exception ignored) {
-            return name;
+        if (online != null) {
+            return ClanText.resolvePlayerTag(online);
         }
+        if (uuid != null) {
+            return ClanText.resolveOfflinePlayerTag(uuid, name);
+        }
+        return name;
     }
 }

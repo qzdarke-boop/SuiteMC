@@ -95,7 +95,8 @@ public class TopQueryService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String name = rs.getString("name");
-                    list.add(new TopEntry(name != null ? name : "Desconhecido", rs.getDouble("v")));
+                    list.add(new TopEntry(parseUuid(rs.getString("uuid")),
+                            name != null ? name : "Desconhecido", rs.getDouble("v")));
                 }
             }
         } catch (SQLException e) {
@@ -107,9 +108,9 @@ public class TopQueryService {
     private String buildSql(TopBoardType type, TopPeriod period) {
         if (period == TopPeriod.GLOBAL) {
             return switch (type) {
-                case KILLS -> "SELECT name, kills AS v FROM player_data ORDER BY kills DESC LIMIT ?";
-                case COINS -> "SELECT name, coins AS v FROM player_economy ORDER BY coins DESC LIMIT ?";
-                case HOURS -> "SELECT name, total_playtime_ms AS v FROM player_data ORDER BY total_playtime_ms DESC LIMIT ?";
+                case KILLS -> "SELECT uuid, name, kills AS v FROM player_data ORDER BY kills DESC LIMIT ?";
+                case COINS -> "SELECT uuid, name, coins AS v FROM player_economy ORDER BY coins DESC LIMIT ?";
+                case HOURS -> "SELECT uuid, name, total_playtime_ms AS v FROM player_data ORDER BY total_playtime_ms DESC LIMIT ?";
             };
         }
 
@@ -118,6 +119,15 @@ public class TopQueryService {
             case COINS -> period == TopPeriod.WEEKLY ? "weekly_coins" : "monthly_coins";
             case HOURS -> period == TopPeriod.WEEKLY ? "weekly_playtime_ms" : "monthly_playtime_ms";
         };
-        return "SELECT name, " + column + " AS v FROM player_period_stats ORDER BY " + column + " DESC LIMIT ?";
+        return "SELECT uuid, name, " + column + " AS v FROM player_period_stats ORDER BY " + column + " DESC LIMIT ?";
+    }
+
+    private static UUID parseUuid(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 }
