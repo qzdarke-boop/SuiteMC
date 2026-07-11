@@ -34,11 +34,23 @@ public class ClanFriendlyFireListener implements Listener {
         if (victimClan == null) return;
 
         Clan attackerClan = cm.getClanByPlayer(attacker.getUniqueId());
-        if (attackerClan == null || victimClan.getId() != attackerClan.getId()) return;
+        if (attackerClan == null) return;
 
-        if (!victimClan.isFriendlyFire()) {
-            event.setCancelled(true);
-            attacker.sendActionBar(MM.deserialize("<#FF6B6B>PvP entre membros do clan está <bold>desativado</bold>!"));
+        if (victimClan.getId() == attackerClan.getId()) {
+            if (!victimClan.isFriendlyFire()) {
+                event.setCancelled(true);
+                attacker.sendActionBar(MM.deserialize("<#FF6B6B>PvP entre membros do clan está <bold>desativado</bold>!"));
+            }
+            return;
+        }
+
+        // Clans diferentes: se são aliados, PvP só é liberado quando AMBOS os clans
+        // ativaram ally_ff. Rivais (ou sem relação) sempre podem se atacar.
+        if (!victimClan.isAllyFriendlyFire() || !attackerClan.isAllyFriendlyFire()) {
+            if (cm.areAllied(victimClan.getId(), attackerClan.getId())) {
+                event.setCancelled(true);
+                attacker.sendActionBar(MM.deserialize("<#FF6B6B>PvP entre clans aliados está <bold>desativado</bold>!"));
+            }
         }
     }
 

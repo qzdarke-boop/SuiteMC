@@ -84,10 +84,20 @@ public class TopBoardListener implements Listener {
         if (!manager.isTopBoardEntity(entity)) return null;
 
         if (entity instanceof Interaction interaction) {
-            return manager.getByInteraction(interaction.getUniqueId());
+            TopBoard board = manager.getByInteraction(interaction.getUniqueId());
+            if (board != null) return board;
+            if (interaction.getLocation() != null) {
+                return manager.findNearest(interaction.getLocation(), 16.0);
+            }
+            return null;
         }
         if (entity instanceof TextDisplay) {
-            return manager.getByPlayerDisplay(player.getUniqueId(), entity.getUniqueId());
+            TopBoard board = manager.getByPlayerDisplay(player.getUniqueId(), entity.getUniqueId());
+            if (board != null) return board;
+            if (entity.getLocation() != null) {
+                return manager.findNearest(entity.getLocation(), 16.0);
+            }
+            return null;
         }
         return null;
     }

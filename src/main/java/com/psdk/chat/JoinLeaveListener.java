@@ -32,6 +32,11 @@ public class JoinLeaveListener implements Listener {
             plugin.getSettingsManager().loadPlayer(player.getUniqueId());
         }
 
+        // Mantém clan_members.player_name atualizado (nick pode ter mudado).
+        if (plugin.getClanManager() != null) {
+            plugin.getClanManager().syncMemberName(player.getUniqueId(), player.getName());
+        }
+
         String joinMsg = "%luckperms_prefix%%luckperms_suffix% <white>entrou no servidor!";
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             joinMsg = PlaceholderAPI.setPlaceholders(player, joinMsg);

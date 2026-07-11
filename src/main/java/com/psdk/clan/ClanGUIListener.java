@@ -78,7 +78,7 @@ public class ClanGUIListener implements Listener {
         } else if (type.equals("requests")) {
             if (clan != null) handleRequests(player, clan, slot, event.getClick());
         } else if (type.startsWith("allies_page_")) {
-            if (clan != null) handleAllies(player, clan, slot, pageSuffix(type, "allies_page_"));
+            if (clan != null) handleAllies(player, clan, slot, pageSuffix(type, "allies_page_"), event.getClick());
         } else if (type.startsWith("public_clans_")) {
             handlePublicClans(player, slot, pageSuffix(type, "public_clans_"));
         } else if (type.equals("invites")) {
@@ -91,6 +91,18 @@ public class ClanGUIListener implements Listener {
             if (clan != null) handlePermEdit(player, clan, slot, event.getView().title());
         } else if (type.equals("market")) {
             if (clan != null) handleMarket(player, clan, slot, event.getClick());
+        } else if (type.equals("treasury")) {
+            if (clan != null) handleTreasury(player, clan, slot);
+        } else if (type.startsWith("clan_tops_")) {
+            handleClanTops(player, clan, slot, pageSuffix(type, "clan_tops_"));
+        } else if (type.equals("logs")) {
+            if (clan != null && slot == 49) ClanGUI.openClanMenu(player, clan);
+        } else if (type.equals("roles")) {
+            if (clan != null) handleRoles(player, clan, slot, event.getClick());
+        } else if (type.equals("role_edit")) {
+            if (clan != null) handleRoleEdit(player, clan, slot, gui.getRoleId());
+        } else if (type.equals("role_select")) {
+            if (clan != null) handleRoleSelect(player, clan, slot, gui);
         }
     }
 
@@ -100,73 +112,81 @@ public class ClanGUIListener implements Listener {
         boolean isLeader = clan.getLeader().equals(player.getUniqueId());
 
         switch (slot) {
-            case 12 -> ClanGUI.openMembersAndRequestsGUI(player, clan, 0);
-            case 38 -> ClanGUI.openInvitesGUI(player);
+            case 12 -> { ClanUI.clickSound(player); ClanGUI.openMembersAndRequestsGUI(player, clan, 0); }
+            case 38 -> { ClanUI.clickSound(player); ClanGUI.openInvitesGUI(player); }
             case 43 -> {
-                if (isLeader) ClanGUI.openColorGUI(player, clan);
-                else player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode alterar a cor!"));
+                if (isLeader) { ClanUI.clickSound(player); ClanGUI.openColorGUI(player, clan); }
+                else player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✘</gradient> <#FF6B6B>Apenas o <white>líder <#FF6B6B>pode alterar a cor!"));
             }
             case 16 -> {
-                if (isLeader) ClanGUI.openPermissionsGUI(player, clan);
-                else player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar permissões!"));
+                if (isLeader) { ClanUI.clickSound(player); ClanGUI.openPermissionsGUI(player, clan); }
+                else player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✘</gradient> <#FF6B6B>Apenas o <white>líder <#FF6B6B>pode gerenciar permissões!"));
             }
             case 37 -> {
                 if (isLeader) {
+                    ClanUI.clickSound(player);
                     boolean next = !clan.isPublic();
                     cm.setClanPublic(clan.getId(), next);
                     clan.setPublic(next);
                     player.sendMessage(mm.deserialize(next
-                            ? "<#10fc46>Seu clan agora é <bold>público<reset><#10fc46>!"
-                            : "<#FF0000>Seu clan agora é <bold>privado<reset><#FF0000>."));
+                            ? "<gradient:#10FC46:#3DFF8A>✔</gradient> <#10FC46>Seu clan agora é <bold>público</bold>!"
+                            : "<gradient:#FF6B6B:#E22C27>✔</gradient> <#FF6B6B>Seu clan agora é <bold>privado</bold>!"));
                     ClanGUI.openClanMenu(player, clan);
                 }
             }
             case 28 -> {
                 if (isLeader || cm.hasPermission(clan.getId(), player.getUniqueId(), "chest")) {
+                    ClanUI.clickSound(player);
                     ClanGUI.openClanChest(player, clan);
                 } else {
-                    player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para usar o baú!"));
+                    player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✘</gradient> <#FF6B6B>Sem permissão para o <white>baú<#FF6B6B>!"));
                 }
             }
             case 29 -> {
                 if (isLeader || cm.hasPermission(clan.getId(), player.getUniqueId(), "market")) {
+                    ClanUI.clickSound(player);
                     ClanGUI.openMarketGUI(player, clan);
                 } else {
-                    player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para usar o mercado!"));
+                    player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✘</gradient> <#FF6B6B>Sem permissão para o <white>mercado<#FF6B6B>!"));
                 }
             }
             case 30 -> {
                 if (isLeader || cm.hasPermission(clan.getId(), player.getUniqueId(), "pvp_toggle")) {
+                    ClanUI.clickSound(player);
                     boolean next = !clan.isFriendlyFire();
                     cm.setFriendlyFire(clan.getId(), next);
                     clan.setFriendlyFire(next);
                     player.sendMessage(mm.deserialize(next
-                            ? "<#FF6B6B>PvP entre membros do clan foi <bold>ativado<reset><#FF6B6B>!"
-                            : "<#10fc46>PvP entre membros do clan foi <bold>desativado<reset><#10fc46>."));
+                            ? "<gradient:#FF6B6B:#FF9999>⚔</gradient> <#FF6B6B>PvP interno <bold>ativado</bold>!"
+                            : "<gradient:#10FC46:#3DFF8A>🛡</gradient> <#10FC46>PvP interno <bold>desativado</bold>!"));
+                    cm.log(clan.getId(), player.getName(), "pvp", "PvP interno " + (next ? "ativado" : "desativado"));
                     ClanGUI.openClanMenu(player, clan);
                 } else {
-                    player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para alterar o PvP aliado!"));
+                    player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✘</gradient> <#FF6B6B>Sem permissão para alterar o <white>PvP<#FF6B6B>!"));
                 }
             }
             case 34 -> {
+                ClanUI.clickSound(player);
                 if (isLeader) {
-                    cm.deleteClan(clan.getId());
-                    player.closeInventory();
-                    player.sendMessage(mm.deserialize("<#FF0000>Seu clan foi desfeito."));
+                    ClanConfirmGUI.openDisband(player, clan);
                 } else {
                     cm.removeMember(clan.getId(), player.getUniqueId());
+                    cm.log(clan.getId(), player.getName(), "sair", player.getName() + " saiu do clan");
                     player.closeInventory();
-                    player.sendMessage(mm.deserialize("<#FF0000>Você saiu do clan."));
+                    player.sendMessage(mm.deserialize("<gradient:#FF6B6B:#E22C27>✔</gradient> <#FF6B6B>Você saiu do clan."));
                 }
             }
-            case 15, 33, 42 ->
-                    player.sendMessage(mm.deserialize("<#FF0000>Esta funcionalidade estará disponível em breve!"));
+            case 15 -> { ClanUI.clickSound(player); ClanGUI.openAlliesAndRivalsGUI(player, clan, 0); }
+            case 33 -> { ClanUI.clickSound(player); ClanGUI.openTreasuryGUI(player, clan); }
+            case 39 -> { ClanUI.clickSound(player); ClanGUI.openLogsGUI(player, clan); }
+            case 40 -> { ClanUI.clickSound(player); ClanGUI.openRolesGUI(player, clan); }
+            case 42 -> { ClanUI.clickSound(player); ClanGUI.openClanTopsGUI(player, 0); }
         }
     }
 
     // ───────────────────────── Membros (paginado) ─────────────────────
     private void handleMembers(Player player, Clan clan, int slot, int page, ClickType click) {
-        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        ClanManager cm = plugin.getClanManager();
 
         if (slot == 48) { ClanGUI.openClanMenu(player, clan); return; }
         if (slot == 45 && page > 0) { ClanGUI.openMembersGUI(player, clan, page - 1); return; }
@@ -180,25 +200,118 @@ public class ClanGUIListener implements Listener {
             }
             return;
         }
-        if (slot == 50 && isLeader) {
+        if (slot == 50 && cm.hasPermission(clan.getId(), player.getUniqueId(), "invite")) {
             player.closeInventory();
             plugin.getClanChatInputListener().startListening(player);
             player.sendMessage(mm.deserialize("<#10fc46>Digite o nick do jogador para convidar para o clan."));
             player.sendMessage(mm.deserialize("<gray>Para anular o processo, digite 'cancelar'."));
+            return;
         }
+
+        int slotIdx = indexOf(ClanGUI.MEMBER_SLOTS, slot);
+        if (slotIdx < 0) return;
+
+        int memberIdx = page * ClanGUI.MEMBERS_PER_PAGE + slotIdx;
+        List<ClanMember> members = clan.getMembers();
+        if (memberIdx >= members.size()) return;
+        ClanMember target = members.get(memberIdx);
+
+        // Clique direito (sem shift): líder escolhe o cargo do membro.
+        if (click == ClickType.RIGHT) {
+            if (!clan.getLeader().equals(player.getUniqueId())) return;
+            if (target.role().equals("lider")) return;
+            ClanGUI.openRoleSelectGUI(player, clan, target, page);
+            return;
+        }
+
+        if (!click.isShiftClick()) return;
+
+        if (target.role().equals("lider")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não pode expulsar o líder!"));
+            return;
+        }
+        if (target.uuid().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Use o menu principal para sair do clan."));
+            return;
+        }
+        if (!cm.hasPermission(clan.getId(), player.getUniqueId(), "kick")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para expulsar membros!"));
+            return;
+        }
+
+        ClanConfirmGUI.openKick(player, clan, target, page);
+    }
+
+    // ───────────────────────── Confirmações ───────────────────────────
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onConfirmClick(InventoryClickEvent event) {
+        if (!(event.getInventory().getHolder() instanceof ClanConfirmGUI gui)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (event.getClickedInventory() != event.getInventory()) return;
+
+        int slot = event.getSlot();
+        ClanManager cm = plugin.getClanManager();
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+
+        if (slot == ClanConfirmGUI.CANCEL_SLOT) {
+            if (clan != null) ClanGUI.openClanMenu(player, clan);
+            else player.closeInventory();
+            return;
+        }
+        if (slot != ClanConfirmGUI.CONFIRM_SLOT) return;
+
+        if (clan == null || clan.getId() != gui.getClanId()) {
+            player.closeInventory();
+            return;
+        }
+
+        if (gui.getAction() == ClanConfirmGUI.Action.DISBAND) {
+            if (!clan.getLeader().equals(player.getUniqueId())) {
+                player.closeInventory();
+                return;
+            }
+            // Fecha GUIs de clan de todos os membros antes de apagar.
+            for (ClanMember m : clan.getMembers()) ClanGUI.closeClanGuiFor(m.uuid());
+            cm.deleteClan(clan.getId());
+            player.closeInventory();
+            player.sendMessage(mm.deserialize("<#FF0000>Seu clan foi desfeito."));
+            return;
+        }
+
+        // KICK
+        if (!cm.hasPermission(clan.getId(), player.getUniqueId(), "kick")) {
+            player.closeInventory();
+            return;
+        }
+        if (!cm.removeMember(clan.getId(), gui.getTargetUuid())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível expulsar o membro."));
+            player.closeInventory();
+            return;
+        }
+        ClanGUI.closeClanGuiFor(gui.getTargetUuid());
+        Player kicked = Bukkit.getPlayer(gui.getTargetUuid());
+        if (kicked != null) {
+            kicked.sendMessage(mm.deserialize("<#FF0000>Você foi expulso do clan <white>[" + clan.getTag() + "]<#FF0000>."));
+        }
+        player.sendMessage(mm.deserialize("<#10fc46>" + gui.getTargetName() + " foi expulso do clan."));
+        cm.log(clan.getId(), player.getName(), "expulsar", gui.getTargetName() + " foi expulso do clan");
+
+        Clan refreshed = cm.getClanByPlayer(player.getUniqueId());
+        if (refreshed != null) ClanGUI.openMembersGUI(player, refreshed, gui.getReturnPage());
+        else player.closeInventory();
     }
 
     // ───────────────────────── Solicitações ───────────────────────────
     private void handleRequests(Player player, Clan clan, int slot, ClickType click) {
         ClanManager cm = plugin.getClanManager();
-        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
 
         if (slot == 48) { ClanGUI.openClanMenu(player, clan); return; }
         if (slot == 45) { ClanGUI.openMembersGUI(player, clan, 0); return; }
 
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
-        if (!isLeader && !cm.hasPermission(clan.getId(), player.getUniqueId(), "invite")) {
+        if (!cm.hasPermission(clan.getId(), player.getUniqueId(), "invite")) {
             player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para gerenciar solicitações!"));
             return;
         }
@@ -214,6 +327,7 @@ public class ClanGUIListener implements Listener {
                 player.sendMessage(mm.deserialize("<#10fc46>" + req.name() + " entrou no clan!"));
                 Player joined = Bukkit.getPlayer(req.uuid());
                 if (joined != null) joined.sendMessage(mm.deserialize("<#10fc46>Sua solicitação para <white>[" + clan.getTag() + "]<#10fc46> foi aceita!"));
+                cm.log(clan.getId(), player.getName(), "entrar", req.name() + " entrou no clan");
             } else {
                 player.sendMessage(mm.deserialize("<#FF0000>Não foi possível aceitar (clan cheio ou jogador já em um clan)."));
             }
@@ -222,10 +336,259 @@ public class ClanGUIListener implements Listener {
     }
 
     // ───────────────────────── Aliados & Rivais ───────────────────────
-    private void handleAllies(Player player, Clan clan, int slot, int page) {
+    private void handleAllies(Player player, Clan clan, int slot, int page, ClickType click) {
         if (slot == 49) { ClanGUI.openClanMenu(player, clan); return; }
         if (page == 0 && slot == 26) { ClanGUI.openAlliesAndRivalsGUI(player, clan, 1); return; }
         if (page > 0 && slot == 18) { ClanGUI.openAlliesAndRivalsGUI(player, clan, 0); return; }
+
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        boolean rivalPage = page > 0;
+
+        if (slot == 47 && isLeader) {
+            player.closeInventory();
+            plugin.getClanChatInputListener().startRelationInput(player, rivalPage);
+            player.sendMessage(mm.deserialize("<#10fc46>Digite a tag do clan para adicionar como "
+                    + (rivalPage ? "rival" : "aliado") + "."));
+            player.sendMessage(mm.deserialize("<gray>Para anular o processo, digite 'cancelar'."));
+            return;
+        }
+
+        ClanManager cmEarly = plugin.getClanManager();
+
+        // Página de aliados: toggle de PvP aliado (slot 45) e pedidos de aliança (linha 5).
+        if (!rivalPage && slot == 45 && isLeader) {
+            boolean next = !clan.isAllyFriendlyFire();
+            cmEarly.setAllyFriendlyFire(clan.getId(), next);
+            clan.setAllyFriendlyFire(next);
+            player.sendMessage(mm.deserialize(next
+                    ? "<#FF6B6B>PvP contra aliados foi <bold>ativado<reset><#FF6B6B> (o outro clan também precisa ativar)."
+                    : "<#10fc46>PvP contra aliados foi <bold>desativado<reset><#10fc46>."));
+            cmEarly.log(clan.getId(), player.getName(), "pvp", "PvP com aliados " + (next ? "ativado" : "desativado"));
+            ClanGUI.openAlliesAndRivalsGUI(player, clan, 0);
+            return;
+        }
+        if (!rivalPage && slot >= 37 && slot <= 43) {
+            if (!isLeader) return;
+            List<Clan> requests = cmEarly.getIncomingAllyRequests(clan.getId());
+            int reqIdx = slot - 37;
+            if (reqIdx >= requests.size()) return;
+            Clan requester = requests.get(reqIdx);
+
+            if (click.isShiftClick()) {
+                cmEarly.removeAllyRequest(requester.getId(), clan.getId());
+                player.sendMessage(mm.deserialize("<#FF0000>Pedido de aliança de <white>[" + requester.getTag() + "]<#FF0000> recusado."));
+            } else {
+                cmEarly.removeAllyRequest(requester.getId(), clan.getId());
+                if (cmEarly.addAlly(clan.getId(), requester.getId())) {
+                    player.sendMessage(mm.deserialize("<#10fc46>Aliança formada com <white>[" + requester.getTag() + "]<#10fc46>!"));
+                    Player otherLeader = Bukkit.getPlayer(requester.getLeader());
+                    if (otherLeader != null) {
+                        otherLeader.sendMessage(mm.deserialize("<#10fc46>Seu pedido de aliança foi aceito por <white>[" + clan.getTag() + "]<#10fc46>!"));
+                    }
+                    cmEarly.log(clan.getId(), player.getName(), "ally", "Aliança formada com [" + requester.getTag() + "]");
+                    cmEarly.log(requester.getId(), player.getName(), "ally", "Aliança formada com [" + clan.getTag() + "]");
+                } else {
+                    player.sendMessage(mm.deserialize("<#FF0000>Não foi possível formar a aliança."));
+                }
+            }
+            ClanGUI.openAlliesAndRivalsGUI(player, clan, 0);
+            return;
+        }
+
+        // Shift+Clique num clan listado remove a relação (só líder).
+        if (!click.isShiftClick() || !isLeader) return;
+        int idx = indexOf(WIDE_GRID, slot);
+        if (idx < 0) return;
+
+        ClanManager cm = plugin.getClanManager();
+        List<Clan> list = rivalPage ? cm.getRivals(clan.getId()) : cm.getAllies(clan.getId());
+        if (idx >= list.size()) return;
+        Clan other = list.get(idx);
+
+        boolean ok = rivalPage
+                ? cm.removeRival(clan.getId(), other.getId())
+                : cm.removeAlly(clan.getId(), other.getId());
+        if (ok) {
+            player.sendMessage(mm.deserialize(rivalPage
+                    ? "<#10fc46>Rivalidade com <white>[" + other.getTag() + "]<#10fc46> removida."
+                    : "<#10fc46>Aliança com <white>[" + other.getTag() + "]<#10fc46> removida."));
+            cm.log(clan.getId(), player.getName(), rivalPage ? "unrival" : "unally",
+                    (rivalPage ? "Rivalidade removida com [" : "Aliança removida com [") + other.getTag() + "]");
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível remover a relação."));
+        }
+        ClanGUI.openAlliesAndRivalsGUI(player, clan, page);
+    }
+
+    // ───────────────────────── Tesouro ────────────────────────────────
+    private void handleTreasury(Player player, Clan clan, int slot) {
+        if (slot == 22) { ClanGUI.openClanMenu(player, clan); return; }
+
+        if (slot == 11) {
+            player.closeInventory();
+            plugin.getClanChatInputListener().startTreasuryInput(player, true);
+            player.sendMessage(mm.deserialize("<#10fc46>Digite o valor em coins para depositar no tesouro:"));
+            player.sendMessage(mm.deserialize("<gray>Para cancelar, digite 'cancelar'."));
+            return;
+        }
+        if (slot == 15) {
+            if (!plugin.getClanManager().hasPermission(clan.getId(), player.getUniqueId(), "treasury")) {
+                player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder ou membros autorizados podem sacar do tesouro!"));
+                return;
+            }
+            player.closeInventory();
+            plugin.getClanChatInputListener().startTreasuryInput(player, false);
+            player.sendMessage(mm.deserialize("<#10fc46>Digite o valor em coins para sacar do tesouro:"));
+            player.sendMessage(mm.deserialize("<gray>Para cancelar, digite 'cancelar'."));
+        }
+    }
+
+    // ───────────────────────── Cargos personalizados ──────────────────
+    private void handleRoles(Player player, Clan clan, int slot, ClickType click) {
+        ClanManager cm = plugin.getClanManager();
+        if (slot == 49) { ClanGUI.openClanMenu(player, clan); return; }
+
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        if (!isLeader) return;
+
+        List<ClanManager.ClanRole> roles = cm.getRoles(clan.getId());
+
+        if (slot == 40) {
+            if (roles.size() >= ClanManager.MAX_ROLES) {
+                player.sendMessage(mm.deserialize("<#FF0000>Limite de " + ClanManager.MAX_ROLES + " cargos atingido!"));
+                return;
+            }
+            player.closeInventory();
+            plugin.getClanChatInputListener().startRoleCreate(player);
+            player.sendMessage(mm.deserialize("<#10fc46>Digite o nome do novo cargo (2-16 caracteres):"));
+            player.sendMessage(mm.deserialize("<gray>Para cancelar, digite 'cancelar'."));
+            return;
+        }
+
+        int idx = indexOf(ClanGUI.ROLE_SLOTS, slot);
+        if (idx < 0 || idx >= roles.size()) return;
+        ClanManager.ClanRole role = roles.get(idx);
+
+        if (click.isShiftClick()) {
+            if (roles.size() <= 1) {
+                player.sendMessage(mm.deserialize("<#FF0000>O clan precisa ter pelo menos um cargo!"));
+                return;
+            }
+            if (cm.deleteRole(clan.getId(), role.id())) {
+                player.sendMessage(mm.deserialize("<#FF0000>Cargo <white>" + role.name() + "<#FF0000> excluído. Membros movidos para o cargo padrão."));
+                cm.log(clan.getId(), player.getName(), "cargo", "Cargo '" + role.name() + "' excluído");
+            } else {
+                player.sendMessage(mm.deserialize("<#FF0000>Não foi possível excluir o cargo."));
+            }
+            ClanGUI.openRolesGUI(player, clan);
+            return;
+        }
+
+        ClanGUI.openRoleEditGUI(player, clan, role);
+    }
+
+    private void handleRoleEdit(Player player, Clan clan, int slot, int roleId) {
+        ClanManager cm = plugin.getClanManager();
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar cargos!"));
+            ClanGUI.openClanMenu(player, clan);
+            return;
+        }
+        if (slot == 31) { ClanGUI.openRolesGUI(player, clan); return; }
+
+        ClanManager.ClanRole role = cm.getRole(roleId);
+        if (role == null || role.clanId() != clan.getId()) { ClanGUI.openRolesGUI(player, clan); return; }
+
+        if (slot == 22) {
+            player.closeInventory();
+            plugin.getClanChatInputListener().startRoleRename(player, roleId);
+            player.sendMessage(mm.deserialize("<#10fc46>Digite o novo nome do cargo <white>" + role.name() + "<#10fc46> (2-16 caracteres):"));
+            player.sendMessage(mm.deserialize("<gray>Para cancelar, digite 'cancelar'."));
+            return;
+        }
+
+        String perm = switch (slot) {
+            case 10 -> "invite";
+            case 12 -> "kick";
+            case 14 -> "chest";
+            case 16 -> "market";
+            case 20 -> "pvp_toggle";
+            case 24 -> "treasury";
+            default -> null;
+        };
+        if (perm == null) return;
+
+        boolean current = switch (perm) {
+            case "invite"     -> role.invite();
+            case "kick"       -> role.kick();
+            case "chest"      -> role.chest();
+            case "market"     -> role.market();
+            case "pvp_toggle" -> role.pvpToggle();
+            case "treasury"   -> role.treasury();
+            default -> false;
+        };
+        if (cm.setRolePerm(roleId, perm, !current)) {
+            player.sendMessage(mm.deserialize("<#10fc46>Permissão do cargo atualizada!"));
+            cm.log(clan.getId(), player.getName(), "cargo",
+                    "Permissão '" + perm + "' do cargo '" + role.name() + "' " + (!current ? "ativada" : "desativada"));
+        }
+        ClanManager.ClanRole refreshed = cm.getRole(roleId);
+        if (refreshed != null) ClanGUI.openRoleEditGUI(player, clan, refreshed);
+        else ClanGUI.openRolesGUI(player, clan);
+    }
+
+    private void handleRoleSelect(Player player, Clan clan, int slot, ClanGUI gui) {
+        ClanManager cm = plugin.getClanManager();
+        if (slot == 49) { ClanGUI.openMembersGUI(player, clan, gui.getReturnPage()); return; }
+        if (!clan.getLeader().equals(player.getUniqueId())) return;
+
+        java.util.UUID targetUuid = gui.getTargetUuid();
+        if (targetUuid == null) return;
+
+        int idx = indexOf(ClanGUI.ROLE_SLOTS, slot);
+        if (idx < 0) return;
+        List<ClanManager.ClanRole> roles = cm.getRoles(clan.getId());
+        if (idx >= roles.size()) return;
+        ClanManager.ClanRole role = roles.get(idx);
+
+        // Confere que o alvo ainda é membro (e não o líder).
+        ClanMember target = null;
+        for (ClanMember m : clan.getMembers()) {
+            if (m.uuid().equals(targetUuid)) { target = m; break; }
+        }
+        if (target == null || target.role().equals("lider")) {
+            ClanGUI.openMembersGUI(player, clan, gui.getReturnPage());
+            return;
+        }
+
+        if (cm.setMemberRole(clan.getId(), targetUuid, role)) {
+            player.sendMessage(mm.deserialize("<#10fc46>" + target.name() + " agora é <white>" + role.name() + "<#10fc46>."));
+            Player tp = Bukkit.getPlayer(targetUuid);
+            if (tp != null) {
+                tp.sendMessage(mm.deserialize("<#fcc850>Seu cargo no clan agora é <white>" + role.name() + "<#fcc850>."));
+            }
+            cm.log(clan.getId(), player.getName(), "cargo", target.name() + " agora é " + role.name());
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível alterar o cargo."));
+        }
+        Clan refreshed = cm.getClanByPlayer(player.getUniqueId());
+        ClanGUI.openMembersGUI(player, refreshed != null ? refreshed : clan, gui.getReturnPage());
+    }
+
+    // ───────────────────────── Tops de clans ──────────────────────────
+    private void handleClanTops(Player player, Clan clan, int slot, int tab) {
+        if (slot == 22) {
+            if (clan != null) ClanGUI.openClanMenu(player, clan);
+            else player.closeInventory();
+            return;
+        }
+        int next = switch (slot) {
+            case 11 -> 0;
+            case 13 -> 1;
+            case 15 -> 2;
+            default -> -1;
+        };
+        if (next >= 0 && next != tab) ClanGUI.openClanTopsGUI(player, next);
     }
 
     // ───────────────────────── Clans públicos ─────────────────────────
@@ -354,6 +717,11 @@ public class ClanGUIListener implements Listener {
 
     // ───────────────────────── Permissões ─────────────────────────────
     private void handlePermissions(Player player, Clan clan, int slot) {
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar permissões!"));
+            ClanGUI.openClanMenu(player, clan);
+            return;
+        }
         if (slot == 49) { ClanGUI.openClanMenu(player, clan); return; }
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
@@ -365,6 +733,11 @@ public class ClanGUIListener implements Listener {
     }
 
     private void handlePermEdit(Player player, Clan clan, int slot, net.kyori.adventure.text.Component titleComp) {
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar permissões!"));
+            ClanGUI.openClanMenu(player, clan);
+            return;
+        }
         if (slot == 31) { ClanGUI.openPermissionsGUI(player, clan); return; }
 
         String title = PlainTextComponentSerializer.plainText().serialize(titleComp);
@@ -381,7 +754,8 @@ public class ClanGUIListener implements Listener {
             case 12 -> "kick";
             case 14 -> "chest";
             case 16 -> "market";
-            case 22 -> "pvp_toggle";
+            case 20 -> "pvp_toggle";
+            case 24 -> "treasury";
             default -> null;
         };
         if (perm == null) return;
@@ -394,6 +768,7 @@ public class ClanGUIListener implements Listener {
             case "chest"      -> perms.chest();
             case "market"     -> perms.market();
             case "pvp_toggle" -> perms.pvpToggle();
+            case "treasury"   -> perms.treasury();
             default -> false;
         };
         cm.setPermission(clan.getId(), target.uuid(), perm, !current);
@@ -476,12 +851,32 @@ public class ClanGUIListener implements Listener {
 
         int slot = event.getSlot();
         if (slot == 49) { event.setCancelled(true); player.closeInventory(); return; }
+
+        // Navegação entre páginas (o InventoryCloseEvent salva a página atual ao trocar).
+        int page = gui.getChestPage();
+        if (slot == 45 && page > 0) {
+            event.setCancelled(true);
+            Clan clan = plugin.getClanManager().getClanByPlayer(player.getUniqueId());
+            if (clan != null && clan.getId() == gui.getClanId()) ClanGUI.openClanChest(player, clan, page - 1);
+            return;
+        }
+        if (slot == 53 && page + 1 < ClanGUI.CHEST_MAX_PAGES) {
+            event.setCancelled(true);
+            Clan clan = plugin.getClanManager().getClanByPlayer(player.getUniqueId());
+            if (clan != null && clan.getId() == gui.getClanId()) ClanGUI.openClanChest(player, clan, page + 1);
+            return;
+        }
+
         if (!ClanGUI.isChestStorageSlot(slot)) { event.setCancelled(true); return; }
         // slot de armazenamento: interação livre
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof ClanConfirmGUI) {
+            event.setCancelled(true);
+            return;
+        }
         if (!(event.getInventory().getHolder() instanceof ClanGUI gui)) return;
         if (!gui.getGuiType().equals("chest")) {
             // Em menus normais, qualquer arrasto no inventário superior é bloqueado.
@@ -509,12 +904,19 @@ public class ClanGUIListener implements Listener {
 
         int clanId = gui.getClanId();
         if (clanId < 0) return;
-        ClanGUI.saveClanChest(event.getInventory(), clanId);
+        ClanGUI.saveClanChest(event.getInventory(), clanId, gui.getChestPage());
         ClanGUI.releaseChestLock(clanId, player.getUniqueId());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        // O InventoryCloseEvent é disparado pelo Bukkit ao desconectar e já libera a trava do baú.
+        Player player = event.getPlayer();
+        if (player.getOpenInventory().getTopInventory().getHolder() instanceof ClanGUI gui
+                && gui.getGuiType().equals("chest") && gui.getClanId() >= 0) {
+            ClanGUI.saveClanChest(player.getOpenInventory().getTopInventory(), gui.getClanId(), gui.getChestPage());
+            ClanGUI.releaseChestLock(gui.getClanId(), player.getUniqueId());
+        }
+        // Garante que nenhuma trava órfã fique para trás (anti-leak).
+        ClanGUI.releaseAllLocksFor(player.getUniqueId());
     }
 }

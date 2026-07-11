@@ -1,6 +1,7 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -13,6 +14,8 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 public class PlayerSessionListener implements Listener {
+
+    private static final MiniMessage MM = MiniMessage.miniMessage();
 
     private final PSDK plugin;
 
@@ -31,25 +34,55 @@ public class PlayerSessionListener implements Listener {
             player.teleport(spawn);
         }
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (player.isOnline()) plugin.getKitManager().give(player);
+        CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
+        boolean restored = combatSave != null && combatSave.tryRestore(player);
+
+        if (!restored && combatSave != null && combatSave.isRestoreMode()) {
+            if (CombatInventorySaveManager.hasItems(player)) {
+                plugin.getLogger().info("[CombatSave] " + player.getName()
+                        + " entrou após crash sem backup PSDK — inventário veio do save do mundo.");
+                player.sendMessage(MM.deserialize(
+                        "<#fcc850>Inventário carregado do save do mundo <gray>— nenhum backup extra foi encontrado."));
+            } else {
+                plugin.getLogger().warning("[CombatSave] " + player.getName()
+                        + " entrou após crash sem backup nem itens no save do mundo — kit será dado.");
+                player.sendMessage(MM.deserialize(
+                        "<#FF5555>Não foi possível recuperar seus itens após o crash. <gray>Um kit básico será entregue."));
             }
-        }.runTaskLater(plugin, 10L);
+        }
+
+        if (!restored) {
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    if (player.isOnline()) plugin.getKitManager().give(player);
+                }
+            }.runTaskLater(plugin, 10L);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(PlayerDeathEvent event) {
         plugin.getAfkManager().removeAfk(event.getEntity());
+        CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
+        if (combatSave != null) {
+            combatSave.clearAllSnapshotsForPlayer(event.getEntity().getUniqueId());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
+
         // No reinício/parada do servidor NÃO pune combat log (senão todo mundo em combate morre e perde tudo).
         if (!plugin.getServer().isStopping() && plugin.getCombatManager().shouldKillOnQuit(player)) {
             player.setHealth(0);
+        } else if (plugin.getServer().isStopping() && combatSave != null) {
+            combatSave.saveSync(player);
+        } else if (!plugin.getServer().isStopping() && combatSave != null
+                && !plugin.getCombatManager().isInCombat(player)) {
+            combatSave.clearAllSnapshotsForPlayerSync(player.getUniqueId());
         }
         plugin.getCombatManager().clear(player.getUniqueId());
         plugin.getPlayerDataManager().unloadPlayer(player);

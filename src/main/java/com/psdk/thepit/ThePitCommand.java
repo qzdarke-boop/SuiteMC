@@ -13,8 +13,12 @@ import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.sql.Statement;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public class ThePitCommand implements CommandExecutor, TabCompleter {
 
@@ -41,6 +45,7 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
             case "resetstatus"   -> handleResetStatus(sender);
             case "colocaritem"   -> handleColocarItem(sender, args);
             case "removeritem"   -> handleRemoverItem(sender, args);
+            case "restoreinfo"    -> handleRestoreInfo(sender, args);
             default              -> sendHelp(sender);
         }
         return true;
@@ -312,6 +317,63 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
                 "<#10fc46>Slot <#fcc850>" + slot + " <#10fc46>limpo!"));
     }
 
+    private void handleRestoreInfo(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Uso: /thepit restoreinfo <jogador>"));
+            return;
+        }
+
+        CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
+        if (combatSave == null) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Sistema de backup de inventário indisponível."));
+            return;
+        }
+
+        Player online = Bukkit.getPlayer(args[1]);
+        UUID uuid = online != null ? online.getUniqueId() : null;
+        String displayName = args[1];
+
+        if (uuid == null) {
+            @SuppressWarnings("deprecation")
+            var offline = Bukkit.getOfflinePlayer(args[1]);
+            if (offline.hasPlayedBefore() || offline.isOnline()) {
+                uuid = offline.getUniqueId();
+                displayName = offline.getName() != null ? offline.getName() : args[1];
+            }
+        }
+
+        if (uuid == null) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado: <#fcc850>" + args[1]));
+            return;
+        }
+
+        Optional<CombatInventorySaveManager.BackupInfo> pending = combatSave.findPendingBackup(uuid);
+        SimpleDateFormat fmt = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
+
+        sender.sendMessage(mm.deserialize("<#efa600><bold>Restore — " + displayName));
+        sender.sendMessage(mm.deserialize("<#a4a4a4>Modo crash: <#ffffff>"
+                + (combatSave.isRestoreMode() ? "sim" : "não")));
+        sender.sendMessage(mm.deserialize("<#a4a4a4>Sessão ativa: <#ffffff>" + combatSave.getActiveSessionId()));
+
+        if (online != null) {
+            sender.sendMessage(mm.deserialize("<#a4a4a4>Online: <#10fc46>sim"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>Inventário atual: <#ffffff>"
+                    + (CombatInventorySaveManager.hasItems(online) ? "com itens" : "vazio")));
+        } else {
+            sender.sendMessage(mm.deserialize("<#a4a4a4>Online: <#FF5555>não"));
+        }
+
+        if (pending.isPresent()) {
+            CombatInventorySaveManager.BackupInfo info = pending.get();
+            sender.sendMessage(mm.deserialize("<#10fc46>Backup pendente: <#ffffff>sim"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>  Sessão: <#ffffff>" + info.sessionId()));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>  Salvo em: <#ffffff>" + fmt.format(new Date(info.savedAt()))));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>  Em combate: <#ffffff>" + (info.inCombat() ? "sim" : "não")));
+        } else {
+            sender.sendMessage(mm.deserialize("<#FF5555>Backup pendente: <#ffffff>não"));
+        }
+    }
+
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(mm.deserialize("<#efa600><bold>ThePit Admin:"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit reset <#a4a4a4>- Zera dinheiro/ender chest/inventario e da rekit"));
@@ -319,6 +381,7 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(mm.deserialize("  <#FF0000>/thepit resetall confirmar <#a4a4a4>- RESET TOTAL (apaga TUDO de todos: banco + inventarios)"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit colocaritem <slot> <qtd> <chance> <#a4a4a4>- Adiciona item ao kit"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit removeritem <slot|all> <#a4a4a4>- Remove loot do kit"));
+        sender.sendMessage(mm.deserialize("  <#fcc850>/thepit restoreinfo <jogador> <#a4a4a4>- Info de backup pós-crash"));
     }
 
     @Override
@@ -326,7 +389,7 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission("psdk.thepit")) return List.of();
 
         if (args.length == 1) {
-            return List.of("reset", "resetkillsall", "resetall", "colocaritem", "removeritem").stream()
+            return List.of("reset", "resetkillsall", "resetall", "colocaritem", "removeritem", "restoreinfo").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
 

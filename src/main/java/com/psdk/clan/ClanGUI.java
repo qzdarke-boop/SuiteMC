@@ -31,6 +31,13 @@ public class ClanGUI implements InventoryHolder {
     private Inventory inventory;
     private String guiType = "";
     private int clanId = -1;
+    private int chestPage = 0;
+    private int roleId = -1;
+    private UUID targetUuid = null;
+    private int returnPage = 0;
+
+    /** Número máximo de páginas do baú do clan. */
+    public static final int CHEST_MAX_PAGES = 3;
 
     /** Slots de armazenamento do baú do clan. */
     public static final int[] CHEST_SLOTS = {
@@ -51,6 +58,14 @@ public class ClanGUI implements InventoryHolder {
 
     public int getClanId() { return clanId; }
 
+    public int getChestPage() { return chestPage; }
+
+    public int getRoleId() { return roleId; }
+
+    public UUID getTargetUuid() { return targetUuid; }
+
+    public int getReturnPage() { return returnPage; }
+
     public static boolean isChestStorageSlot(int slot) {
         for (int s : CHEST_SLOTS) if (s == slot) return true;
         return false;
@@ -60,6 +75,11 @@ public class ClanGUI implements InventoryHolder {
     public static void releaseChestLock(int clanId, UUID player) {
         UUID owner = chestLocks.get(clanId);
         if (owner != null && owner.equals(player)) chestLocks.remove(clanId);
+    }
+
+    /** Remove TODAS as travas do jogador (chamado no quit — evita lock órfão). */
+    public static void releaseAllLocksFor(UUID player) {
+        chestLocks.values().removeIf(owner -> owner.equals(player));
     }
 
     /** Fecha qualquer GUI de clan aberta pelo jogador (ex.: ao ser expulso/clan desfeito). */
@@ -102,18 +122,7 @@ public class ClanGUI implements InventoryHolder {
     // ─────────────────────────────────────────────
     static Component resolveNick(Player player) {
         if (player == null) return mm.deserialize("???").decoration(TextDecoration.ITALIC, false);
-        String prefixStr = PlaceholderAPI.setPlaceholders(player, "%luckperms_prefix%");
-        String suffixStr = PlaceholderAPI.setPlaceholders(player, "%luckperms_suffix%");
-        suffixStr = suffixStr.replace("%player_name%", player.getName());
-
-        String raw = prefixStr + suffixStr;
-        if (!raw.contains(player.getName())) {
-            raw = prefixStr + player.getName() + suffixStr;
-        }
-
-        return LegacyComponentSerializer.legacyAmpersand()
-                .deserialize(raw.replace("§", "&"))
-                .decoration(TextDecoration.ITALIC, false);
+        return com.psdk.util.PlayerDisplayFormat.displayName(player.getUniqueId(), player.getName());
     }
 
     private static void applyNickToItem(ItemStack item, Component nick, Component prefix) {
@@ -139,148 +148,170 @@ public class ClanGUI implements InventoryHolder {
         ClanGUI holder = new ClanGUI();
         holder.guiType = "clan_menu";
 
-        String titleColor = player.hasPermission("clan.manager") ? clan.getColorHex() : "dark_gray";
+        ClanManager cm = PSDK.getInstance().getClanManager();
 
         Inventory inv = Bukkit.createInventory(holder, 54,
-                mm.deserialize("<" + titleColor + ">[" + clan.getTag() + "] <dark_gray>- <" + titleColor + ">" + clan.getName()));
+                mm.deserialize(ClanUI.gradientTitle("#58A6FF", "#E6CFFE",
+                        "[" + clan.getTag() + "] " + clan.getName())));
         holder.inventory = inv;
 
         String joinDate = new SimpleDateFormat("dd/MM/yyyy - HH:mm").format(new Date(getJoinDate(player, clan)));
         int limit = getMemberLimit(player);
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        int allies = cm.getAllies(clan.getId()).size();
+        int rivals = cm.getRivals(clan.getId()).size();
+        double treasury = cm.getTreasuryCoins(clan.getId());
+        String treasuryFmt = String.format("%,.0f", treasury).replace(",", ".");
 
         // Slot 10 - Cabeça do jogador
         ItemStack selfHead = buildItem(player, "{player}", "", List.of(
-                "<#848c94>Tag: <color:#a4a4a4>" + clan.getTag(),
-                "<#848c94>",
-                "<#848c94>Entrou em: <color:#a4a4a4>" + joinDate
+                ClanUI.divider(),
+                ClanUI.stat("Tag", clan.getTag()),
+                ClanUI.stat("Entrou em", joinDate),
+                ClanUI.divider()
         ));
-        applyNickToItem(selfHead, resolveNick(player), mm.deserialize("<color:#ffd250>"));
+        applyNickToItem(selfHead, resolveNick(player), mm.deserialize("<gradient:#FFD250:#FCA503><bold>"));
         inv.setItem(10, selfHead);
 
         // Slot 11 - Informações
-        inv.setItem(11, buildItem(null, "WHITE_BANNER", "<color:#ffd250>Informações do Clan", List.of(
-                "<#cbd1d7>Nome: <color:#848c94>" + clan.getName(),
-                "<#cbd1d7>Tag: <color:#484f56>" + clan.getTag(),
-                "<#cbd1d7>Membros: <color:#484f56>" + clan.getMembers().size() + "/" + limit
+        inv.setItem(11, buildItem(null, "WHITE_BANNER", ClanUI.gradientTitle("#FFD250", "#FCA503", "Informações"), List.of(
+                ClanUI.stat("Nome", clan.getName()),
+                ClanUI.stat("Tag", clan.getTag()),
+                ClanUI.stat("Membros", clan.getMembers().size() + "/" + limit),
+                "",
+                ClanUI.click("ᴠᴇʀ ᴅᴇᴛᴀʟʜᴇs")
         )));
 
         // Slot 12 - Membros
-        inv.setItem(12, buildItem(null, "CHEST_MINECART", "<color:#10fc46>Membros & Solicitações", List.of(
-                "<#848c94>Veja membros e solicitações",
-                "<#848c94>de entrada do clan.",
+        inv.setItem(12, buildItem(null, "CHEST_MINECART", ClanUI.gradientTitle("#10FC46", "#3DFF8A", "Membros"), List.of(
+                "<#8B949E>Gerencie membros e solicitações",
+                "<#8B949E>de entrada do clan.",
                 "",
-                "<color:#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ɢᴇʀᴇɴᴄɪᴀʀ"
+                ClanUI.click("ᴀʙʀɪʀ ᴍᴇᴍʙʀᴏs")
         )));
 
-        // Slot 13 - Privacidade (líder)
-        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        // Slot 13 - Privacidade (líder) — slot 37 no layout
         boolean pub = clan.isPublic();
         inv.setItem(37, buildItem(null, pub ? "SPRUCE_FENCE_GATE" : "OAK_FENCE_GATE",
-                pub ? "<#10fc46>Privacidade <bold>[PÚBLICO]</bold>" : "<#e22c27>Privacidade <bold>[PRIVADO]</bold>",
+                pub ? ClanUI.gradientTitle("#10FC46", "#3DFF8A", "Público") : ClanUI.gradientTitle("#FF6B6B", "#E22C27", "Privado"),
                 isLeader ? List.of(
-                        "<#848c94>Decida se os jogadores",
-                        "<#848c94>podem entrar sem convite.",
+                        "<#8B949E>Jogadores podem entrar sem convite?",
                         "",
-                        pub ? "<#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀʟᴛᴇʀᴀʀ" : "<#e22c27>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀʟᴛᴇʀᴀʀ"
-                ) : List.of("<#848c94>Apenas o líder pode alterar.")));
+                        ClanUI.stat("Status", pub ? "Público" : "Privado"),
+                        "",
+                        pub ? ClanUI.click("ᴛᴏʀɴᴀʀ ᴘʀɪᴠᴀᴅᴏ") : ClanUI.click("ᴛᴏʀɴᴀʀ ᴘúʙʟɪᴄᴏ")
+                ) : List.of("<#8B949E>Apenas o líder pode alterar.")));
 
-        // Slot 14 - Cor do clan
+        // Slot 14 - Cor do clan — slot 43
         String colorHex = clan.getColorHex();
-        String colorLabel = colorHex == null ? "" : colorHex.replace("<", "\\<");
-        inv.setItem(43, buildItem(null, "WHITE_DYE", "<color:#E6CFFE>Cor do Clan", List.of(
-                "<#848c94>Altere a cor da tag do seu clan.",
+        inv.setItem(43, buildItem(null, "WHITE_DYE", ClanUI.gradientTitle("#E6CFFE", "#C9A0FF", "Cor do Clan"), List.of(
+                "<#8B949E>Personalize a tag do clan.",
                 "",
-                "<#848c94>Cor atual: " + ClanText.colorize(colorHex, "■") + " <#848c94>",
+                "<#8B949E>Cor atual: " + ClanText.colorize(colorHex, "■■■"),
                 "",
-                isLeader ? "<color:#E6CFFE>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ɢᴇʀᴇɴᴄɪᴀʀ" : "<#848c94>Apenas o líder pode alterar."
+                isLeader ? ClanUI.click("ᴀʟᴛᴇʀᴀʀ ᴄᴏʀ") : "<#8B949E>Apenas o líder pode alterar."
         )));
 
-        // Slot 15 - Relações
-        inv.setItem(15, buildItem(null, "LEATHER_CHESTPLATE", "<color:#76BCFF>Relações", List.of(
-                "<#848c94>Veja as relações",
-                "<#848c94>do seu clan.",
+        // Slot 15 - Relações (FUNCIONAL — aliados & rivais)
+        inv.setItem(15, buildItem(null, "BLUE_BANNER", ClanUI.gradientTitle("#76BCFF", "#4D9FFF", "Relações"), List.of(
+                "<#8B949E>Aliados, rivais e pedidos de aliança.",
                 "",
-                "<color:#76BCFF>ᴇᴍ ʙʀᴇᴠᴇ"
+                "<#58A6FF>◈ Aliados: <white>" + allies,
+                "<#FF6B6B>◈ Rivais: <white>" + rivals,
+                "",
+                ClanUI.click("ᴀʙʀɪʀ ʀᴇʟᴀçõᴇs")
         )));
 
         // Slot 16 - Permissões
-        inv.setItem(16, buildItem(null, "COMMAND_BLOCK", "<color:#FFA500>Permissões", List.of(
-                "<color:#848c94>Gerencie as permissões",
-                "<color:#848c94>dos membros do clan.",
+        inv.setItem(16, buildItem(null, "COMMAND_BLOCK", ClanUI.gradientTitle("#FFA500", "#FFCC66", "Permissões"), List.of(
+                "<#8B949E>Controle o que cada membro pode fazer.",
                 "",
-                isLeader ? "<color:#FFA500>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ɢᴇʀᴇɴᴄɪᴀʀ" : "<#848c94>Apenas o líder pode alterar."
+                isLeader ? ClanUI.click("ɢᴇʀᴇɴᴄɪᴀʀ") : "<#8B949E>Apenas o líder pode alterar."
         )));
 
         // Slot 28 - Baú
-        inv.setItem(28, buildItem(null, "CHEST", "<color:#af83ff>Baú do clan", List.of(
-                "<#848c94>Guarde itens compartilhados",
-                "<#848c94>entre os membros do clan.",
+        inv.setItem(28, buildItem(null, "CHEST", ClanUI.gradientTitle("#AF83FF", "#D4B3FF", "Baú do Clan"), List.of(
+                "<#8B949E>Itens compartilhados entre membros.",
                 "",
-                "<color:#af83ff>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀʙʀɪʀ"
+                ClanUI.click("ᴀʙʀɪʀ ʙᴀú")
         )));
 
         // Slot 29 - Mercado
-        inv.setItem(29, buildItem(null, "ENCHANTED_GOLDEN_APPLE", "<#ffd250>Mercado do Clan", List.of(
-                "<#848c94>Compre e venda itens",
-                "<#848c94>entre os membros.",
+        inv.setItem(29, buildItem(null, "ENCHANTED_GOLDEN_APPLE", ClanUI.gradientTitle("#FFD250", "#FFE566", "Mercado"), List.of(
+                "<#8B949E>Compre e venda entre membros.",
                 "",
-                "<#ffd250>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴄᴇssᴀʀ"
+                ClanUI.click("ᴀᴄᴇssᴀʀ ᴍᴇʀᴄᴀᴅᴏ")
         )));
 
         // Slot 30 - PvP entre membros
         boolean ff = clan.isFriendlyFire();
-        boolean canTogglePvp = isLeader || PSDK.getInstance().getClanManager()
-                .hasPermission(clan.getId(), player.getUniqueId(), "pvp_toggle");
+        boolean canTogglePvp = isLeader || cm.hasPermission(clan.getId(), player.getUniqueId(), "pvp_toggle");
         inv.setItem(30, buildItem(null, ff ? "FIRE_CHARGE" : "FLINT_AND_STEEL",
-                ff ? "<#FF6B6B>PvP Aliado <bold>[ATIVO]</bold>" : "<#848c94>PvP Aliado <bold>[INATIVO]</bold>",
+                ff ? ClanUI.gradientTitle("#FF6B6B", "#FF9999", "PvP Interno [ON]") : ClanUI.gradientTitle("#8B949E", "#B0B8C0", "PvP Interno [OFF]"),
                 canTogglePvp ? List.of(
-                        "<#848c94>Permite que membros do clan",
-                        "<#848c94>se ataquem entre si.",
+                        "<#8B949E>Membros podem se atacar?",
                         "",
-                        ff ? "<#e22c27>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴅᴇsᴀᴛɪᴠᴀʀ" : "<#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴛɪᴠᴀʀ"
+                        ClanUI.stat("Status", ff ? "Ativo" : "Inativo"),
+                        "",
+                        ff ? ClanUI.click("ᴅᴇsᴀᴛɪᴠᴀʀ") : ClanUI.click("ᴀᴛɪᴠᴀʀ")
                 ) : List.of(
-                        "<#848c94>Permite que membros do clan",
-                        "<#848c94>se ataquem entre si.",
+                        "<#8B949E>Membros podem se atacar?",
                         "",
-                        "<#848c94>Apenas o líder ou membros autorizados",
-                        "<#848c94>podem alterar esta opção."
+                        "<#8B949E>Apenas líder ou autorizados."
                 )));
 
-        // Slot 30 - Convites recebidos
-        inv.setItem(38, buildItem(null, "MAP", "<color:#76BCFF>Convites Recebidos", List.of(
-                "<#848c94>Veja e aceite convites",
-                "<#848c94>de outros clans.",
+        // Slot 38 - Convites recebidos
+        inv.setItem(38, buildItem(null, "MAP", ClanUI.gradientTitle("#76BCFF", "#A8D4FF", "Convites"), List.of(
+                "<#8B949E>Convites de outros clans.",
                 "",
-                "<color:#76BCFF>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴄᴇssᴀʀ"
+                ClanUI.click("ᴠᴇʀ ᴄᴏɴᴠɪᴛᴇs")
         )));
 
-        // Slot 32 - Tops (em breve)
-        inv.setItem(42, buildItem(null, "EMERALD", "<color:#008DFF>Tops", List.of(
-                "<#848c94>Clique para ver",
-                "<#848c94>os melhores clans.",
+        // Slot 42 - Tops
+        inv.setItem(42, buildItem(null, "EMERALD", ClanUI.gradientTitle("#008DFF", "#4DB8FF", "Tops"), List.of(
+                "<#8B949E>Ranking de clans do servidor.",
                 "",
-                "<color:#008DFF>ᴇᴍ ʙʀᴇᴠᴇ"
+                ClanUI.click("ᴠᴇʀ ʀᴀɴᴋɪɴɢ")
         )));
 
-        // Slot 33 - Tesouro (em breve)
-        inv.setItem(33, buildItem(null, "RECOVERY_COMPASS", "<color:#fc782c>Tesouro do clan", List.of(
-                "<#848c94>Gerencie o dinheiro que seu clan",
-                "<#848c94>irá utilizar em conjunto.",
+        // Slot 39 - Histórico
+        inv.setItem(39, buildItem(null, "WRITABLE_BOOK", ClanUI.gradientTitle("#CBD1D7", "#FFFFFF", "Histórico"), List.of(
+                "<#8B949E>Últimas ações do clan.",
                 "",
-                "<color:#fc782c>ᴇᴍ ʙʀᴇᴠᴇ"
+                ClanUI.click("ᴠᴇʀ ʟᴏɢs")
+        )));
+
+        // Slot 40 - Cargos
+        inv.setItem(40, buildItem(null, "NAME_TAG", ClanUI.gradientTitle("#FCC850", "#FFE08A", "Cargos"), List.of(
+                "<#8B949E>Cargos personalizados e permissões.",
+                "",
+                isLeader ? ClanUI.click("ɢᴇʀᴇɴᴄɪᴀʀ ᴄᴀʀɢᴏs") : "<#8B949E>Apenas o líder pode gerenciar."
+        )));
+
+        // Slot 33 - Tesouro (FUNCIONAL)
+        inv.setItem(33, buildItem(null, "RECOVERY_COMPASS", ClanUI.gradientTitle("#FC782C", "#FFAA66", "Tesouro"), List.of(
+                "<#8B949E>Dinheiro compartilhado do clan.",
+                "",
+                ClanUI.stat("Saldo", treasuryFmt + " coins"),
+                "",
+                ClanUI.click("ᴀʙʀɪʀ ᴛᴇsᴏᴜʀᴏ")
         )));
 
         // Slot 34 - Sair / Desfazer
         inv.setItem(34, buildItem(null, "RED_DYE",
-                isLeader ? "<color:#EF2E2E>Desfazer o clan" : "<color:#EF2E2E>Sair do clan",
+                isLeader ? ClanUI.gradientTitle("#EF2E2E", "#FF6B6B", "Desfazer Clan") : ClanUI.gradientTitle("#EF2E2E", "#FF6B6B", "Sair do Clan"),
                 List.of(
                         "",
-                        isLeader ? "<#848c94>Isso irá apagar o clan permanentemente!" : "<#848c94>Você sairá do clan.",
+                        isLeader ? "<#FF6B6B>⚠ Apaga o clan permanentemente!" : "<#8B949E>Você sairá do clan.",
                         "",
-                        "<#e22c27>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴄᴏɴꜰɪʀᴍᴀʀ"
+                        ClanUI.click("ᴄᴏɴꜰɪʀᴍᴀʀ")
                 )));
 
+        ClanUI.fillBackground(inv, 54,
+                10, 11, 12, 15, 16, 28, 29, 30, 33, 34, 37, 38, 39, 40, 42, 43);
+
         player.openInventory(inv);
+        ClanUI.openSound(player);
     }
 
     // ─────────────────────────────────────────────
@@ -306,7 +337,15 @@ public class ClanGUI implements InventoryHolder {
                 mm.deserialize("<dark_gray>Membros — " + clan.getTag() + pageLabel));
         holder.inventory = inv;
 
-        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        ClanManager cm = PSDK.getInstance().getClanManager();
+        // Garante que os cargos padrão existem (migra 'vice'/'membro' legados) e
+        // recarrega os membros para exibir os nomes de cargo atualizados.
+        cm.getRoles(clan.getId());
+        clan.setMembers(cm.getMembers(clan.getId()));
+        members = clan.getMembers();
+
+        boolean canKick = cm.hasPermission(clan.getId(), player.getUniqueId(), "kick");
+        boolean canInvite = cm.hasPermission(clan.getId(), player.getUniqueId(), "invite");
         int start = page * MEMBERS_PER_PAGE;
 
         for (int i = 0; i < MEMBER_SLOTS.length; i++) {
@@ -315,12 +354,25 @@ public class ClanGUI implements InventoryHolder {
                 ClanMember member = members.get(memberIdx);
                 Player mp = Bukkit.getPlayer(member.uuid());
                 String status = mp != null ? "<#10fc46>Online" : "<#e22c27>Offline";
-                String roleDisplay = member.role().equals("lider") ? "<#ff9008>Líder" : "<gray>Membro";
+                String roleDisplay = member.role().equals("lider")
+                        ? "<#ff9008>Líder"
+                        : "<#fcc850>" + member.role();
 
-                ItemStack head = buildItem(mp, "{player}", "", List.of(
+                boolean isLeaderViewing = clan.getLeader().equals(player.getUniqueId());
+                List<String> lore = new ArrayList<>(List.of(
                         "<#848c94>Cargo: " + roleDisplay,
                         "<#848c94>Status: " + status
                 ));
+                if (isLeaderViewing && !member.role().equals("lider")) {
+                    lore.add("");
+                    lore.add("<#fcc850>Clique direito para alterar o cargo");
+                }
+                if (canKick && !member.role().equals("lider") && !member.uuid().equals(player.getUniqueId())) {
+                    if (!isLeaderViewing) lore.add("");
+                    lore.add("<#e22c27>Shift+Clique para expulsar");
+                }
+
+                ItemStack head = buildItem(mp, "{player}", "", lore);
                 Component nick = mp != null
                         ? resolveNick(mp)
                         : mm.deserialize("<#cbd1d7>" + member.name());
@@ -336,7 +388,7 @@ public class ClanGUI implements InventoryHolder {
             inv.setItem(45, buildItem(null, "ARROW", "<#b1fcb6>← Anterior", List.of("<#848c94>Página anterior de membros")));
         }
         inv.setItem(48, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
-        if (isLeader && members.size() < limit) {
+        if (canInvite && members.size() < limit) {
             inv.setItem(50, buildItem(null, "MAP", "<#ef323d>Enviar convite", List.of(
                     "<#848c94>Clique para convidar",
                     "<#848c94>um jogador para o clan.",
@@ -407,8 +459,8 @@ public class ClanGUI implements InventoryHolder {
         holder.guiType = "allies_page_" + page;
 
         String title = page == 0
-                ? "<dark_gray>Aliados — " + clan.getTag()
-                : "<dark_gray>Rivais — " + clan.getTag();
+                ? ClanUI.gradientTitle("#76BCFF", "#4D9FFF", "Aliados — " + clan.getTag())
+                : ClanUI.gradientTitle("#FF6B6B", "#E22C27", "Rivais — " + clan.getTag());
         Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize(title));
         holder.inventory = inv;
 
@@ -418,6 +470,37 @@ public class ClanGUI implements InventoryHolder {
 
         ClanManager cm = PSDK.getInstance().getClanManager();
         List<Clan> list = page == 0 ? cm.getAllies(clan.getId()) : cm.getRivals(clan.getId());
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+
+        // Página de aliados: pedidos de aliança recebidos (linha 5) + toggle de PvP aliado.
+        if (page == 0) {
+            List<Clan> requests = cm.getIncomingAllyRequests(clan.getId());
+            int[] reqSlots = {37, 38, 39, 40, 41, 42, 43};
+            for (int i = 0; i < reqSlots.length && i < requests.size(); i++) {
+                Clan requester = requests.get(i);
+                inv.setItem(reqSlots[i], buildItem(null, "PAPER",
+                        ClanText.formatClanTag(requester.getColorHex(), requester.getTag()) + " <#cbd1d7>" + requester.getName(),
+                        isLeader ? List.of(
+                                "<#fcc850>Pedido de aliança pendente",
+                                "",
+                                "<#10fc46>Clique para aceitar",
+                                "<#e22c27>Shift+Clique para recusar"
+                        ) : List.of("<#fcc850>Pedido de aliança pendente", "<#848c94>Apenas o líder pode responder.")));
+            }
+
+            boolean allyFf = clan.isAllyFriendlyFire();
+            inv.setItem(45, buildItem(null, allyFf ? "FIRE_CHARGE" : "FLINT_AND_STEEL",
+                    allyFf ? "<#FF6B6B>PvP com Aliados <bold>[ATIVO]</bold>" : "<#848c94>PvP com Aliados <bold>[INATIVO]</bold>",
+                    isLeader ? List.of(
+                            "<#848c94>Permite PvP contra clans aliados.",
+                            "<#848c94>Só libera se AMBOS os clans ativarem.",
+                            "",
+                            allyFf ? "<#e22c27>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴅᴇsᴀᴛɪᴠᴀʀ" : "<#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴛɪᴠᴀʀ"
+                    ) : List.of(
+                            "<#848c94>Permite PvP contra clans aliados.",
+                            "<#848c94>Apenas o líder pode alterar."
+                    )));
+        }
 
         for (int i = 0; i < slots.length; i++) {
             if (i < list.size()) {
@@ -438,12 +521,16 @@ public class ClanGUI implements InventoryHolder {
                                              (Bukkit.getOfflinePlayer(other.getLeader()).getName() != null
                                               ? Bukkit.getOfflinePlayer(other.getLeader()).getName() : "???"))
                                     .decoration(TextDecoration.ITALIC, false);
-                    meta.lore(List.of(
+                    List<Component> lore = new ArrayList<>(List.of(
                             mm.deserialize("<#848c94>Membros: <#cbd1d7>" + other.getMembers().size()).decoration(TextDecoration.ITALIC, false),
                             Component.empty().decoration(TextDecoration.ITALIC, false).append(mm.deserialize("<#848c94>Líder: ")).append(leaderNick),
                             Component.empty(),
                             mm.deserialize(color + (page == 0 ? "ᴀʟɪᴀᴅᴏ" : "ʀɪᴠᴀʟ")).decoration(TextDecoration.ITALIC, false)
                     ));
+                    if (isLeader) {
+                        lore.add(mm.deserialize("<#e22c27>Shift+Clique para remover").decoration(TextDecoration.ITALIC, false));
+                    }
+                    meta.lore(lore);
                     head.setItemMeta(meta);
                 }
                 inv.setItem(slots[i], head);
@@ -459,8 +546,190 @@ public class ClanGUI implements InventoryHolder {
             inv.setItem(26, buildItem(null, "ARROW", "<#e22c27>Rivais", List.of("<#848c94>Ver clans rivais")));
         }
 
+        if (isLeader) {
+            String addTitle = page == 0
+                    ? ClanUI.gradientTitle("#76BCFF", "#4D9FFF", "Adicionar Aliado")
+                    : ClanUI.gradientTitle("#FF6B6B", "#E22C27", "Adicionar Rival");
+            inv.setItem(47, buildItem(null, "NAME_TAG", addTitle, List.of(
+                    "<#8B949E>Digite a tag do clan no chat.",
+                    "",
+                    ClanUI.click("ᴀᴅɪᴄɪᴏɴᴀʀ")
+            )));
+        }
+
+        inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        ClanUI.fillBackground(inv, 54, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43, 45, 47, 49);
+        player.openInventory(inv);
+        ClanUI.openSound(player);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Menu: Tesouro
+    // ─────────────────────────────────────────────
+    public static void openTreasuryGUI(Player player, Clan clan) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "treasury";
+        Inventory inv = Bukkit.createInventory(holder, 27,
+                mm.deserialize(ClanUI.gradientTitle("#FC782C", "#FFAA66", "Tesouro — " + clan.getTag())));
+        holder.inventory = inv;
+
+        ClanManager cm = PSDK.getInstance().getClanManager();
+        double balance = cm.getTreasuryCoins(clan.getId());
+        boolean canWithdraw = cm.hasPermission(clan.getId(), player.getUniqueId(), "treasury");
+
+        inv.setItem(13, buildItem(null, "RECOVERY_COMPASS", ClanUI.gradientTitle("#FC782C", "#FFAA66", "Saldo do Tesouro"), List.of(
+                "<#8B949E>Dinheiro compartilhado do clan.",
+                "",
+                ClanUI.stat("Saldo", String.format("%,.0f", balance).replace(",", ".") + " coins")
+        )));
+
+        inv.setItem(11, buildItem(null, "GOLD_INGOT", ClanUI.gradientTitle("#10FC46", "#3DFF8A", "Depositar"), List.of(
+                "<#8B949E>Transfira coins do seu saldo",
+                "<#8B949E>para o tesouro do clan.",
+                "",
+                ClanUI.click("ᴅᴇᴘᴏsɪᴛᴀʀ")
+        )));
+
+        inv.setItem(15, buildItem(null, "HOPPER", ClanUI.gradientTitle("#FF6B6B", "#FF9999", "Sacar"), canWithdraw ? List.of(
+                "<#8B949E>Transfira coins do tesouro",
+                "<#8B949E>para o seu saldo.",
+                "",
+                ClanUI.click("sᴀᴄᴀʀ")
+        ) : List.of("<#8B949E>Apenas o líder ou membros", "<#8B949E>autorizados podem sacar.")));
+
+        inv.setItem(22, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        ClanUI.fillBackground(inv, 27, 11, 13, 15, 22);
+        player.openInventory(inv);
+        ClanUI.openSound(player);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Menu: Tops de clans
+    // ─────────────────────────────────────────────
+    /** tab: 0 = membros, 1 = kills, 2 = tesouro. */
+    public static void openClanTopsGUI(Player player, int tab) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "clan_tops_" + tab;
+        Inventory inv = Bukkit.createInventory(holder, 27, mm.deserialize(ClanUI.gradientTitle("#008DFF", "#4DB8FF", "Tops de Clans")));
+        holder.inventory = inv;
+
+        ClanTopQueryService.ClanTopType type = switch (tab) {
+            case 1 -> ClanTopQueryService.ClanTopType.KILLS;
+            case 2 -> ClanTopQueryService.ClanTopType.TREASURY;
+            default -> ClanTopQueryService.ClanTopType.MEMBERS;
+        };
+        List<ClanTopQueryService.ClanTopEntry> entries =
+                PSDK.getInstance().getClanTopQueryService().getTop(type);
+
+        String[] tabNames = {"Membros", "Kills", "Tesouro"};
+        String[] tabMats = {"PLAYER_HEAD", "DIAMOND_SWORD", "GOLD_INGOT"};
+        int[] tabSlots = {11, 13, 15};
+        for (int t = 0; t < 3; t++) {
+            boolean active = t == tab;
+            List<Component> lore = new ArrayList<>();
+            if (active) {
+                for (int i = 0; i < ClanTopQueryService.LIMIT; i++) {
+                    if (i < entries.size() && entries.get(i).value() > 0) {
+                        ClanTopQueryService.ClanTopEntry e = entries.get(i);
+                        String value = t == 2
+                                ? String.format("%,.0f", e.value()).replace(",", ".")
+                                : String.format("%,d", (long) e.value()).replace(",", ".");
+                        lore.add(mm.deserialize("<!italic><#848c94>" + (i + 1) + " - <reset>"
+                                + ClanText.formatClanTag(e.color(), e.tag())
+                                + " <#cbd1d7>" + e.name() + " <#848c94>: <#cbd1d7>" + value));
+                    } else {
+                        lore.add(mm.deserialize("<!italic><#848c94>" + (i + 1) + " - Vago"));
+                    }
+                }
+            } else {
+                lore.add(mm.deserialize("<!italic><#848c94>Clique para ver este top."));
+            }
+            inv.setItem(tabSlots[t], buildItemWithComponentLore(tabMats[t],
+                    (active ? ClanUI.gradientTitle("#008DFF", "#4DB8FF", "Top " + tabNames[t])
+                            : "<#8B949E>Top " + tabNames[t]), lore));
+        }
+
+        inv.setItem(22, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        ClanUI.fillBackground(inv, 27, 11, 13, 15, 22);
+        player.openInventory(inv);
+        ClanUI.openSound(player);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Menu: Histórico (logs)
+    // ─────────────────────────────────────────────
+    public static void openLogsGUI(Player player, Clan clan) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "logs";
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                mm.deserialize("<dark_gray>Histórico — " + clan.getTag()));
+        holder.inventory = inv;
+
+        List<ClanManager.ClanLog> logs = PSDK.getInstance().getClanManager().getLogs(clan.getId(), 45);
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+
+        if (logs.isEmpty()) {
+            inv.setItem(22, buildItem(null, "BARRIER", "<#848c94>Nenhum registro ainda", List.of(
+                    "<#848c94>As ações do clan aparecerão aqui.")));
+        }
+        for (int i = 0; i < logs.size() && i < 45; i++) {
+            ClanManager.ClanLog log = logs.get(i);
+            inv.setItem(i, buildItem(null, logMaterial(log.action()),
+                    "<#cbd1d7>" + logTitle(log.action()), List.of(
+                            "<#848c94>" + log.detail(),
+                            "",
+                            "<#848c94>Por: <#cbd1d7>" + log.actor(),
+                            "<#848c94>Em: <#cbd1d7>" + sdf.format(new Date(log.at()))
+                    )));
+        }
+
         inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
         player.openInventory(inv);
+    }
+
+    private static String logMaterial(String action) {
+        return switch (action) {
+            case "expulsar"           -> "IRON_SWORD";
+            case "entrar"             -> "LIME_DYE";
+            case "sair"               -> "GRAY_DYE";
+            case "deposito", "saque"  -> "GOLD_INGOT";
+            case "pvp"                -> "FLINT_AND_STEEL";
+            case "ally", "unally"     -> "BLUE_DYE";
+            case "rival", "unrival"   -> "RED_DYE";
+            case "promover", "rebaixar", "cargo" -> "NAME_TAG";
+            case "transferir"         -> "GOLDEN_HELMET";
+            default -> "PAPER";
+        };
+    }
+
+    private static String logTitle(String action) {
+        return switch (action) {
+            case "expulsar"   -> "Expulsão";
+            case "entrar"     -> "Entrada";
+            case "sair"       -> "Saída";
+            case "deposito"   -> "Depósito no tesouro";
+            case "saque"      -> "Saque do tesouro";
+            case "pvp"        -> "PvP interno";
+            case "ally"       -> "Aliança";
+            case "unally"     -> "Fim de aliança";
+            case "rival"      -> "Rivalidade";
+            case "unrival"    -> "Fim de rivalidade";
+            case "promover"   -> "Promoção";
+            case "rebaixar"   -> "Rebaixamento";
+            case "cargo"      -> "Cargo";
+            case "transferir" -> "Transferência de liderança";
+            default -> action;
+        };
+    }
+
+    private static ItemStack buildItemWithComponentLore(String materialName, String name, List<Component> lore) {
+        ItemStack item = buildItem(null, materialName, name, List.of());
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.lore(lore);
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     // ─────────────────────────────────────────────
@@ -636,6 +905,7 @@ public class ClanGUI implements InventoryHolder {
             lore.add(mm.deserialize(permLine("Expulsar", perms.kick())).decoration(TextDecoration.ITALIC, false));
             lore.add(mm.deserialize(permLine("Baú", perms.chest())).decoration(TextDecoration.ITALIC, false));
             lore.add(mm.deserialize(permLine("Mercado", perms.market())).decoration(TextDecoration.ITALIC, false));
+            lore.add(mm.deserialize(permLine("Tesouro", perms.treasury())).decoration(TextDecoration.ITALIC, false));
             lore.add(Component.empty());
             lore.add(mm.deserialize(isLeaderMember
                     ? "<#ff9008>Líder — permissões totais"
@@ -675,9 +945,126 @@ public class ClanGUI implements InventoryHolder {
         inv.setItem(12, buildPermToggle("IRON_SWORD", "Expulsar", perms.kick(), "Permitir expulsar membros"));
         inv.setItem(14, buildPermToggle("CHEST", "Baú", perms.chest(), "Permitir usar o baú do clan"));
         inv.setItem(16, buildPermToggle("EMERALD", "Mercado", perms.market(), "Permitir usar o mercado"));
-        inv.setItem(22, buildPermToggle("FLINT_AND_STEEL", "Toggle PvP", perms.pvpToggle(), "Permitir ativar/desativar PvP aliado"));
+        inv.setItem(20, buildPermToggle("FLINT_AND_STEEL", "Toggle PvP", perms.pvpToggle(), "Permitir ativar/desativar PvP aliado"));
+        inv.setItem(24, buildPermToggle("RECOVERY_COMPASS", "Tesouro", perms.treasury(), "Permitir sacar do tesouro do clan"));
 
         inv.setItem(31, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        player.openInventory(inv);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Cargos personalizados
+    // ─────────────────────────────────────────────
+    /** Slots onde os cargos são listados (2 linhas de 7). */
+    public static final int[] ROLE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+
+    /** Lista os cargos do clan; líder pode criar, editar e excluir. */
+    public static void openRolesGUI(Player player, Clan clan) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "roles";
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                mm.deserialize("<dark_gray>Cargos — " + clan.getTag()));
+        holder.inventory = inv;
+
+        ClanManager cm = PSDK.getInstance().getClanManager();
+        List<ClanManager.ClanRole> roles = cm.getRoles(clan.getId());
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+
+        // Item informativo do líder (cargo fixo, sempre no topo).
+        inv.setItem(4, buildItem(null, "GOLDEN_HELMET", "<#ff9008>Líder", List.of(
+                "<#848c94>Cargo fixo do dono do clan.",
+                "<#848c94>Tem todas as permissões.",
+                "",
+                "<#848c94>Para trocar: <#cbd1d7>/clan transferir"
+        )));
+
+        for (int i = 0; i < ROLE_SLOTS.length; i++) {
+            if (i >= roles.size()) break;
+            ClanManager.ClanRole role = roles.get(i);
+            List<String> lore = new ArrayList<>(List.of(
+                    "<#848c94>Posição: <#cbd1d7>" + (i + 1) + "º (abaixo do líder)",
+                    "",
+                    permLine("Convidar", role.invite()),
+                    permLine("Expulsar", role.kick()),
+                    permLine("Baú", role.chest()),
+                    permLine("Mercado", role.market()),
+                    permLine("Toggle PvP", role.pvpToggle()),
+                    permLine("Tesouro", role.treasury())
+            ));
+            if (isLeader) {
+                lore.add("");
+                lore.add("<#fcc850>Clique para editar");
+                if (roles.size() > 1) lore.add("<#e22c27>Shift+Clique para excluir");
+            }
+            inv.setItem(ROLE_SLOTS[i], buildItem(null, "NAME_TAG", "<#fcc850>" + role.name(), lore));
+        }
+
+        if (isLeader && roles.size() < ClanManager.MAX_ROLES) {
+            inv.setItem(40, buildItem(null, "LIME_DYE", "<#10fc46>Criar cargo", List.of(
+                    "<#848c94>Digite o nome do novo cargo",
+                    "<#848c94>no chat após clicar.",
+                    "",
+                    "<#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴄʀɪᴀʀ"
+            )));
+        }
+        inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        player.openInventory(inv);
+    }
+
+    /** Edição de um cargo: toggles de permissão + renomear. */
+    public static void openRoleEditGUI(Player player, Clan clan, ClanManager.ClanRole role) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "role_edit";
+        holder.roleId = role.id();
+        Inventory inv = Bukkit.createInventory(holder, 36,
+                mm.deserialize("<dark_gray>Cargo - " + role.name()));
+        holder.inventory = inv;
+
+        inv.setItem(10, buildPermToggle("NETHER_STAR", "Convidar", role.invite(), "Permitir convidar jogadores"));
+        inv.setItem(12, buildPermToggle("IRON_SWORD", "Expulsar", role.kick(), "Permitir expulsar membros"));
+        inv.setItem(14, buildPermToggle("CHEST", "Baú", role.chest(), "Permitir usar o baú do clan"));
+        inv.setItem(16, buildPermToggle("EMERALD", "Mercado", role.market(), "Permitir usar o mercado"));
+        inv.setItem(20, buildPermToggle("FLINT_AND_STEEL", "Toggle PvP", role.pvpToggle(), "Permitir ativar/desativar PvP aliado"));
+        inv.setItem(24, buildPermToggle("RECOVERY_COMPASS", "Tesouro", role.treasury(), "Permitir sacar do tesouro do clan"));
+
+        inv.setItem(22, buildItem(null, "NAME_TAG", "<#fcc850>Renomear cargo", List.of(
+                "<#848c94>Nome atual: <#cbd1d7>" + role.name(),
+                "<#848c94>Digite o novo nome no chat",
+                "<#848c94>após clicar (2-16 caracteres).",
+                "",
+                "<#fcc850>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ʀᴇɴᴏᴍᴇᴀʀ"
+        )));
+
+        inv.setItem(31, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
+        player.openInventory(inv);
+    }
+
+    /** Escolha de cargo para um membro (aberto pelo líder com clique direito no membro). */
+    public static void openRoleSelectGUI(Player player, Clan clan, ClanMember target, int returnPage) {
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "role_select";
+        holder.targetUuid = target.uuid();
+        holder.returnPage = returnPage;
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                mm.deserialize("<dark_gray>Cargo de " + target.name()));
+        holder.inventory = inv;
+
+        List<ClanManager.ClanRole> roles = PSDK.getInstance().getClanManager().getRoles(clan.getId());
+        for (int i = 0; i < ROLE_SLOTS.length; i++) {
+            if (i >= roles.size()) break;
+            ClanManager.ClanRole role = roles.get(i);
+            boolean current = role.name().equals(target.role());
+            inv.setItem(ROLE_SLOTS[i], buildItem(null, current ? "LIME_DYE" : "NAME_TAG",
+                    "<#fcc850>" + role.name(), current
+                            ? List.of("<#10fc46>Cargo atual deste membro.")
+                            : List.of(
+                                    "<#848c94>Posição: <#cbd1d7>" + (i + 1) + "º",
+                                    "",
+                                    "<#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴛʀɪʙᴜɪʀ"
+                            )));
+        }
+
+        inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
         player.openInventory(inv);
     }
 
@@ -692,6 +1079,12 @@ public class ClanGUI implements InventoryHolder {
     }
 
     public static void openClanChest(Player player, Clan clan) {
+        openClanChest(player, clan, 0);
+    }
+
+    public static void openClanChest(Player player, Clan clan, int page) {
+        page = Math.max(0, Math.min(page, CHEST_MAX_PAGES - 1));
+
         // Anti-dupe: impede que dois jogadores abram o mesmo baú ao mesmo tempo.
         // ATÔMICO (putIfAbsent): dois jogadores no mesmo tick não conseguem abrir os dois.
         UUID current = chestLocks.putIfAbsent(clan.getId(), player.getUniqueId());
@@ -708,19 +1101,21 @@ public class ClanGUI implements InventoryHolder {
         ClanGUI holder = new ClanGUI();
         holder.guiType = "chest";
         holder.clanId = clan.getId();
+        holder.chestPage = page;
         Inventory inv = Bukkit.createInventory(holder, 54,
-                mm.deserialize("<dark_gray>Baú do Clan - " + clan.getTag()));
+                mm.deserialize("<dark_gray>Baú do Clan - " + clan.getTag()
+                        + " <gray>(" + (page + 1) + "/" + CHEST_MAX_PAGES + ")"));
         holder.inventory = inv;
 
-        // Preenche o "vidro" decorativo nos slots que NÃO são de armazenamento nem o botão Fechar,
+        // Preenche o "vidro" decorativo nos slots que NÃO são de armazenamento nem botões,
         // evitando que itens sejam largados em slots que não são salvos.
         ItemStack pane = buildItem(null, "GRAY_STAINED_GLASS_PANE", " ", List.of());
         for (int i = 0; i < 54; i++) {
-            if (!isChestStorageSlot(i) && i != 49) inv.setItem(i, pane);
+            if (!isChestStorageSlot(i) && i != 49 && i != 45 && i != 53) inv.setItem(i, pane);
         }
 
         ClanManager cm = PSDK.getInstance().getClanManager();
-        String data = cm.getChestData(clan.getId());
+        String data = cm.getChestData(clan.getId(), page);
         if (data != null && !data.isEmpty()) {
             ItemStack[] contents = deserializeInventory(data);
             if (contents != null) {
@@ -730,15 +1125,28 @@ public class ClanGUI implements InventoryHolder {
             }
         }
 
+        if (page > 0) {
+            inv.setItem(45, buildItem(null, "ARROW", "<#b1fcb6>← Página " + page, List.of()));
+        } else {
+            inv.setItem(45, pane);
+        }
+        if (page + 1 < CHEST_MAX_PAGES) {
+            inv.setItem(53, buildItem(null, "ARROW", "<#b1fcb6>Página " + (page + 2) + " →", List.of()));
+        } else {
+            inv.setItem(53, pane);
+        }
         inv.setItem(49, buildItem(null, "RED_DYE", "<#EF2E2E>Fechar", List.of()));
 
         player.openInventory(inv);
+        // O openInventory dispara o InventoryCloseEvent da página anterior, que salva
+        // e LIBERA a trava — recoloca aqui para o baú continuar travado durante a navegação.
+        chestLocks.put(clan.getId(), player.getUniqueId());
     }
 
-    public static void saveClanChest(Inventory inv, int clanId) {
+    public static void saveClanChest(Inventory inv, int clanId, int page) {
         ItemStack[] items = new ItemStack[CHEST_SLOTS.length];
         for (int i = 0; i < CHEST_SLOTS.length; i++) items[i] = inv.getItem(CHEST_SLOTS[i]);
-        PSDK.getInstance().getClanManager().saveChestData(clanId, serializeInventory(items));
+        PSDK.getInstance().getClanManager().saveChestData(clanId, page, serializeInventory(items));
     }
 
     // ─────────────────────────────────────────────
@@ -831,7 +1239,7 @@ public class ClanGUI implements InventoryHolder {
                 meta.displayName(mm.deserialize(name).decoration(TextDecoration.ITALIC, false));
             }
             meta.lore(lore.stream()
-                    .map(line -> mm.deserialize("<gray>" + line).decoration(TextDecoration.ITALIC, false))
+                    .map(line -> mm.deserialize(line).decoration(TextDecoration.ITALIC, false))
                     .collect(Collectors.toList()));
             item.setItemMeta(meta);
         }

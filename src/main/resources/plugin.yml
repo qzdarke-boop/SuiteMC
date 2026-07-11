@@ -1,5 +1,5 @@
 name: PSDK
-version: '1.0.17'
+version: '1.0.27'
 main: com.psdk.PSDK
 api-version: '1.21'
 description: Paper Server Development Kit
@@ -154,7 +154,7 @@ commands:
     aliases: [config]
   clan:
     description: Sistema de clans
-    usage: /clan [criar|deletar|aceitar|sair|convidar|info|chat|ally|unally]
+    usage: /clan [criar|deletar|aceitar|sair|convidar|expulsar|transferir|promover|rebaixar|anunciar|descricao|info|chat|ally|unally|rival|unrival]
     aliases: [clans]
   clanAdmin:
     description: Comandos admin de clans

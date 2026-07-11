@@ -14,6 +14,8 @@ public class Clan {
     private long createdAt;
     private boolean isPublic;
     private boolean friendlyFire;
+    private boolean allyFriendlyFire;
+    private String description = "";
     private List<ClanMember> members;
 
     public Clan(int id, String tag, String name, UUID leader, String colorHex, long createdAt, boolean isPublic) {
@@ -38,6 +40,10 @@ public class Clan {
 
     public boolean isPublic() { return isPublic; }
     public boolean isFriendlyFire() { return friendlyFire; }
+    public boolean isAllyFriendlyFire() { return allyFriendlyFire; }
+    public void setAllyFriendlyFire(boolean allyFriendlyFire) { this.allyFriendlyFire = allyFriendlyFire; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description != null ? description : ""; }
     public void setColorHex(String colorHex) { this.colorHex = colorHex; }
     public void setPublic(boolean isPublic) { this.isPublic = isPublic; }
     public void setFriendlyFire(boolean friendlyFire) { this.friendlyFire = friendlyFire; }

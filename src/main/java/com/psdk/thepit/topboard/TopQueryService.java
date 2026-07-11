@@ -19,7 +19,10 @@ public class TopQueryService {
     public static final int PAGE_SIZE = 10;
 
     private final PSDK plugin;
-    private final Map<String, List<TopEntry>> cache = new HashMap<>();
+    /** Swap atômico: leituras nunca veem estado parcial e não precisam de lock. */
+    private volatile Map<String, List<TopEntry>> cache = Map.of();
+    private final java.util.concurrent.atomic.AtomicBoolean refreshing =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     private volatile long lastRefreshMs;
 
     public TopQueryService(PSDK plugin) {
@@ -62,21 +65,29 @@ public class TopQueryService {
 
     private void ensureFresh() {
         if (System.currentTimeMillis() - lastRefreshMs > 20_000L && plugin.isEnabled()) {
-            refreshAll();
+            // Nunca roda queries na main thread — GUI lê o cache atual e agenda refresh.
+            if (org.bukkit.Bukkit.isPrimaryThread()) {
+                org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, this::refreshAll);
+            } else {
+                refreshAll();
+            }
         }
     }
 
     public void refreshAll() {
-        Map<String, List<TopEntry>> next = new HashMap<>();
-        for (TopBoardType type : TopBoardType.values()) {
-            for (TopPeriod period : TopPeriod.values()) {
-                next.put(cacheKey(type, period), queryTop(type, period));
+        if (!refreshing.compareAndSet(false, true)) return;
+        try {
+            Map<String, List<TopEntry>> next = new HashMap<>();
+            for (TopBoardType type : TopBoardType.values()) {
+                for (TopPeriod period : TopPeriod.values()) {
+                    if (period != TopPeriod.GLOBAL && !type.supportsPeriods()) continue;
+                    next.put(cacheKey(type, period), queryTop(type, period));
+                }
             }
-        }
-        synchronized (cache) {
-            cache.clear();
-            cache.putAll(next);
+            cache = next;
             lastRefreshMs = System.currentTimeMillis();
+        } finally {
+            refreshing.set(false);
         }
     }
 
@@ -96,7 +107,9 @@ public class TopQueryService {
                 while (rs.next()) {
                     String name = rs.getString("name");
                     list.add(new TopEntry(parseUuid(rs.getString("uuid")),
-                            name != null ? name : "Desconhecido", rs.getDouble("v")));
+                            name != null ? name : "Desconhecido", rs.getDouble("v"),
+                            blankIfNull(rs.getString("clan_tag")),
+                            blankIfNull(rs.getString("clan_color"))));
                 }
             }
         } catch (SQLException e) {
@@ -108,18 +121,37 @@ public class TopQueryService {
     private String buildSql(TopBoardType type, TopPeriod period) {
         if (period == TopPeriod.GLOBAL) {
             return switch (type) {
-                case KILLS -> "SELECT uuid, name, kills AS v FROM player_data ORDER BY kills DESC LIMIT ?";
-                case COINS -> "SELECT uuid, name, coins AS v FROM player_economy ORDER BY coins DESC LIMIT ?";
-                case HOURS -> "SELECT uuid, name, total_playtime_ms AS v FROM player_data ORDER BY total_playtime_ms DESC LIMIT ?";
+                case KILLS -> buildTopSql("player_data", "kills");
+                case COINS -> buildTopSql("player_economy", "coins");
+                case HOURS -> buildTopSql("player_data", "total_playtime_ms");
+                case DEATHS -> buildTopSql("player_data", "deaths");
+                case LEVEL -> buildTopSql("player_data", "level");
+                case TOKENS -> buildTopSql("player_economy", "tokens");
+                case BLOCKS_BROKEN -> buildTopSql("player_data", "blocks_broken");
+                case BLOCKS_PLACED -> buildTopSql("player_data", "blocks_placed");
             };
         }
+
+        // Só KILLS/COINS/HORAS têm rastreio semanal/mensal.
+        if (!type.supportsPeriods()) return null;
 
         String column = switch (type) {
             case KILLS -> period == TopPeriod.WEEKLY ? "weekly_kills" : "monthly_kills";
             case COINS -> period == TopPeriod.WEEKLY ? "weekly_coins" : "monthly_coins";
             case HOURS -> period == TopPeriod.WEEKLY ? "weekly_playtime_ms" : "monthly_playtime_ms";
+            default -> null;
         };
-        return "SELECT uuid, name, " + column + " AS v FROM player_period_stats ORDER BY " + column + " DESC LIMIT ?";
+        if (column == null) return null;
+        return buildTopSql("player_period_stats", column);
+    }
+
+    private String buildTopSql(String table, String column) {
+        return "SELECT t.uuid, t.name, t." + column + " AS v, " +
+                "(SELECT c.tag FROM clan_members cm JOIN clans c ON c.id = cm.clan_id " +
+                "WHERE cm.player_uuid = t.uuid LIMIT 1) AS clan_tag, " +
+                "(SELECT c.color FROM clan_members cm JOIN clans c ON c.id = cm.clan_id " +
+                "WHERE cm.player_uuid = t.uuid LIMIT 1) AS clan_color " +
+                "FROM " + table + " t ORDER BY t." + column + " DESC LIMIT ?";
     }
 
     private static UUID parseUuid(String raw) {
@@ -129,5 +161,9 @@ public class TopQueryService {
         } catch (IllegalArgumentException ignored) {
             return null;
         }
+    }
+
+    private static String blankIfNull(String value) {
+        return value != null ? value : "";
     }
 }

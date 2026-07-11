@@ -96,7 +96,23 @@ public class BountyManager {
             }
             return false;
         }
+        notifyTargetClan(target, name, novo);
         return true;
+    }
+
+    /** Avisa os membros online do clan do alvo que há recompensa pela cabeça dele. */
+    private void notifyTargetClan(UUID target, String name, double total) {
+        com.psdk.clan.Clan clan = plugin.getClanManager().getClanByPlayer(target);
+        if (clan == null) return;
+        for (com.psdk.clan.ClanMember member : clan.getMembers()) {
+            if (member.uuid().equals(target)) continue;
+            Player online = Bukkit.getPlayer(member.uuid());
+            if (online != null) {
+                online.sendMessage(mm.deserialize(
+                        "<#fcc850><bold>☠ <reset><#cbd1d7>A cabeça de <#fcc850>" + name
+                        + " <#cbd1d7>(seu clan) agora vale <#fcc850>" + fmt(total) + "<#cbd1d7>!"));
+            }
+        }
     }
 
     /** Remove totalmente a recompensa do alvo (cache + banco). */

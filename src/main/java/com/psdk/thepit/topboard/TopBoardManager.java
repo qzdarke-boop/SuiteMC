@@ -169,6 +169,8 @@ public class TopBoardManager {
     }
 
     public void cyclePeriod(Player player, TopBoard board) {
+        // Categorias sem rastreio semanal/mensal ficam travadas em Global.
+        if (!board.getType().supportsPeriods()) return;
         getViewState(player, board).cyclePeriod();
         refreshPlayerHologram(player, board);
     }
@@ -176,6 +178,15 @@ public class TopBoardManager {
     public void nextPage(Player player, TopBoard board) {
         getViewState(player, board).nextPage();
         refreshPlayerHologram(player, board);
+    }
+
+    public void maintainBoardEntities() {
+        for (TopBoard board : boards.values()) {
+            Location loc = board.getLocation();
+            if (loc == null || loc.getWorld() == null) continue;
+            if (!loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) continue;
+            ensureBoardInteraction(board);
+        }
     }
 
     public void updatePlayerHolograms(Player player) {
@@ -217,7 +228,11 @@ public class TopBoardManager {
     private PlayerBoardView getViewState(Player player, TopBoard board) {
         return playerViews
                 .computeIfAbsent(player.getUniqueId(), k -> new ConcurrentHashMap<>())
-                .computeIfAbsent(board.getId(), k -> new PlayerBoardView());
+                .computeIfAbsent(board.getId(), k -> {
+                    PlayerBoardView view = new PlayerBoardView();
+                    if (!board.getType().supportsPeriods()) view.setPeriod(TopPeriod.GLOBAL);
+                    return view;
+                });
     }
 
     private void saveBoard(TopBoard board) {
@@ -246,6 +261,19 @@ public class TopBoardManager {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao salvar top board", e);
         }
+    }
+
+    private void ensureBoardInteraction(TopBoard board) {
+        UUID uuid = board.getInteractionUuid();
+        if (uuid != null) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity instanceof Interaction interaction && interaction.isValid()) {
+                byInteraction.putIfAbsent(uuid, board);
+                return;
+            }
+            byInteraction.remove(uuid);
+        }
+        spawnSharedInteraction(board);
     }
 
     private void spawnSharedInteraction(TopBoard board) {
@@ -293,7 +321,7 @@ public class TopBoardManager {
             e.setBillboard(Display.Billboard.VERTICAL);
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
             e.setSeeThrough(false);
-            e.setShadowed(true);
+            e.setShadowed(false);
             e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             e.setBrightness(new Display.Brightness(15, 15));
             e.setLineWidth(320);
@@ -321,12 +349,15 @@ public class TopBoardManager {
         PlayerBoardView view = getViewState(player, board);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             List<TopEntry> page = queryService.getPage(board.getType(), view.getPeriod(), view.getPage());
-            String text = buildDisplayText(board, view, page);
-            Bukkit.getScheduler().runTask(plugin, () -> applyPlayerDisplayText(player, board, text));
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
+                Component text = buildDisplayText(board, view, page);
+                applyPlayerDisplayText(player, board, text);
+            });
         });
     }
 
-    private void applyPlayerDisplayText(Player player, TopBoard board, String text) {
+    private void applyPlayerDisplayText(Player player, TopBoard board, Component text) {
         if (!player.isOnline()) return;
         Map<String, UUID> displays = playerDisplays.get(player.getUniqueId());
         if (displays == null) return;
@@ -335,40 +366,31 @@ public class TopBoardManager {
         Entity entity = Bukkit.getEntity(displayId);
         if (entity instanceof TextDisplay td && td.isValid()) {
             td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-            td.text(MM.deserialize(text));
+            td.text(text);
         }
     }
 
-    private String buildDisplayText(TopBoard board, PlayerBoardView view, List<TopEntry> entries) {
+    private Component buildDisplayText(TopBoard board, PlayerBoardView view, List<TopEntry> entries) {
         TopBoardType type = board.getType();
-        StringBuilder sb = new StringBuilder();
-        sb.append("<!italic>").append(type.getColor()).append("<bold>").append(type.getTitle()).append("</bold>\n");
-        sb.append("<!italic><#848c94>").append(view.getPeriod().getDisplay()).append("\n\n");
+        Component result = MM.deserialize("<!italic>" + type.getColor() + "<bold>" + type.getTitle() + "</bold><reset>\n")
+                .append(MM.deserialize("<!italic><reset><#848c94>" + view.getPeriod().getDisplay() + "\n\n"));
 
         int startRank = view.rankStart();
         for (int i = 0; i < TopQueryService.PAGE_SIZE; i++) {
             int rank = startRank + i;
             if (i < entries.size() && entries.get(i).value() > 0) {
                 TopEntry entry = entries.get(i);
-                String tag = TopBoardFormat.playerTag(entry.uuid(), entry.name());
                 String value = TopBoardFormat.formatValue(type, entry.value());
-                if (rank <= 3) {
-                    sb.append("<!italic><bold><#848c94>").append(rank).append("º</bold> <white>")
-                            .append(tag).append("<#cbd1d7>: ").append(value).append("\n");
-                } else {
-                    sb.append("<!italic><#848c94>").append(rank).append("º <white>")
-                            .append(tag).append("<#cbd1d7>: ").append(value).append("\n");
-                }
-            } else if (rank <= 3) {
-                sb.append("<!italic><bold><#848c94>").append(rank).append("º</bold> <#848c94>Vago\n");
+                result = result.append(TopBoardFormat.buildHologramRankLine(rank, entry, value));
             } else {
-                sb.append("<!italic><#848c94>").append(rank).append("º <#848c94>Vago\n");
+                result = result.append(TopBoardFormat.buildHologramEmptyLine(rank));
             }
         }
 
-        sb.append("\n<!italic><#848c94>").append(view.rankStart()).append("–").append(view.rankEnd());
-        sb.append("  <#cbd1d7>|  ").append(view.getPeriod().getDisplay());
-        return sb.toString();
+        result = result.append(MM.deserialize(
+                "\n<!italic><reset><#848c94>" + view.rankStart() + "–" + view.rankEnd()
+                        + "  <#cbd1d7>|  " + view.getPeriod().getDisplay()));
+        return result;
     }
 
     private void startRefreshTask() {
@@ -384,6 +406,7 @@ public class TopBoardManager {
         new BukkitRunnable() {
             @Override
             public void run() {
+                maintainBoardEntities();
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     updatePlayerHolograms(player);
                 }

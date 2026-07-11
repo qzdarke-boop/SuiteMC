@@ -104,7 +104,8 @@ public class TopBoardCommand implements CommandExecutor, TabCompleter {
                                                   @NotNull String alias, @NotNull String[] args) {
         String name = command.getName().toLowerCase(Locale.ROOT);
         if (name.equals("settopboard") && args.length == 1) {
-            return filter(List.of("kills", "horas", "coins"), args[0]);
+            return filter(List.of("kills", "horas", "coins", "deaths", "level", "tokens",
+                    "blocosquebrados", "blocoscolocados"), args[0]);
         }
         if (name.equals("topboard") && args.length == 1) {
             return filter(List.of("reload", "reset"), args[0]);

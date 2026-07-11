@@ -33,6 +33,7 @@ import com.psdk.thepit.LevelManager;
 import com.psdk.thepit.KitManager;
 import com.psdk.thepit.KitLootManager;
 import com.psdk.thepit.CombatManager;
+import com.psdk.thepit.CombatInventorySaveManager;
 import com.psdk.thepit.ArenaWandListener;
 import com.psdk.thepit.BlockMineListener;
 import com.psdk.thepit.ArenaProtectionListener;
@@ -162,6 +163,7 @@ public final class PSDK extends JavaPlugin {
     private ArenaManager arenaManager;
     private KitManager kitManager;
     private CombatManager combatManager;
+    private CombatInventorySaveManager combatInventorySaveManager;
     private RegionManager regionManager;
     private ShopManager shopManager;
     private ColinaManager colinaManager;
@@ -175,6 +177,7 @@ public final class PSDK extends JavaPlugin {
     private ClanChatInputListener clanChatInputListener;
     private ColorManager colorManager;
     private ClanColorManager clanColorManager;
+    private com.psdk.clan.ClanTopQueryService clanTopQueryService;
     private ColorPacketManager colorPacketManager;
     private StaffManager staffManager;
     private VipManager vipManager;
@@ -239,6 +242,7 @@ public final class PSDK extends JavaPlugin {
         arenaManager = new ArenaManager(this);
         kitManager = new KitManager(this);
         combatManager = new CombatManager(this);
+        combatInventorySaveManager = new CombatInventorySaveManager(this);
         regionManager = new RegionManager(this);
         shopManager = new ShopManager();
         colinaManager = new ColinaManager(this);
@@ -276,6 +280,9 @@ public final class PSDK extends JavaPlugin {
         bountyManager       = new com.psdk.bounty.BountyManager(this);
         topQueryService     = new TopQueryService(this);
         topBoardManager     = new TopBoardManager(this, topQueryService);
+        clanTopQueryService = new com.psdk.clan.ClanTopQueryService(this);
+        getLogger().info("[Clan] GUI completa — Relações, Tesouro, Tops, Cargos e Logs (v"
+                + getDescription().getVersion() + ")");
 
         // HUD de staff (TPS/MSPT/CPU/Heap/Net/Online/Ping).
         NetworkTrafficMonitor netMonitor = new NetworkTrafficMonitor(this);
@@ -291,6 +298,7 @@ public final class PSDK extends JavaPlugin {
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new CratesExpansion(this).register();
             new ThePitExpansion(this).register();
+            new com.psdk.clan.ClanExpansion(this).register();
             getLogger().info("PlaceholderAPI integrado.");
         }
 
@@ -307,6 +315,7 @@ public final class PSDK extends JavaPlugin {
         com.psdk.util.PortableShulkerListener.saveAllOpen();
         if (playtimeKeyManager != null) playtimeKeyManager.saveAll();
         if (topStatsTracker != null) topStatsTracker.flushAll();
+        if (combatInventorySaveManager != null) combatInventorySaveManager.saveAllEmergency();
         if (playerDataManager != null) playerDataManager.saveAllPlayers();
         com.psdk.ec.EnderChestGUIListener.saveAllOpen();
 
@@ -317,6 +326,7 @@ public final class PSDK extends JavaPlugin {
         if (lootChestManager != null) lootChestManager.clearAll();
         if (topBoardManager != null) topBoardManager.despawnAll();
         if (hologramManager != null) hologramManager.despawnAll();
+        if (combatInventorySaveManager != null) combatInventorySaveManager.markCleanShutdown();
         getServer().getScheduler().cancelTasks(this);
         if (economyManager != null) economyManager.flushAll(); // grava saldos pendentes (write-behind)
         if (databaseManager != null) databaseManager.close();
@@ -563,6 +573,7 @@ public final class PSDK extends JavaPlugin {
     public KitManager getKitManager() { return kitManager; }
     public KitLootManager getKitLootManager() { return kitLootManager; }
     public CombatManager getCombatManager() { return combatManager; }
+    public CombatInventorySaveManager getCombatInventorySaveManager() { return combatInventorySaveManager; }
     public RegionManager getRegionManager() { return regionManager; }
     public ShopManager getShopManager() { return shopManager; }
     public ColinaManager getColinaManager() { return colinaManager; }
@@ -576,6 +587,7 @@ public final class PSDK extends JavaPlugin {
     public ColorManager getColorManager() { return colorManager; }
 
     public ClanColorManager getClanColorManager() { return clanColorManager; }
+    public com.psdk.clan.ClanTopQueryService getClanTopQueryService() { return clanTopQueryService; }
     public ColorPacketManager getColorPacketManager() { return colorPacketManager; }
     public StaffManager getStaffManager() { return staffManager; }
     public LootChestManager getLootChestManager() { return lootChestManager; }

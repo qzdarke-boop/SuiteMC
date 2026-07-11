@@ -135,7 +135,9 @@ CREATE TABLE IF NOT EXISTS clans (
     color         TEXT NOT NULL DEFAULT '#FFFFFF',
     public        INTEGER NOT NULL DEFAULT 0,
     created       INTEGER NOT NULL DEFAULT 0,
-    friendly_fire INTEGER NOT NULL DEFAULT 0
+    friendly_fire INTEGER NOT NULL DEFAULT 0,
+    ally_ff       INTEGER NOT NULL DEFAULT 0,
+    description   TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS clan_allies (
@@ -144,11 +146,60 @@ CREATE TABLE IF NOT EXISTS clan_allies (
     PRIMARY KEY (clan_id, ally_clan_id)
 );
 
+CREATE TABLE IF NOT EXISTS clan_rivals (
+    clan_id        INTEGER NOT NULL,
+    rival_clan_id  INTEGER NOT NULL,
+    PRIMARY KEY (clan_id, rival_clan_id)
+);
+
+CREATE TABLE IF NOT EXISTS clan_requests (
+    clan_id      INTEGER NOT NULL,
+    player_uuid  TEXT NOT NULL,
+    player_name  TEXT NOT NULL,
+    requested_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (clan_id, player_uuid)
+);
+
+CREATE TABLE IF NOT EXISTS clan_treasury (
+    clan_id INTEGER PRIMARY KEY NOT NULL,
+    coins   REAL NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS clan_roles (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    clan_id       INTEGER NOT NULL,
+    name          TEXT NOT NULL,
+    position      INTEGER NOT NULL DEFAULT 0,
+    perm_invite   INTEGER NOT NULL DEFAULT 0,
+    perm_kick     INTEGER NOT NULL DEFAULT 0,
+    perm_chest    INTEGER NOT NULL DEFAULT 1,
+    perm_market   INTEGER NOT NULL DEFAULT 1,
+    perm_pvp      INTEGER NOT NULL DEFAULT 0,
+    perm_treasury INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS clan_ally_requests (
+    clan_id        INTEGER NOT NULL,
+    target_clan_id INTEGER NOT NULL,
+    requested_at   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (clan_id, target_clan_id)
+);
+
+CREATE TABLE IF NOT EXISTS clan_logs (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    clan_id INTEGER NOT NULL,
+    actor   TEXT NOT NULL DEFAULT '',
+    action  TEXT NOT NULL,
+    detail  TEXT NOT NULL DEFAULT '',
+    at      INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS clan_members (
     clan_id     INTEGER NOT NULL,
     player_uuid TEXT NOT NULL,
     player_name TEXT NOT NULL,
     role        TEXT NOT NULL DEFAULT 'membro',
+    role_id     INTEGER NOT NULL DEFAULT 0,
     joined_at   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (clan_id, player_uuid)
 );
@@ -161,13 +212,14 @@ CREATE TABLE IF NOT EXISTS clan_invites (
 );
 
 CREATE TABLE IF NOT EXISTS clan_permissions (
-    clan_id     INTEGER NOT NULL,
-    player_uuid TEXT NOT NULL,
-    perm_invite INTEGER NOT NULL DEFAULT 0,
-    perm_kick   INTEGER NOT NULL DEFAULT 0,
-    perm_chest  INTEGER NOT NULL DEFAULT 1,
-    perm_market INTEGER NOT NULL DEFAULT 1,
-    perm_pvp    INTEGER NOT NULL DEFAULT 0,
+    clan_id       INTEGER NOT NULL,
+    player_uuid   TEXT NOT NULL,
+    perm_invite   INTEGER NOT NULL DEFAULT 0,
+    perm_kick     INTEGER NOT NULL DEFAULT 0,
+    perm_chest    INTEGER NOT NULL DEFAULT 1,
+    perm_market   INTEGER NOT NULL DEFAULT 1,
+    perm_pvp      INTEGER NOT NULL DEFAULT 0,
+    perm_treasury INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (clan_id, player_uuid)
 );
 
@@ -290,4 +342,22 @@ CREATE TABLE IF NOT EXISTS top_boards (
     interaction_uuid   TEXT DEFAULT '',
     period             TEXT DEFAULT 'weekly',
     page               INTEGER DEFAULT 0
+);
+
+-- Sessões de restore de inventário (uma por boot/crash; várias podem coexistir).
+CREATE TABLE IF NOT EXISTS combat_restore_sessions (
+    session_id   TEXT PRIMARY KEY NOT NULL,
+    created_at   INTEGER NOT NULL DEFAULT 0,
+    reason       TEXT NOT NULL DEFAULT 'uptime'
+);
+
+-- Backup de inventário por sessão + jogador (várias sessões pendentes ao mesmo tempo).
+CREATE TABLE IF NOT EXISTS player_combat_inventory_backups (
+    session_id      TEXT NOT NULL,
+    player_uuid     TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    inventory_data  TEXT NOT NULL,
+    saved_at        INTEGER NOT NULL DEFAULT 0,
+    in_combat       INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (session_id, player_uuid)
 );

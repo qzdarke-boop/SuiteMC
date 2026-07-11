@@ -21,8 +21,7 @@ public class KitManager {
     }
 
     public void give(Player p) {
-        if (p.getInventory().getChestplate() != null
-                && !p.getInventory().getChestplate().getType().isAir()) return;
+        if (hasMeaningfulInventory(p)) return;
 
         p.getInventory().clear();
 
@@ -55,6 +54,18 @@ public class KitManager {
         // ── Garantias do kit (rodam DEPOIS do loot, então nunca são sobrescritas) ──
         p.getInventory().setItem(5, new ItemStack(Material.IRON_PICKAXE)); // picareta de ferro garantida
         ensureWeapon(p);                                                   // sempre uma arma de melee (depois da picareta)
+    }
+
+    /** Não sobrescreve inventário se o jogador já trouxe itens do .dat (loot, EC, etc.). */
+    private boolean hasMeaningfulInventory(Player p) {
+        for (ItemStack item : p.getInventory().getStorageContents()) {
+            if (item != null && !item.getType().isAir()) return true;
+        }
+        for (ItemStack item : p.getInventory().getArmorContents()) {
+            if (item != null && !item.getType().isAir()) return true;
+        }
+        ItemStack offhand = p.getInventory().getItemInOffHand();
+        return offhand != null && !offhand.getType().isAir();
     }
 
     /** Garante pelo menos uma arma de melee (espada/machado). Se não tiver, dá uma espada de ferro. */

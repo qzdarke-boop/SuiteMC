@@ -193,11 +193,19 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "aceitar" -> handleAceitar(player, cm, args);
             case "sair" -> handleSair(player, cm);
             case "convidar" -> handleConvidar(player, cm, args);
+            case "expulsar" -> handleExpulsar(player, cm, args);
             case "info" -> handleInfo(player, cm, args);
             case "chat" -> handleChat(player, cm, args);
             case "ally" -> handleAlly(player, cm, args);
             case "unally" -> handleUnally(player, cm, args);
-            default -> player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan [criar|deletar|aceitar|sair|convidar|info|chat|ally|unally]"));
+            case "rival" -> handleRival(player, cm, args);
+            case "unrival" -> handleUnrival(player, cm, args);
+            case "transferir" -> handleTransferir(player, cm, args);
+            case "promover" -> handleCargo(player, cm, args, true);
+            case "rebaixar" -> handleCargo(player, cm, args, false);
+            case "anunciar" -> handleAnunciar(player, cm, args);
+            case "descricao" -> handleDescricao(player, cm, args);
+            default -> player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan [criar|deletar|aceitar|sair|convidar|expulsar|transferir|promover|rebaixar|anunciar|descricao|info|chat|ally|unally|rival|unrival]"));
         }
 
         return true;
@@ -280,6 +288,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             if (leader != null) {
                 leader.sendMessage(mm.deserialize("<#10fc46>" + player.getName() + " <#10fc46>entrou no clan!"));
             }
+            if (clan != null) cm.log(clan.getId(), player.getName(), "entrar", player.getName() + " entrou no clan");
         } else {
             player.sendMessage(mm.deserialize("<#FF0000>Convite não encontrado, expirado, ou clan lotado."));
         }
@@ -298,6 +307,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         cm.removeMember(clan.getId(), player.getUniqueId());
         player.sendMessage(mm.deserialize("<#FF0000>Você saiu do clan <white>" + clan.getTag() + "<#FF0000>."));
+        cm.log(clan.getId(), player.getName(), "sair", player.getName() + " saiu do clan");
     }
 
     private void handleConvidar(Player player, ClanManager cm, String[] args) {
@@ -310,8 +320,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
             return;
         }
-        if (!clan.getLeader().equals(player.getUniqueId())) {
-            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode convidar jogadores!"));
+        if (!cm.hasPermission(clan.getId(), player.getUniqueId(), "invite")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para convidar jogadores!"));
             return;
         }
         int limite = ClanGUI.getMemberLimit(player);   // mesmo limite dinâmico do GUI (base 15, expansível por perm)
@@ -356,6 +366,56 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleExpulsar(Player player, ClanManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan expulsar <jogador>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
+            return;
+        }
+        if (!cm.hasPermission(clan.getId(), player.getUniqueId(), "kick")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para expulsar membros!"));
+            return;
+        }
+
+        String targetInput = args[1];
+        ClanMember target = null;
+        for (ClanMember m : clan.getMembers()) {
+            if (m.name().equalsIgnoreCase(targetInput)) {
+                target = m;
+                break;
+            }
+        }
+        if (target == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado no seu clan!"));
+            return;
+        }
+        if (target.role().equals("lider")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não pode expulsar o líder!"));
+            return;
+        }
+        if (target.uuid().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Use /clan sair para deixar o clan."));
+            return;
+        }
+
+        if (!cm.removeMember(clan.getId(), target.uuid())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível expulsar o membro."));
+            return;
+        }
+
+        ClanGUI.closeClanGuiFor(target.uuid());
+        Player kicked = Bukkit.getPlayer(target.uuid());
+        if (kicked != null) {
+            kicked.sendMessage(mm.deserialize("<#FF0000>Você foi expulso do clan <white>[" + clan.getTag() + "]<#FF0000>."));
+        }
+        player.sendMessage(mm.deserialize("<#10fc46>" + target.name() + " foi expulso do clan."));
+        cm.log(clan.getId(), player.getName(), "expulsar", target.name() + " foi expulso do clan");
+    }
+
     private void handleChat(Player player, ClanManager cm, String[] args) {
         if (args.length < 2) {
             player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan chat <mensagem>"));
@@ -389,10 +449,22 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(mm.deserialize("<#FF0000>Clan não encontrado."));
             return;
         }
-        if (cm.addAlly(clan.getId(), ally.getId())) {
+        String result = cm.requestAlly(clan.getId(), ally.getId());
+        Player allyLeader = Bukkit.getPlayer(ally.getLeader());
+        if ("allied".equals(result)) {
             player.sendMessage(mm.deserialize("<#10fc46>Aliança formada com <white>[" + ally.getTag() + "]<#10fc46>!"));
+            if (allyLeader != null) {
+                allyLeader.sendMessage(mm.deserialize("<#10fc46>Aliança formada com <white>[" + clan.getTag() + "]<#10fc46>!"));
+            }
+            cm.log(clan.getId(), player.getName(), "ally", "Aliança formada com [" + ally.getTag() + "]");
+            cm.log(ally.getId(), player.getName(), "ally", "Aliança formada com [" + clan.getTag() + "]");
+        } else if ("requested".equals(result)) {
+            player.sendMessage(mm.deserialize("<#fcc850>Pedido de aliança enviado para <white>[" + ally.getTag() + "]<#fcc850>. Aguardando aceite."));
+            if (allyLeader != null) {
+                allyLeader.sendMessage(mm.deserialize("<#fcc850>O clan <white>[" + clan.getTag() + "]<#fcc850> quer ser seu aliado! Use <yellow>/clan ally " + clan.getTag() + " <#fcc850>para aceitar."));
+            }
         } else {
-            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível formar aliança."));
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível enviar o pedido (já são aliados?)."));
         }
     }
 
@@ -413,8 +485,225 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
         if (cm.removeAlly(clan.getId(), ally.getId())) {
             player.sendMessage(mm.deserialize("<#10fc46>Aliança removida com <white>[" + ally.getTag() + "]<#10fc46>."));
+            cm.log(clan.getId(), player.getName(), "unally", "Aliança removida com [" + ally.getTag() + "]");
         } else {
             player.sendMessage(mm.deserialize("<#FF0000>Não foi possível remover aliança."));
+        }
+    }
+
+    private void handleTransferir(Player player, ClanManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan transferir <jogador>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
+            return;
+        }
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode transferir a liderança!"));
+            return;
+        }
+
+        ClanMember target = null;
+        for (ClanMember m : clan.getMembers()) {
+            if (m.name().equalsIgnoreCase(args[1])) { target = m; break; }
+        }
+        if (target == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado no seu clan!"));
+            return;
+        }
+        if (target.uuid().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você já é o líder!"));
+            return;
+        }
+
+        if (cm.updateClanLeader(clan.getId(), target.uuid())) {
+            player.sendMessage(mm.deserialize("<#10fc46>Liderança transferida para <white>" + target.name() + "<#10fc46>!"));
+            Player newLeader = Bukkit.getPlayer(target.uuid());
+            if (newLeader != null) {
+                newLeader.sendMessage(mm.deserialize("<#fcc850>Você agora é o líder do clan <white>[" + clan.getTag() + "]<#fcc850>!"));
+            }
+            cm.log(clan.getId(), player.getName(), "transferir", "Liderança transferida para " + target.name());
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível transferir a liderança."));
+        }
+    }
+
+    /** /clan promover|rebaixar <jogador> — só o líder gerencia cargos. */
+    private void handleCargo(Player player, ClanManager cm, String[] args, boolean promote) {
+        String uso = promote ? "promover" : "rebaixar";
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan " + uso + " <jogador>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
+            return;
+        }
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar cargos!"));
+            return;
+        }
+
+        ClanMember target = null;
+        for (ClanMember m : clan.getMembers()) {
+            if (m.name().equalsIgnoreCase(args[1])) { target = m; break; }
+        }
+        if (target == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado no seu clan!"));
+            return;
+        }
+        if (target.role().equals("lider")) {
+            player.sendMessage(mm.deserialize("<#FF0000>O líder não pode ser " + (promote ? "promovido" : "rebaixado") + "! Use /clan transferir."));
+            return;
+        }
+
+        // Move o membro um degrau na hierarquia de cargos personalizados.
+        List<ClanManager.ClanRole> roles = cm.getRoles(clan.getId());
+        ClanManager.ClanRole current = cm.getMemberRoleObj(clan.getId(), target.uuid());
+        int idx = -1;
+        for (int i = 0; i < roles.size(); i++) {
+            if (current != null && roles.get(i).id() == current.id()) { idx = i; break; }
+        }
+        if (idx < 0) idx = roles.size() - 1; // sem cargo resolvido: trata como o mais baixo
+
+        int newIdx = promote ? idx - 1 : idx + 1;
+        if (newIdx < 0) {
+            player.sendMessage(mm.deserialize("<#FF0000>" + target.name() + " já está no cargo mais alto."));
+            return;
+        }
+        if (newIdx >= roles.size()) {
+            player.sendMessage(mm.deserialize("<#FF0000>" + target.name() + " já está no cargo mais baixo."));
+            return;
+        }
+        ClanManager.ClanRole newRole = roles.get(newIdx);
+
+        if (cm.setMemberRole(clan.getId(), target.uuid(), newRole)) {
+            player.sendMessage(mm.deserialize("<#10fc46>" + target.name() + " agora é <white>" + newRole.name() + "<#10fc46>."));
+            Player targetPlayer = Bukkit.getPlayer(target.uuid());
+            if (targetPlayer != null) {
+                targetPlayer.sendMessage(promote
+                        ? mm.deserialize("<#fcc850>Você foi promovido a <white>" + newRole.name() + "<#fcc850> no clan!")
+                        : mm.deserialize("<#FF6B6B>Você foi rebaixado a <white>" + newRole.name() + "<#FF6B6B> no clan."));
+            }
+            cm.log(clan.getId(), player.getName(), promote ? "promover" : "rebaixar",
+                    target.name() + " agora é " + newRole.name());
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível alterar o cargo."));
+        }
+    }
+
+    /** /clan anunciar <mensagem> — líder ou vice envia anúncio destacado para o clan. */
+    private void handleAnunciar(Player player, ClanManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan anunciar <mensagem>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
+            return;
+        }
+        // Líder ou cargo com permissão de expulsar (nível de gestão) podem anunciar.
+        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        if (!isLeader && !cm.hasPermission(clan.getId(), player.getUniqueId(), "kick")) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder ou cargos de gestão podem anunciar!"));
+            return;
+        }
+
+        StringBuilder msg = new StringBuilder();
+        for (int i = 1; i < args.length; i++) {
+            if (i > 1) msg.append(" ");
+            msg.append(args[i]);
+        }
+        String plain = msg.toString().replace("<", "").replace(">", "");
+
+        for (ClanMember member : clan.getMembers()) {
+            Player online = Bukkit.getPlayer(member.uuid());
+            if (online == null) continue;
+            online.sendMessage(mm.deserialize(""));
+            online.sendMessage(mm.deserialize("<#fcc850><bold>ANÚNCIO DO CLAN</bold> <gray>por <white>" + player.getName()));
+            online.sendMessage(mm.deserialize("<white>" + plain));
+            online.sendMessage(mm.deserialize(""));
+        }
+    }
+
+    /** /clan descricao <texto> — só o líder define a descrição exibida no /clan info. */
+    private void handleDescricao(Player player, ClanManager cm, String[] args) {
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não está em um clan!"));
+            return;
+        }
+        if (!clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode alterar a descrição!"));
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i < args.length; i++) {
+            if (i > 1) sb.append(" ");
+            sb.append(args[i]);
+        }
+        String desc = sb.toString().replace("<", "").replace(">", "").trim();
+        if (desc.length() > 64) {
+            player.sendMessage(mm.deserialize("<#FF0000>A descrição deve ter no máximo 64 caracteres!"));
+            return;
+        }
+        if (cm.setClanDescription(clan.getId(), desc)) {
+            player.sendMessage(desc.isEmpty()
+                    ? mm.deserialize("<#10fc46>Descrição do clan removida.")
+                    : mm.deserialize("<#10fc46>Descrição atualizada: <white>" + desc));
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível alterar a descrição."));
+        }
+    }
+
+    private void handleRival(Player player, ClanManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan rival <tag>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null || !clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar rivais!"));
+            return;
+        }
+        Clan rival = cm.getClanByTag(args[1]);
+        if (rival == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Clan não encontrado."));
+            return;
+        }
+        if (cm.addRival(clan.getId(), rival.getId())) {
+            player.sendMessage(mm.deserialize("<#e22c27>Clan <white>[" + rival.getTag() + "]<#e22c27> agora é rival!"));
+            cm.log(clan.getId(), player.getName(), "rival", "[" + rival.getTag() + "] marcado como rival");
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível adicionar o rival."));
+        }
+    }
+
+    private void handleUnrival(Player player, ClanManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(mm.deserialize("<#FF0000>Uso: /clan unrival <tag>"));
+            return;
+        }
+        Clan clan = cm.getClanByPlayer(player.getUniqueId());
+        if (clan == null || !clan.getLeader().equals(player.getUniqueId())) {
+            player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar rivais!"));
+            return;
+        }
+        Clan rival = cm.getClanByTag(args[1]);
+        if (rival == null) {
+            player.sendMessage(mm.deserialize("<#FF0000>Clan não encontrado."));
+            return;
+        }
+        if (cm.removeRival(clan.getId(), rival.getId())) {
+            player.sendMessage(mm.deserialize("<#10fc46>Rivalidade removida com <white>[" + rival.getTag() + "]<#10fc46>."));
+            cm.log(clan.getId(), player.getName(), "unrival", "Rivalidade removida com [" + rival.getTag() + "]");
+        } else {
+            player.sendMessage(mm.deserialize("<#FF0000>Não foi possível remover a rivalidade."));
         }
     }
 
@@ -433,8 +722,13 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         player.sendMessage(mm.deserialize(""));
         player.sendMessage(mm.deserialize(ClanText.formatClanTag(clan.getColorHex(), clan.getTag()) + " <white>" + clan.getName()));
+        if (!clan.getDescription().isEmpty()) {
+            player.sendMessage(mm.deserialize("<gray><i>" + clan.getDescription() + "</i>"));
+        }
         player.sendMessage(mm.deserialize("<gray>Líder: <white>" + Bukkit.getOfflinePlayer(clan.getLeader()).getName()));
         player.sendMessage(mm.deserialize("<gray>Membros: <white>" + clan.getMembers().size() + "/" + ClanGUI.getClanMemberLimit(clan)));
+        long kills = plugin.getClanTopQueryService().getKills(clan.getId());
+        player.sendMessage(mm.deserialize("<gray>Kills (soma dos membros): <white>" + kills));
         player.sendMessage(mm.deserialize(""));
     }
 
@@ -442,19 +736,30 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
         List<String> completions = new ArrayList<>();
         if (args.length == 1) {
-            List<String> subs = List.of("criar", "deletar", "aceitar", "sair", "convidar", "info");
+            List<String> subs = List.of("criar", "deletar", "aceitar", "sair", "convidar", "expulsar", "transferir",
+                    "promover", "rebaixar", "anunciar", "descricao", "info", "ally", "unally", "rival", "unrival");
             String prefix = args[0].toLowerCase();
             for (String s : subs) {
                 if (s.startsWith(prefix)) completions.add(s);
             }
         } else if (args.length == 2) {
             String sub = args[0].toLowerCase();
-            if (sub.equals("convidar")) {
+            if (sub.equals("convidar") || sub.equals("expulsar") || sub.equals("transferir")
+                    || sub.equals("promover") || sub.equals("rebaixar")) {
                 String prefix = args[1].toLowerCase();
+                Clan clan = null;
+                if (sender instanceof Player p) clan = plugin.getClanManager().getClanByPlayer(p.getUniqueId());
+                boolean membersOnly = !sub.equals("convidar");
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    if (p.getName().toLowerCase().startsWith(prefix)) completions.add(p.getName());
+                    if (!p.getName().toLowerCase().startsWith(prefix)) continue;
+                    if (membersOnly && (clan == null || clan.getMembers().stream().noneMatch(m -> m.uuid().equals(p.getUniqueId())))) {
+                        continue;
+                    }
+                    completions.add(p.getName());
                 }
-            } else if (sub.equals("aceitar") || sub.equals("info")) {
+            } else if (sub.equals("aceitar") || sub.equals("info")
+                    || sub.equals("ally") || sub.equals("unally")
+                    || sub.equals("rival") || sub.equals("unrival")) {
                 String prefix = args[1].toUpperCase();
                 for (Clan clan : plugin.getClanManager().getAllClans()) {
                     if (clan.getTag().startsWith(prefix)) completions.add(clan.getTag());

@@ -1,14 +1,65 @@
 package com.psdk.thepit.topboard;
 
 import com.psdk.util.ClanText;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import com.psdk.util.PlayerDisplayFormat;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 
-import java.util.UUID;
-
+/**
+ * Formatação unificada dos rankings: (posição) (clã) (nick formatado) (valor).
+ * O nick vem de {@link PlayerDisplayFormat} — prefix + nome + suffix do LP com
+ * cores e gradientes preservados (VIPs com nick colorido aparecem corretos).
+ */
 public final class TopBoardFormat {
 
+    private static final MiniMessage MM = MiniMessage.miniMessage();
+    private static final Component SPACE = Component.space();
+
     private TopBoardFormat() {}
+
+    // ── Linhas ──────────────────────────────────────────────────────────────
+
+    /** (posição) (clã) (nick formatado) (valor) */
+    public static Component buildRankLine(int position, TopEntry entry, String value) {
+        return positionPart(position)
+                .append(clanPart(entry.clanTag(), entry.clanColor()))
+                .append(PlayerDisplayFormat.displayName(entry.uuid(), entry.name()))
+                .append(valuePart(value));
+    }
+
+    /** Igual a {@link #buildRankLine} mas com quebra de linha (holograma). */
+    public static Component buildHologramRankLine(int position, TopEntry entry, String value) {
+        return buildRankLine(position, entry, value).append(Component.newline());
+    }
+
+    public static Component buildEmptyLine(int position) {
+        return positionPart(position)
+                .append(MM.deserialize("<!italic><reset><#848c94>Vago"));
+    }
+
+    public static Component buildHologramEmptyLine(int position) {
+        return buildEmptyLine(position).append(Component.newline());
+    }
+
+    // ── Partes da linha ─────────────────────────────────────────────────────
+
+    private static Component positionPart(int position) {
+        if (position <= 3) {
+            return MM.deserialize("<!italic><reset><#848c94><bold>" + position + "</bold><#848c94> - ");
+        }
+        return MM.deserialize("<!italic><reset><#848c94>" + position + " - ");
+    }
+
+    private static Component clanPart(String clanTag, String clanColor) {
+        if (clanTag == null || clanTag.isBlank()) return Component.empty();
+        return MM.deserialize("<reset>" + ClanText.formatClanTag(clanColor, clanTag.strip())).append(SPACE);
+    }
+
+    private static Component valuePart(String value) {
+        return MM.deserialize("<!italic><#cbd1d7>: " + value);
+    }
+
+    // ── Valores ─────────────────────────────────────────────────────────────
 
     public static String formatValue(TopBoardType type, double value) {
         if (type == TopBoardType.HOURS) {
@@ -17,22 +68,10 @@ public final class TopBoardFormat {
             long minutes = totalMinutes % 60;
             return hours + "h " + minutes + "m";
         }
-        return String.format("%,d", (long) value).replace(",", ".");
+        return formatValue(value);
     }
 
-    /** Tag LuckPerms (prefix + nick + suffix) em MiniMessage para o holograma. */
-    public static String playerTag(UUID uuid, String name) {
-        if (name == null || name.isBlank()) name = "Desconhecido";
-
-        Player online = uuid != null ? Bukkit.getPlayer(uuid) : null;
-        if (online == null) online = Bukkit.getPlayerExact(name);
-
-        if (online != null) {
-            return ClanText.resolvePlayerTag(online);
-        }
-        if (uuid != null) {
-            return ClanText.resolveOfflinePlayerTag(uuid, name);
-        }
-        return name;
+    public static String formatValue(double value) {
+        return String.format("%,d", (long) value).replace(",", ".");
     }
 }
