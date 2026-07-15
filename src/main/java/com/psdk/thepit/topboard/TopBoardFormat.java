@@ -3,6 +3,8 @@ package com.psdk.thepit.topboard;
 import com.psdk.util.ClanText;
 import com.psdk.util.PlayerDisplayFormat;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
 /**
@@ -21,9 +23,11 @@ public final class TopBoardFormat {
 
     /** (posição) (clã) (nick formatado) (valor) */
     public static Component buildRankLine(int position, TopEntry entry, String value) {
-        return positionPart(position)
+        return Component.empty()
+                .decoration(TextDecoration.ITALIC, false)
+                .append(positionPart(position))
                 .append(clanPart(entry.clanTag(), entry.clanColor()))
-                .append(PlayerDisplayFormat.displayName(entry.uuid(), entry.name()))
+                .append(playerPrefixPart(entry))
                 .append(valuePart(value));
     }
 
@@ -53,6 +57,17 @@ public final class TopBoardFormat {
     private static Component clanPart(String clanTag, String clanColor) {
         if (clanTag == null || clanTag.isBlank()) return Component.empty();
         return MM.deserialize("<reset>" + ClanText.formatClanTag(clanColor, clanTag.strip())).append(SPACE);
+    }
+
+    /**
+     * Isolates the LuckPerms prefix from the gray rank-position style. Unset
+     * colors now fall back to white, matching the original chat rendering.
+     */
+    private static Component playerPrefixPart(TopEntry entry) {
+        return Component.empty()
+                .color(NamedTextColor.WHITE)
+                .decoration(TextDecoration.ITALIC, false)
+                .append(PlayerDisplayFormat.displayName(entry.uuid(), entry.name()));
     }
 
     private static Component valuePart(String value) {

@@ -38,10 +38,20 @@ processResources {
     }
 }
 
+jar {
+    manifest {
+        attributes 'paperweight-mappings-namespace': 'mojang'
+    }
+}
+
 shadowJar {
     archiveBaseName = 'psdk'
     archiveVersion = project.version
     archiveClassifier = ''
+
+    manifest {
+        attributes 'paperweight-mappings-namespace': 'mojang'
+    }
 
     relocate 'org.sqlite', 'com.psdk.libs.sqlite'
 

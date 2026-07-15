@@ -11,7 +11,6 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,18 +68,37 @@ public class InvSeeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        ItemStack[] contents = OfflinePlayerDataUtil.loadInventory(off.getUniqueId());
-        if (contents == null) {
-            player.sendMessage(MM.deserialize("<#e22c27>Não consegui ler o inventário offline de <#fcc850>"
-                    + off.getName() + "<#e22c27>. Peça para ele entrar no servidor."));
-            return true;
-        }
+        String targetName = off.getName();
+        player.sendMessage(MM.deserialize("<#848c94>Carregando o inventário offline de <#fcc850>"
+                + targetName + "<#848c94>..."));
 
-        InvSeeGUI gui = InvSeeGUI.createOffline(off.getUniqueId(), off.getName(), contents);
-        player.openInventory(gui.getInventory());
-        player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 0.9f);
-        player.sendMessage(MM.deserialize("<#10fc46>Editando o inventário de <#fcc850>" + off.getName()
-                + " <gray>(offline — salva ao fechar)<#10fc46>."));
+        OfflinePlayerDataUtil.loadInventoryAsync(plugin, off.getUniqueId()).thenAccept(contents ->
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline()) return;
+
+                    // Never open a stale disk snapshot if the target joined during the read.
+                    Player joined = Bukkit.getPlayer(off.getUniqueId());
+                    if (joined != null && joined.isOnline()) {
+                        InvSeeGUI liveGui = InvSeeGUI.create(joined);
+                        player.openInventory(liveGui.getInventory());
+                        player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 1.2f);
+                        player.sendMessage(MM.deserialize("<#10fc46>O jogador entrou durante o carregamento; "
+                                + "abrindo o inventário online de <#fcc850>" + joined.getName() + "<#10fc46>."));
+                        return;
+                    }
+
+                    if (contents == null) {
+                        player.sendMessage(MM.deserialize("<#e22c27>Não consegui ler o inventário offline de <#fcc850>"
+                                + targetName + "<#e22c27>. Veja o erro detalhado no console."));
+                        return;
+                    }
+
+                    InvSeeGUI gui = InvSeeGUI.createOffline(off.getUniqueId(), targetName, contents);
+                    player.openInventory(gui.getInventory());
+                    player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 0.9f);
+                    player.sendMessage(MM.deserialize("<#10fc46>Editando o inventário de <#fcc850>" + targetName
+                            + " <gray>(offline — salva ao fechar)<#10fc46>."));
+                }));
         return true;
     }
 

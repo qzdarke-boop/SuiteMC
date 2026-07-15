@@ -2,12 +2,15 @@ package com.psdk.util;
 
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 
 /**
  * Lê e ESCREVE inventário e ender chest de jogadores offline direto do playerdata (NBT).
@@ -31,6 +34,33 @@ public final class OfflinePlayerDataUtil {
         return loadItems(uuid, "Inventory", 41);
     }
 
+    /**
+     * Resolves server-only state on the primary thread, then reads and parses
+     * playerdata asynchronously. Future callbacks run on the async thread.
+     */
+    public static CompletableFuture<ItemStack[]> loadInventoryAsync(Plugin plugin, UUID uuid) {
+        CompletableFuture<ItemStack[]> result = new CompletableFuture<>();
+        final File dat;
+        final Object registryAccess;
+        try {
+            dat = datFile(uuid);
+            registryAccess = registryAccess();
+        } catch (Throwable t) {
+            logFailure("preparar leitura", "Inventory", t);
+            result.complete(null);
+            return result;
+        }
+
+        try {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () ->
+                    result.complete(loadItems(dat, registryAccess, "Inventory", 41)));
+        } catch (Throwable t) {
+            logFailure("agendar leitura", "Inventory", t);
+            result.complete(null);
+        }
+        return result;
+    }
+
     public static ItemStack[] loadEnderChest(UUID uuid) {
         return loadItems(uuid, "EnderItems", 27);
     }
@@ -44,6 +74,14 @@ public final class OfflinePlayerDataUtil {
     }
 
     private static File datFile(UUID uuid) {
+        return findPlayerDataFile(uuid);
+    }
+
+    private static File findPlayerDataFile(UUID uuid) {
+        for (org.bukkit.World world : Bukkit.getWorlds()) {
+            File candidate = new File(world.getWorldFolder(), "playerdata/" + uuid + ".dat");
+            if (candidate.isFile()) return candidate;
+        }
         return new File(Bukkit.getWorlds().get(0).getWorldFolder(), "playerdata/" + uuid + ".dat");
     }
 
@@ -52,7 +90,17 @@ public final class OfflinePlayerDataUtil {
     private static ItemStack[] loadItems(UUID uuid, String listKey, int size) {
         try {
             File dat = datFile(uuid);
-            if (!dat.exists()) return null;
+            Object registryAccess = registryAccess();
+            return loadItems(dat, registryAccess, listKey, size);
+        } catch (Throwable t) {
+            logFailure("ler", listKey, t);
+            return null;
+        }
+    }
+
+    private static ItemStack[] loadItems(File dat, Object registryAccess, String listKey, int size) {
+        try {
+            if (!dat.isFile()) return null;
 
             Object root = readRoot(dat);
             if (root == null) return null;
@@ -61,8 +109,6 @@ public final class OfflinePlayerDataUtil {
             if (itemList == null) return new ItemStack[size];
             int listSize = (int) itemList.getClass().getMethod("size").invoke(itemList);
             if (listSize == 0) return new ItemStack[size];
-
-            Object registryAccess = registryAccess();
 
             Class<?> nmsItem = Class.forName("net.minecraft.world.item.ItemStack");
             Class<?> provider = Class.forName("net.minecraft.core.HolderLookup$Provider");
@@ -89,8 +135,7 @@ public final class OfflinePlayerDataUtil {
             }
             return contents;
         } catch (Throwable t) {
-            Bukkit.getLogger().warning("[offline-data] falha ao ler " + listKey + ": "
-                    + t.getClass().getSimpleName() + " - " + t.getMessage());
+            logFailure("ler", listKey, t);
             return null;
         }
     }
@@ -166,10 +211,19 @@ public final class OfflinePlayerDataUtil {
             }
             return true;
         } catch (Throwable t) {
-            Bukkit.getLogger().warning("[offline-data] falha ao escrever " + listKey + ": "
-                    + t.getClass().getSimpleName() + " - " + t.getMessage());
+            logFailure("escrever", listKey, t);
             return false;
         }
+    }
+
+    private static void logFailure(String operation, String listKey, Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        Bukkit.getLogger().log(Level.WARNING,
+                "[offline-data] falha ao " + operation + " " + listKey + ": "
+                        + cause.getClass().getSimpleName() + " - " + cause.getMessage(), failure);
     }
 
     // ──────────────────────────── NBT helpers ────────────────────────────
