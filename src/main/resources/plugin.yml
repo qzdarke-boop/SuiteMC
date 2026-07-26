@@ -115,43 +115,6 @@ commands:
     description: Definir local AFK
     usage: /setafk
     permission: psdk.setafk
-  tell:
-    description: Mensagem privada
-    aliases: [msg, w, t]
-  reply:
-    description: Responder msg privada
-    aliases: [r]
-  say:
-    description: Broadcast admin
-    permission: psdk.say
-  saytoggle:
-    description: Modo say automatico
-    aliases: [st]
-    permission: psdk.saytoggle
-  chatclear:
-    description: Limpar chat
-    aliases: [cc, limparchat]
-    permission: psdk.chatclear
-  lastmsg:
-    description: Historico de msgs de um jogador
-    permission: psdk.lastmsg
-  lockchat:
-    description: Bloquear chat
-    permission: psdk.lockchat
-  openchat:
-    description: Liberar chat
-    permission: psdk.openchat
-  spy:
-    description: Monitorar msgs privadas
-    permission: psdk.spy
-  anunciar:
-    description: Enviar anuncio
-    aliases: [announce]
-    permission: psdk.anunciar
-  settings:
-    description: Configuracoes pessoais
-    usage: /settings
-    aliases: [config]
   clan:
     description: Sistema de clans
     usage: /clan [criar|deletar|aceitar|sair|convidar|expulsar|transferir|promover|rebaixar|anunciar|descricao|info|chat|ally|unally|rival|unrival]
@@ -262,9 +225,6 @@ commands:
   viptime:
     description: Vê o tempo restante dos VIPs.
     usage: /viptime [player]
-  gg:
-    description: Manda um GG durante a comemoração de VIP.
-    usage: /gg
   casar:
     description: Pede casamento para outro jogador.
     usage: /casar <jogador>
@@ -327,51 +287,6 @@ permissions:
     default: op
   psdk.pitem:
     description: Permite dar itens especiais
-    default: op
-  psdk.say:
-    description: Broadcast admin
-    default: op
-  psdk.saytoggle:
-    description: Modo say automatico
-    default: op
-  psdk.chatclear:
-    description: Limpar chat
-    default: op
-  psdk.lastmsg:
-    description: Historico de msgs
-    default: op
-  psdk.lockchat:
-    description: Bloquear chat
-    default: op
-  psdk.openchat:
-    description: Liberar chat
-    default: op
-  psdk.spy:
-    description: Monitorar msgs privadas
-    default: op
-  psdk.anunciar:
-    description: Enviar anuncio
-    default: op
-  psdk.chatbypass:
-    description: Bypass de chat bloqueado
-    default: op
-  psdk.chatdelay.bypass:
-    description: Pula o delay de 3.5s do chat
-    default: op
-  psdk.chat.replybutton:
-    description: Mostra o botao clicavel [R] para responder jogadores no chat
-    default: op
-  psdk.tell.bypass:
-    description: Envia PM mesmo para quem desativou mensagens privadas
-    default: op
-  psdk.antilink.bypass:
-    description: Bypass do filtro de links
-    default: op
-  psdk.colors:
-    description: Permite usar tags MiniMessage no chat
-    default: false
-  psdk.chat.hexbypass:
-    description: Permite usar cores hex, gradientes e rainbow no chat
     default: op
   psdk.crates.use:
     description: Permite usar crates

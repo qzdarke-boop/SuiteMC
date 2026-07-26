@@ -321,7 +321,7 @@ public class TopBoardManager {
             e.setBillboard(Display.Billboard.VERTICAL);
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
             e.setSeeThrough(false);
-            e.setShadowed(false);
+            e.setShadowed(true);
             e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             e.setBrightness(new Display.Brightness(15, 15));
             e.setLineWidth(320);
