@@ -110,6 +110,7 @@ public class PumpkinKing implements BossEntity {
     @Override public boolean isDead() { return dead; }
     @Override public boolean isShielded() { return false; }
     @Override public double getHp() { return hp; }
+    @Override public double getMaxHp() { return MAX_HP; }
     @Override public String getNamePlain() { return NAME_PLAIN; }
     @Override public Map<UUID, Double> getDamageMap() { return damage; }
     @Override public Map<UUID, String> getDamagerNames() { return damagerNames; }

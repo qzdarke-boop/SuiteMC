@@ -133,15 +133,15 @@ public class BossArenaManager implements Listener {
         if (!defined) { msg(requester, "<#FF0000>Defina os 2 cantos primeiro (/bossarena pos1 e pos2)."); return; }
         final long volume = volume();
         if (volume > MAX_VOLUME) {
-            msg(requester, "<#FF0000>Arena grande demais: <#fcc850>" + String.format("%,d", volume)
-                    + " <#FF0000>blocos (max <#fcc850>" + String.format("%,d", MAX_VOLUME) + "<#FF0000>).");
+            msg(requester, "<#FF0000>Arena grande demais: <#6817ff>" + String.format("%,d", volume)
+                    + " <#FF0000>blocos (max <#6817ff>" + String.format("%,d", MAX_VOLUME) + "<#FF0000>).");
             return;
         }
 
         saving = true;
         final World w = world;
         final int aMinX = minX, aMinY = minY, aMinZ = minZ, aMaxX = maxX, aMaxY = maxY, aMaxZ = maxZ;
-        msg(requester, "<#fcc850>Salvando a arena do boss (" + String.format("%,d", volume) + " blocos)...");
+        msg(requester, "<#6817ff>Salvando a arena do boss (" + String.format("%,d", volume) + " blocos)...");
 
         final LinkedBlockingQueue<BlockRow> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
         final AtomicBoolean scanDone = new AtomicBoolean(false);
@@ -183,7 +183,7 @@ public class BossArenaManager implements Listener {
                 blocksInDb = total;
                 saving = false;
                 placedBlocks.clear(); // o estado salvo passa a ser a "estrutura original"
-                msg(requester, "<#10fc46>Arena do boss salva! <#fcc850>" + String.format("%,d", total) + " <#10fc46>blocos no SQLite.");
+                msg(requester, "<#10fc46>Arena do boss salva! <#6817ff>" + String.format("%,d", total) + " <#10fc46>blocos no SQLite.");
             });
         });
 
@@ -257,6 +257,13 @@ public class BossArenaManager implements Listener {
                 int sinceCheck = 0;
                 ParsedBlock row;
                 while ((row = queue.poll()) != null) {
+                    // Jaula ativa: o reset do Boss também preserva vidro/interior e atualiza
+                    // a restauração pendente (não remove nem encerra Jaulas — ver CageManager).
+                    if (plugin.getCageManager().shouldPreserveDuringReset(
+                            w, row.x(), row.y(), row.z(), row.data())) {
+                        if ((++sinceCheck & 1023) == 0 && System.nanoTime() >= deadline) break;
+                        continue;
+                    }
                     Block b = w.getBlockAt(row.x(), row.y(), row.z());
                     if (!b.getBlockData().equals(row.data())) b.setBlockData(row.data(), false); // sem física
                     if ((++sinceCheck & 1023) == 0 && System.nanoTime() >= deadline) break;
@@ -265,6 +272,8 @@ public class BossArenaManager implements Listener {
                     cancel();
                     resetting = false;
                     placedBlocks.clear(); // arena restaurada -> não há mais blocos de jogador
+                    // Re-persiste as Jaulas cujo estado de restauração mudou durante o reset.
+                    plugin.getCageManager().finishResetTouched();
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);

@@ -1,6 +1,8 @@
 package com.psdk.region;
 
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import com.psdk.PSDK;
+import com.psdk.pitems.AbilityCooldownManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -56,8 +58,24 @@ public class RegionProtectionListener implements Listener {
             Material.GRINDSTONE, Material.SMITHING_TABLE
     );
 
+    // ── Bloqueio global de coleta de água/lava (item configurável) ──────────────
+    /** Liga/desliga o bloqueio de coletar água/lava com balde nos mundos do Skill Pit. */
+    private static final boolean BLOCK_LIQUID_PICKUP = true;
+    /** Mensagem exibida ao tentar coletar (padrão visual do projeto). */
+    private static final String LIQUID_PICKUP_MSG = "<#e22c27>Você não pode coletar água ou lava neste modo!";
+    /** Anti-spam da mensagem enquanto o jogador segura o botão. */
+    private static final long LIQUID_MSG_COOLDOWN_MS = 1500L;
+
+    /** Mensagem (chat, não ActionBar) ao tentar usar Ender Pearl preso na Jaula. */
+    private static final String CAGE_PEARL_MSG =
+            "<#e22c27><bold>Jaula ▸ <reset><#cbd1d7>Você não pode usar Ender Pearl preso em uma Jaula!";
+    /** Anti-spam da mensagem da Jaula (segurar o botão / cliques repetidos). */
+    private static final long CAGE_PEARL_MSG_COOLDOWN_MS = 1500L;
+
     private final PSDK plugin;
     private final Map<UUID, Set<String>> playerRegions = new HashMap<>();
+    private final Map<UUID, Long> liquidMsgCooldown = new HashMap<>();
+    private final Map<UUID, Long> cagePearlMsgCooldown = new HashMap<>();
     /** Marca projéteis disparados de dentro de uma área segura (não podem dar dano). */
     private final NamespacedKey safeShotKey;
 
@@ -67,10 +85,12 @@ public class RegionProtectionListener implements Listener {
         startRegionTracker();
     }
 
-    // Evita vazamento: tira o jogador do mapa de regiões quando ele sai.
+    // Evita vazamento: tira o jogador dos mapas quando ele sai.
     @EventHandler
     public void onQuitClearRegions(PlayerQuitEvent event) {
         playerRegions.remove(event.getPlayer().getUniqueId());
+        liquidMsgCooldown.remove(event.getPlayer().getUniqueId());
+        cagePearlMsgCooldown.remove(event.getPlayer().getUniqueId());
     }
 
     private RegionManager rm() {
@@ -346,6 +366,42 @@ public class RegionProtectionListener implements Listener {
         }
     }
 
+    // ---- Coletar líquido com balde (água/lava) — BLOQUEIO GLOBAL no Skill Pit ----
+    // Impede a etapa "fabricar balde → pegar líquido do mapa → escapar da arena".
+    // Vale em QUALQUER local dos mundos do Skill Pit (spawn, área segura, arena, fora dela,
+    // cavernas, montanhas, etc.), independente de região/flag. NÃO usa bypass: nenhum jogador
+    // pode obter WATER_BUCKET/LAVA_BUCKET coletando do mundo (staff usa /give se precisar).
+    // Baldes de leite NÃO disparam este evento, então não são afetados. Cobre também
+    // caldeirões de água/lava (mesmo evento). Só age em mundos do Skill Pit — não afeta
+    // outros mundos que compartilhem a instância. LOWEST para bloquear antes de tudo.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent event) {
+        if (!BLOCK_LIQUID_PICKUP) return;
+        Player player = event.getPlayer();
+        if (!plugin.isSkillPitWorld(player.getWorld())) return;
+
+        // Só água e lava (não bloqueia powder snow nem usos legítimos).
+        Material result  = event.getItemStack()   != null ? event.getItemStack().getType()   : null;
+        Material clicked = event.getBlockClicked() != null ? event.getBlockClicked().getType() : null;
+        boolean waterOrLava =
+                result == Material.WATER_BUCKET || result == Material.LAVA_BUCKET
+                || clicked == Material.WATER || clicked == Material.LAVA
+                || clicked == Material.WATER_CAULDRON || clicked == Material.LAVA_CAULDRON
+                || clicked == Material.BUBBLE_COLUMN;
+        if (!waterOrLava) return;
+
+        event.setCancelled(true);
+        // Anti-desync: cliente volta a ver o balde vazio e o líquido no lugar; sem dupe.
+        player.updateInventory();
+
+        long now = System.currentTimeMillis();
+        Long last = liquidMsgCooldown.get(player.getUniqueId());
+        if (last == null || now - last > LIQUID_MSG_COOLDOWN_MS) {
+            liquidMsgCooldown.put(player.getUniqueId(), now);
+            player.sendActionBar(mm.deserialize(LIQUID_PICKUP_MSG));
+        }
+    }
+
     // ---- Tree Growth ----
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -361,11 +417,78 @@ public class RegionProtectionListener implements Listener {
     public void onEnderPearlLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
         if (!(pearl.getShooter() instanceof Player player)) return;
+        // JAULA (rede de segurança p/ rotas que não passam pelo PlayerLaunchProjectileEvent):
+        // preso em Jaula ativa nunca dispara pearl. ANTES do bypass → vale para OP também.
+        // Silencioso: a mensagem é enviada no gate de lançamento (onEnderPearlCooldown).
+        if (plugin.getCageManager() != null
+                && plugin.getCageManager().isPlayerInsideActiveCage(player)) {
+            event.setCancelled(true);
+            return;
+        }
         if (bypass(player)) return;
         if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL)) {
             event.setCancelled(true);
             player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
         }
+    }
+
+    // Cooldown de 6s da Ender Pearl (padrão visual do escudo, via Player#setCooldown no
+    // AbilityCooldownManager). Usa PlayerLaunchProjectileEvent (Paper) para poder NÃO
+    // consumir a pearl quando o uso é bloqueado, e roda ANTES do ProjectileLaunchEvent —
+    // então o cooldown só inicia num lançamento realmente aceito.
+    //
+    // IMPORTANTE: NÃO usar bypass(player) aqui. bypass() = psdk.region.bypass, que por
+    // padrão é 'op' — se retornássemos cedo, TODO operador pularia o handler e ficava sem
+    // cooldown (era o bug). O bypass de OP é APENAS de tempo e fica centralizado no
+    // AbilityCooldownManager (isReady/start checam isOp). Assim o OP continua respeitando
+    // a região/área segura das pearls e só ignora a espera.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEnderPearlCooldown(PlayerLaunchProjectileEvent event) {
+        if (!(event.getProjectile() instanceof org.bukkit.entity.EnderPearl)) return;
+        Player player = event.getPlayer();
+
+        // JAULA: preso dentro de uma Jaula ativa NÃO pode lançar Ender Pearl. Verificação
+        // pela POSIÇÃO ATUAL + estado ativo real (nunca por lista antiga de presos), via
+        // o gerenciador de Jaulas. Roda ANTES de região/cooldown e ANTES do
+        // ProjectileLaunchEvent: não consome o item (nenhuma mão), não cria o projétil,
+        // não inicia nem renova o cooldown de 6s. Vale também para OP — o bypass de OP é
+        // só de TEMPO (no AbilityCooldownManager), não das proteções da habilidade.
+        if (plugin.getCageManager() != null
+                && plugin.getCageManager().isPlayerInsideActiveCage(player)) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            warnCagePearl(player);
+            return;
+        }
+
+        // Região onde ender pearls estão desativadas: bloqueia SEM consumir (vale p/ OP também).
+        if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL)) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
+            return;
+        }
+
+        // Cooldown ativo: bloqueia SEM consumir e SEM mensagem (a recarga já aparece no item).
+        // Para OP, isReady() é sempre true → nunca cai aqui.
+        AbilityCooldownManager cd = plugin.getAbilityCooldownManager();
+        if (!cd.isReady(player, AbilityCooldownManager.Ability.ENDER_PEARL)) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            return;
+        }
+
+        // Lançamento aceito → inicia o cooldown de 6s (start() é no-op para OP).
+        cd.start(player, AbilityCooldownManager.Ability.ENDER_PEARL);
+    }
+
+    /** Aviso da Jaula (chat, não ActionBar) com anti-spam por jogador. */
+    private void warnCagePearl(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = cagePearlMsgCooldown.get(player.getUniqueId());
+        if (last != null && now - last < CAGE_PEARL_MSG_COOLDOWN_MS) return;
+        cagePearlMsgCooldown.put(player.getUniqueId(), now);
+        player.sendMessage(mm.deserialize(CAGE_PEARL_MSG));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

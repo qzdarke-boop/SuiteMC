@@ -1,9 +1,12 @@
 package com.psdk.pitems;
 
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import com.psdk.PSDK;
+import com.psdk.region.RegionFlag;
 import com.psdk.thepit.BlockMineListener;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -16,7 +19,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -181,13 +183,46 @@ public class PSDKItemListener implements Listener {
 
     // ==================== TRAP (bola de neve que gera teias) ====================
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onTrapLaunch(ProjectileLaunchEvent event) {
-        if (!(event.getEntity() instanceof Snowball snowball)) return;
-        // O item arremessado carrega o PDC do item personalizado (vanilla ou Nexo).
-        if (!"TRAP".equals(PSDKItems.getItemTypeId(snowball.getItem()))) return;
+    // Lançamento via PlayerLaunchProjectileEvent (Paper): permite NÃO consumir o item
+    // quando a tentativa é inválida (fora da arena / expirado), igual ao Troque de Posição.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTrapLaunch(PlayerLaunchProjectileEvent event) {
+        ItemStack thrown = event.getItemStack();
+        if (!"TRAP".equals(PSDKItems.getItemTypeId(thrown))) return;
+        if (!(event.getProjectile() instanceof Snowball snowball)) return;
+
+        Player player = event.getPlayer();
+
+        // Versão temporária expirada: não ativa nem consome (a task remove em seguida).
+        if (PSDKItems.isExpired(thrown)) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            return;
+        }
+
+        // Só pode ser usada na área ATIVA de PvP (dentro da arena E com PvP liberado).
+        // Tentativa inválida não consome o item.
+        if (!isPvpArena(player.getLocation())) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Você só pode usar este item na arena de PvP!"));
+            return;
+        }
+
+        // Cooldown individual (padrão visual do Escudo). Em recarga: NÃO lança nem consome.
+        // isReady() já concede bypass a OP (só o tempo; região/arena seguem valendo).
+        AbilityCooldownManager cd = plugin.getAbilityCooldownManager();
+        if (!cd.isReady(player, AbilityCooldownManager.Ability.CADEIA)) {
+            event.setShouldConsume(false);
+            event.setCancelled(true);
+            return;
+        }
+
         // Marca o projétil para identificá-lo no impacto.
         snowball.getPersistentDataContainer().set(keyTrapProjectile, PersistentDataType.BYTE, (byte) 1);
+
+        // Lançamento aceito → inicia o cooldown (no-op para OP).
+        cd.start(player, AbilityCooldownManager.Ability.CADEIA);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -204,7 +239,18 @@ public class PSDKItemListener implements Listener {
             center = snowball.getLocation().getBlock();
         }
 
+        // Revalida a REGIÃO no impacto: a teia só nasce se o centro estiver na área
+        // ATIVA de PvP (o projétil pode ter saído da arena depois do lançamento).
+        if (!isPvpArena(center.getLocation())) return;
+
         placeWebTrap(center);
+    }
+
+    /** Área ATIVA de PvP = dentro dos limites da arena E com PvP liberado (não é zona segura). */
+    private boolean isPvpArena(Location loc) {
+        if (loc == null) return false;
+        return plugin.getArenaManager().isInsideArena(loc)
+                && plugin.getRegionManager().isAllowed(loc, RegionFlag.PVP);
     }
 
     /**
