@@ -33,8 +33,8 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (args.length < 3) {
-            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /pitem <jogador> <item> <tempo>"));
+        if (args.length < 2) {
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /pitem <jogador> <item> [tempo]"));
             return true;
         }
 
@@ -45,18 +45,31 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
         }
 
         String itemArg = args[1];
-        String timeArg = args[2];
 
-        long duration = PSDKItems.parseTime(timeArg);
-        if (duration <= 0) {
-            sender.sendMessage(mm.deserialize("<#FF0000>Tempo invalido! Exemplos: 10d, 5h, 1d12h"));
-            return true;
+        // O tempo é OPCIONAL:
+        //   sem tempo   → item PERMANENTE (não expira, sem "ITEM EXCLUSIVO"/tempo restante);
+        //   com tempo   → item TEMPORÁRIO (sistema de expiração já existente).
+        // Entregar o item NUNCA inicia o cooldown da habilidade.
+        boolean hasTime = args.length >= 3;
+        long duration = 0L;
+        String timeArg = null;
+        if (hasTime) {
+            timeArg = args[2];
+            duration = PSDKItems.parseTime(timeArg);
+            if (duration <= 0) {
+                sender.sendMessage(mm.deserialize("<#FF0000>Tempo invalido! Exemplos: 10d, 5h, 1d12h"));
+                return true;
+            }
         }
 
         ItemStack item;
 
-        // nexo:<id>  →  cria item Nexo puro sem tipo registrado no enum
+        // nexo:<id>  →  cria item Nexo puro sem tipo registrado no enum (sempre temporário)
         if (itemArg.startsWith("nexo:")) {
+            if (!hasTime) {
+                sender.sendMessage(mm.deserialize("<#FF0000>Itens nexo exigem um tempo! Uso: /pitem <jogador> nexo:<id> <tempo>"));
+                return true;
+            }
             String nexoId = itemArg.substring(5);
             item = tryCreateNexoRaw(nexoId, duration);
             if (item == null) {
@@ -64,20 +77,7 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
         } else {
-            // Tenta encontrar o tipo registrado; suporta tanto o id exato
-            // quanto o nexoId diretamente (ex.: "picareta_infernal")
-            PSDKItems.ItemType type = PSDKItems.ItemType.fromId(itemArg);
-
-            // Se não achou pelo id canônico, tenta pelo nexoId de cada tipo
-            if (type == null) {
-                for (PSDKItems.ItemType t : PSDKItems.ItemType.values()) {
-                    if (t.getNexoId() != null && t.getNexoId().equalsIgnoreCase(itemArg)) {
-                        type = t;
-                        break;
-                    }
-                }
-            }
-
+            PSDKItems.ItemType type = resolveType(itemArg);
             if (type == null) {
                 sender.sendMessage(mm.deserialize("<#FF0000>Item <#fcc850>" + itemArg + " <#FF0000>nao encontrado!"));
                 sender.sendMessage(mm.deserialize("<#a4a4a4>Itens disponiveis: " + Arrays.stream(PSDKItems.ItemType.values())
@@ -86,8 +86,8 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
-            // PSDKItems.create() já chama tryCreateFromNexo() internamente
-            // e aplica lore, PDC e enchants corretamente.
+            // PSDKItems.create() aplica lore, PDC (item_type) e brilho corretamente.
+            // duration <= 0 → versão permanente; duration > 0 → versão temporária.
             item = PSDKItems.create(type, duration);
         }
 
@@ -99,8 +99,49 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(mm.deserialize("<#fcc850>Inventario cheio, item dropado no chao!"));
         }
 
-        sender.sendMessage(mm.deserialize("<#10fc46>Item <#fcc850>" + itemArg + " <#10fc46>dado para <#fcc850>" + target.getName() + " <#10fc46>com duracao de <#fcc850>" + timeArg + "<#10fc46>!"));
+        if (hasTime) {
+            sender.sendMessage(mm.deserialize("<#10fc46>Item <#fcc850>" + itemArg + " <#10fc46>dado para <#fcc850>"
+                    + target.getName() + " <#10fc46>com duracao de <#fcc850>" + timeArg + "<#10fc46>!"));
+        } else {
+            sender.sendMessage(mm.deserialize("<#10fc46>Item <#fcc850>" + itemArg + " <#10fc46>(permanente) dado para <#fcc850>"
+                    + target.getName() + "<#10fc46>!"));
+        }
         return true;
+    }
+
+    /**
+     * Resolve o argumento do item em um {@link PSDKItems.ItemType}, aceitando o id
+     * canônico, o nexoId e os aliases amigáveis dos três itens especiais.
+     */
+    private PSDKItems.ItemType resolveType(String itemArg) {
+        switch (itemArg.toLowerCase()) {
+            // Os TRÊS nomes oficiais dos itens especiais (sem aliases/duplicatas).
+            case "jaula":
+                return PSDKItems.ItemType.JAULA;
+            case "cadeia":
+                return PSDKItems.ItemType.TRAP;
+            case "troca_posicao":
+                return PSDKItems.ItemType.TROCA_POSICAO;
+            default:
+                // Demais itens: id canônico (case-insensitive) ou nexoId.
+                PSDKItems.ItemType type = PSDKItems.ItemType.fromId(itemArg);
+                if (type == null) {
+                    for (PSDKItems.ItemType t : PSDKItems.ItemType.values()) {
+                        if (t.getNexoId() != null && t.getNexoId().equalsIgnoreCase(itemArg)) {
+                            type = t;
+                            break;
+                        }
+                    }
+                }
+                // Os três itens especiais SÓ podem ser entregues pelos nomes oficiais acima
+                // (bloqueia nomes internos/antigos como "TRAP" de entregarem a Cadeia).
+                if (type == PSDKItems.ItemType.JAULA
+                        || type == PSDKItems.ItemType.TRAP
+                        || type == PSDKItems.ItemType.TROCA_POSICAO) {
+                    return null;
+                }
+                return type;
+        }
     }
 
     /**
@@ -145,8 +186,16 @@ public class PItemCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2) {
             List<String> items = new ArrayList<>();
             for (PSDKItems.ItemType type : PSDKItems.ItemType.values()) {
+                // Os três itens especiais entram só pelos nomes oficiais (adicionados abaixo),
+                // evitando sugerir nomes internos/antigos como "TRAP".
+                if (type == PSDKItems.ItemType.TRAP
+                        || type == PSDKItems.ItemType.JAULA
+                        || type == PSDKItems.ItemType.TROCA_POSICAO) continue;
                 items.add(type.getId());
             }
+            items.add("jaula");
+            items.add("cadeia");
+            items.add("troca_posicao");
             return filter(items, args[1]);
         }
 

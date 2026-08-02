@@ -10,6 +10,8 @@ public interface BossEntity {
     boolean isDead();
     void remove();
     double getHp();
+    /** Vida máxima (pool virtual) do boss — usada para calcular percentuais. */
+    double getMaxHp();
     Entity getBase();
     boolean isShielded();
     void recordDamage(UUID uuid, String name, double amount);

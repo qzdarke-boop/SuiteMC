@@ -22,8 +22,10 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -50,6 +52,12 @@ public class BossManager implements Listener {
     private static final int DEFAULT_LIFETIME_MINUTOS = 240;
     /** Jogadores online mínimos para o boss nascer sozinho (evita spawn em servidor vazio). */
     private static final int MIN_PLAYERS_AUTOSPAWN = 1;
+    /** Percentuais de vida que disparam um aviso enquanto o boss está vivo (item 8). */
+    private static final int[] HP_THRESHOLDS = {90, 75, 50, 25};
+    /** Aviso especial quando faltam ~10 min para o próximo spawn (item 10). */
+    private static final long PRE_SPAWN_WARN_MS = 10 * 60 * 1000L;
+    /** Cadência dos avisos de "próximo spawn" (item 9): 1 hora. */
+    private static final long NEXT_SPAWN_ANNOUNCE_MS = 60 * 60 * 1000L;
     // Texto das mensagens -> métodos broadcastAlive() e onBossDefeated() abaixo.
     // Nome do boss        -> ShadowKnight.NAME_PLAIN
     // Vida / cooldowns / dano -> constantes no topo do ShadowKnight.java
@@ -71,6 +79,13 @@ public class BossManager implements Listener {
     /** Jogadores travados no lugar (root hand-coded via PlayerMoveEvent) -> posição travada. */
     private final Map<UUID, Location> frozen = new HashMap<>();
 
+    /** Percentuais de vida já anunciados do boss ATUAL (resetado a cada spawn). */
+    private final Set<Integer> announcedThresholds = new HashSet<>();
+    private BukkitRunnable announceTask;   // avisos de próximo spawn / 10 min
+    private long trackedNextSpawn;         // horário de spawn que estamos acompanhando (detecta reagendamento)
+    private boolean tenMinWarned;          // aviso de 10 min já enviado neste ciclo
+    private long lastHourlyAnnounce;       // último aviso horário de próximo spawn
+
     public BossManager(PSDK plugin) {
         this.plugin = plugin;
         this.arenaLoc = loadLoc("boss_arena");
@@ -78,6 +93,87 @@ public class BossManager implements Listener {
         this.autoSpawnMinutos = loadInt("boss_autospawn_minutos", DEFAULT_AUTOSPAWN_MINUTOS);
         this.lifetimeMinutos = loadInt("boss_lifetime_minutos", DEFAULT_LIFETIME_MINUTOS);
         startAutoSpawn();
+        startAnnounceTask();
+    }
+
+    /** Task periódica (30s) que envia os avisos de PRÓXIMO spawn e o aviso de 10 min. */
+    private void startAnnounceTask() {
+        if (announceTask != null) { announceTask.cancel(); announceTask = null; }
+        announceTask = new BukkitRunnable() {
+            @Override public void run() { tickNextSpawnAnnounce(); }
+        };
+        announceTask.runTaskTimer(plugin, 20L * 30, 20L * 30);
+    }
+
+    /** Avisos sincronizados com o próximo spawn REAL ({@link #nextAutoSpawnMillis}). */
+    private void tickNextSpawnAnnounce() {
+        if (active != null) return;                                  // boss vivo: não anuncia próximo spawn
+        if (plugin.getServer().getOnlinePlayers().isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        long next = nextAutoSpawnMillis;
+        if (next <= now) return;
+
+        // Reagendamento (adiantado/adiado/reiniciado): reinicia os controles do ciclo.
+        if (next != trackedNextSpawn) {
+            trackedNextSpawn = next;
+            tenMinWarned = false;
+            lastHourlyAnnounce = 0L;
+        }
+
+        long remaining = next - now;
+
+        // Aviso especial de 10 minutos (uma única vez por ciclo; margem segura <= 10min).
+        if (!tenMinWarned && remaining <= PRE_SPAWN_WARN_MS) {
+            tenMinWarned = true;
+            var s = plugin.getServer();
+            s.sendMessage(MM.deserialize(" "));
+            s.sendMessage(MM.deserialize("<#e22c27><bold>O Boss surgirá em 10 minutos! <#cbd1d7>Prepare-se!"));
+            s.sendMessage(MM.deserialize(" "));
+            return;
+        }
+
+        // Aviso a cada 1 hora informando quanto falta (enquanto ainda falta mais de 10 min).
+        if (remaining > PRE_SPAWN_WARN_MS
+                && (lastHourlyAnnounce == 0L || now - lastHourlyAnnounce >= NEXT_SPAWN_ANNOUNCE_MS)) {
+            lastHourlyAnnounce = now;
+            var s = plugin.getServer();
+            s.sendMessage(MM.deserialize(" "));
+            s.sendMessage(MM.deserialize("<#cbd1d7>O Boss nascerá novamente em <#6817ff>"
+                    + formatDuration(remaining) + "<#cbd1d7>!"));
+            s.sendMessage(MM.deserialize(" "));
+        }
+    }
+
+    /** Formata uma duração em "X horas e Y minutos" / "Z minutos" (arredondado ao minuto). */
+    private String formatDuration(long ms) {
+        long totalMin = Math.round(ms / 60000.0);
+        long h = totalMin / 60;
+        long m = totalMin % 60;
+        StringBuilder sb = new StringBuilder();
+        if (h > 0) {
+            sb.append(h).append(h == 1 ? " hora" : " horas");
+            if (m > 0) sb.append(" e ").append(m).append(m == 1 ? " minuto" : " minutos");
+        } else {
+            if (m <= 0) m = 1;
+            sb.append(m).append(m == 1 ? " minuto" : " minutos");
+        }
+        return sb.toString();
+    }
+
+    /** Avisa ao atravessar cada percentual de vida (uma vez por boss). */
+    private void announceHealthThresholds() {
+        if (active == null || active.isDead()) return;
+        double max = active.getMaxHp();
+        if (max <= 0) return;
+        double pct = active.getHp() / max * 100.0;
+        for (int t : HP_THRESHOLDS) {
+            if (pct <= t && announcedThresholds.add(t)) {
+                var s = plugin.getServer();
+                s.sendMessage(MM.deserialize("<#e22c27><bold>" + active.getNamePlain()
+                        + "</bold> <#cbd1d7>está com <#6817ff>" + t + "%<#cbd1d7> de vida! Ajude a derrotá-lo!"));
+            }
+        }
     }
 
     public Location getArena() { return arenaLoc; }
@@ -282,6 +378,7 @@ public class BossManager implements Listener {
 
         active = createBoss(type, loc);
         final BossEntity spawned = active;
+        announcedThresholds.clear();   // novo boss → recomeça o controle de percentuais
 
         broadcastAlive();
         for (Player p : plugin.getServer().getOnlinePlayers()) {
@@ -358,9 +455,9 @@ public class BossManager implements Listener {
                     .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
                     .limit(5)
                     .collect(Collectors.toList());
-            final String[] cor = {"#fcc850", "#cbd1d7", "#fc9d1a", "#b1fcb6", "#71b0ec"};
+            final String[] cor = {"#6817ff", "#cbd1d7", "#fc9d1a", "#b1fcb6", "#71b0ec"};
             s.sendMessage(MM.deserialize("<#e22c27><bold>" + name + "</bold> <#cbd1d7>resistiu e fugiu antes de ser derrotado!"));
-            s.sendMessage(MM.deserialize("<#848c94>Quem mais causou dano leva uma recompensa <#fcc850>reduzida<#848c94>:"));
+            s.sendMessage(MM.deserialize("<#848c94>Quem mais causou dano leva uma recompensa <#6817ff>reduzida<#848c94>:"));
             for (int i = 0; i < ranked.size(); i++) {
                 Map.Entry<UUID, Double> e = ranked.get(i);
                 String pn = names.getOrDefault(e.getKey(), "?");
@@ -427,12 +524,12 @@ public class BossManager implements Listener {
                 .limit(5)
                 .collect(Collectors.toList());
 
-        final String[] cor = {"#fcc850", "#cbd1d7", "#fc9d1a", "#b1fcb6", "#71b0ec"};
+        final String[] cor = {"#6817ff", "#cbd1d7", "#fc9d1a", "#b1fcb6", "#71b0ec"};
 
         var s = plugin.getServer();
         s.sendMessage(MM.deserialize(" "));
         s.sendMessage(MM.deserialize("<gradient:#e22c27:#fc564c><bold>" + boss.getNamePlain() + "</bold></gradient> <#10fc46>foi derrotado!"));
-        s.sendMessage(MM.deserialize("<#cbd1d7>Recompensas dos <#fcc850>TOP 5 <#cbd1d7>em dano:"));
+        s.sendMessage(MM.deserialize("<#cbd1d7>Recompensas dos <#6817ff>TOP 5 <#cbd1d7>em dano:"));
         for (int i = 0; i < ranked.size(); i++) {
             Map.Entry<UUID, Double> e = ranked.get(i);
             String name = names.getOrDefault(e.getKey(), "?");
@@ -469,6 +566,7 @@ public class BossManager implements Listener {
             event.setCancelled(true);     // não morre "vanilla"; rodamos a sequência de morte
             active.startDeathSequence();
         } else {
+            announceHealthThresholds();   // avisa 90/75/50/25% (uma vez cada, por boss)
             active.onHurt();
         }
     }

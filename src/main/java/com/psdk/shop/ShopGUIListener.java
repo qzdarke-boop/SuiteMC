@@ -19,15 +19,17 @@ public class ShopGUIListener implements Listener {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
-    private enum Screen { MAIN, SUBMENU, CATEGORY, QUANTITY }
+    private enum Screen { MAIN, SUBMENU, CATEGORY, QUANTITY, SPECIAL }
     private record ShopState(Screen screen, String category, int index, int page) {}
 
     /**
      * Retorna a categoria-pai para navegação de "Voltar" no sub-menu.
      * armas_* → armas | armaduras_* → armaduras | utilitarios_* → utilitarios
+     * misto_* (misto_variados / misto_especiais) → misto (seletor intermediário)
      */
     private static String parentOf(String category) {
         if (category == null) return null;
+        if (category.startsWith("misto_"))                  return "misto";
         if (category.startsWith("armaduras_"))              return "armaduras";
         if (category.startsWith("armas_diamante_"))         return "armas_diamante";
         if (category.startsWith("armas_netherite_"))        return "armas_netherite";
@@ -61,12 +63,14 @@ public class ShopGUIListener implements Listener {
             case MAIN -> {
                 if (slot == 31) { player.closeInventory(); return; }
 
-                // Categorias que têm sub-menu: armas (10), armaduras (11), utilitarios (15)
+                // Categorias que têm sub-menu: armas (10), armaduras (11), utilitarios (15), misto (16)
                 if (slot == 10) { open(player, new ShopState(Screen.SUBMENU, "armas",       -1, 0), ShopGUI.buildSubMenu(sm, "armas"));       return; }
                 if (slot == 11) { open(player, new ShopState(Screen.SUBMENU, "armaduras",   -1, 0), ShopGUI.buildSubMenu(sm, "armaduras"));   return; }
                 if (slot == 15) { open(player, new ShopState(Screen.SUBMENU, "utilitarios", -1, 0), ShopGUI.buildSubMenu(sm, "utilitarios")); return; }
+                // Misto agora abre o SELETOR (Variados / Itens Especiais), não a lista direto.
+                if (slot == 16) { open(player, new ShopState(Screen.SUBMENU, "misto",       -1, 0), ShopGUI.buildSubMenu(sm, "misto"));       return; }
 
-                // Categorias diretas: blocos(12), pocoes(13), comida(14), misto(16)
+                // Categorias diretas: blocos(12), pocoes(13), comida(14)
                 String cat = getCategoryForSlot(slot);
                 if (cat != null) openCategory(player, sm, cat, 0);
             }
@@ -84,12 +88,29 @@ public class ShopGUIListener implements Listener {
                 }
                 String sub = subCategoryForSlot(state.category, slot);
                 if (sub != null) {
-                    // Se o sub também tem sub-menu próprio, abre sub-menu; senão vai direto pra categoria
-                    if (hasSubMenu(sub)) {
+                    if (sub.equals("misto_especiais")) {
+                        // Itens Especiais: tela própria (itens reais da factory), não é categoria comum.
+                        open(player, new ShopState(Screen.SPECIAL, "misto_especiais", -1, 0), ShopGUI.buildSpecial(sm));
+                    } else if (hasSubMenu(sub)) {
+                        // Se o sub também tem sub-menu próprio, abre sub-menu.
                         open(player, new ShopState(Screen.SUBMENU, sub, -1, 0), ShopGUI.buildSubMenu(sm, sub));
                     } else {
                         openCategory(player, sm, sub, 0);
                     }
+                }
+            }
+
+            case SPECIAL -> {
+                if (slot == 31) { // Voltar → seletor do Misto
+                    open(player, new ShopState(Screen.SUBMENU, "misto", -1, 0), ShopGUI.buildSubMenu(sm, "misto"));
+                    return;
+                }
+                // Igual aos outros itens: abre a tela de quantidade (1x/5x/10x/32x).
+                int specialIndex = sm.getSpecialIndexBySlot(slot);
+                if (specialIndex >= 0) {
+                    open(player,
+                         new ShopState(Screen.QUANTITY, "misto_especiais", specialIndex, 0),
+                         ShopGUI.buildQuantity(sm, "misto_especiais", specialIndex, player));
                 }
             }
 
@@ -120,7 +141,12 @@ public class ShopGUIListener implements Listener {
 
             case QUANTITY -> {
                 if (slot == 27) {
-                    openCategory(player, sm, state.category, state.page);
+                    // Voltar: itens especiais retornam ao menu Itens Especiais; os demais à categoria.
+                    if ("misto_especiais".equals(state.category)) {
+                        open(player, new ShopState(Screen.SPECIAL, "misto_especiais", -1, 0), ShopGUI.buildSpecial(sm));
+                    } else {
+                        openCategory(player, sm, state.category, state.page);
+                    }
                     return;
                 }
                 int qty = switch (slot) {
@@ -130,7 +156,13 @@ public class ShopGUIListener implements Listener {
                     case 15 -> 32;
                     default -> 0;
                 };
-                if (qty > 0) buy(player, state.category, state.index, qty);
+                if (qty > 0) {
+                    if ("misto_especiais".equals(state.category)) {
+                        buySpecial(player, state.index, qty);
+                    } else {
+                        buy(player, state.category, state.index, qty);
+                    }
+                }
             }
         }
     }
@@ -165,6 +197,11 @@ public class ShopGUIListener implements Listener {
 
     private String subCategoryForSlot(String parent, int slot) {
         return switch (parent) {
+            case "misto" -> {
+                if (slot == ShopManager.MISTO_VARIADOS_SLOT)  yield "misto_variados";
+                if (slot == ShopManager.MISTO_ESPECIAIS_SLOT) yield "misto_especiais";
+                yield null;
+            }
             case "armas" -> switch (slot) {
                 case 10 -> "armas_diamante";
                 case 13 -> "armas_netherite";
@@ -210,7 +247,8 @@ public class ShopGUIListener implements Listener {
             case 12 -> "blocos";
             case 13 -> "pocoes";
             case 14 -> "comida";
-            case 16 -> "misto";
+            // slot 16 (Misto) agora abre o seletor Variados/Itens Especiais — tratado no MAIN.
+            case 22 -> "encantamentos"; // slot destacado, logo acima do Fechar
             default -> null;
         };
     }
@@ -232,7 +270,14 @@ public class ShopGUIListener implements Listener {
         ItemStack item = new ItemStack(entry.material(), qty);
         if (!entry.enchantments().isEmpty()) {
             var meta = item.getItemMeta();
-            if (meta != null) {
+            if (meta instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta storageMeta) {
+                // Livros encantados guardam o encantamento como STORED (aplicável em
+                // bigorna), não como encantamento ativo do próprio item.
+                for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
+                    storageMeta.addStoredEnchant(ench.getKey(), ench.getValue(), true);
+                }
+                item.setItemMeta(storageMeta);
+            } else if (meta != null) {
                 for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
                     meta.addEnchant(ench.getKey(), ench.getValue(), true);
                 }
@@ -261,6 +306,45 @@ public class ShopGUIListener implements Listener {
             player.openInventory(ShopGUI.buildQuantity(plugin.getShopManager(), category, index, player));
             transitioning.remove(player.getUniqueId());
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Compra de item especial (Misto → Itens Especiais)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Compra um item especial em quantidade (1/5/10/32): mesmo fluxo de economia/entrega
+     * das demais categorias. Os itens entregues são instâncias NOVAS e limpas da factory
+     * oficial (versão PERMANENTE, com PDC/habilidade corretos) — sem as linhas de exibição
+     * do menu e SEM iniciar cooldown (o cooldown só começa no uso válido da habilidade).
+     */
+    private void buySpecial(Player player, int index, int qty) {
+        ShopManager sm = plugin.getShopManager();
+        ShopManager.SpecialEntry entry = sm.getSpecial(index);
+        if (entry == null || qty <= 0) return;
+
+        double total = qty * entry.price();
+        if (!plugin.getEconomyManager().removeCoins(player.getUniqueId(), total)) {
+            player.sendMessage(mm.deserialize("<#FF0000>Você não tem coins suficientes!"));
+            return;
+        }
+
+        // Item real da factory (permanente): ID interno, PDC, brilho, lore e habilidade.
+        // addItem já divide em stacks respeitando o tamanho máximo do material.
+        ItemStack item = com.psdk.pitems.PSDKItems.create(entry.type());
+        item.setAmount(qty);
+
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
+        for (ItemStack drop : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), drop);
+        }
+
+        player.sendMessage(mm.deserialize("<#10fc46>Compra realizada!"));
+
+        // Reabre a tela de quantidade com o saldo atualizado (igual à compra normal).
+        transitioning.add(player.getUniqueId());
+        player.openInventory(ShopGUI.buildQuantity(sm, "misto_especiais", index, player));
+        transitioning.remove(player.getUniqueId());
     }
 
     // ─────────────────────────────────────────────────────────────────────────

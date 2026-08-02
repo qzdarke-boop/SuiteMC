@@ -29,9 +29,14 @@ public class PlayerSessionListener implements Listener {
         plugin.getPlayerDataManager().loadPlayer(player);
         plugin.getEconomyManager().ensureAccount(player.getUniqueId(), player.getName());
 
-        Location spawn = plugin.getSpawnLocation();
-        if (spawn != null) {
-            player.teleport(spawn);
+        // Reaplica cooldowns de itens especiais persistidos (relog não burla).
+        plugin.getAbilityCooldownManager().handleJoin(player);
+
+        // Destino de reconexão: arena de PvP (sem Combat Log) volta ao mesmo lugar;
+        // área segura vai ao spawn; posição inválida cai no spawn (fallback).
+        Location target = plugin.getReconnectManager().resolveTarget(player.getUniqueId());
+        if (target != null) {
+            player.teleport(target);
         }
 
         CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
@@ -74,16 +79,48 @@ public class PlayerSessionListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         CombatInventorySaveManager combatSave = plugin.getCombatInventorySaveManager();
+        boolean stopping = plugin.getServer().isStopping();
 
-        // No reinício/parada do servidor NÃO pune combat log (senão todo mundo em combate morre e perde tudo).
-        if (!plugin.getServer().isStopping() && plugin.getCombatManager().shouldKillOnQuit(player)) {
+        // DECISÃO ÚNICA, no instante EXATO da saída, pela fonte única do Combat Log
+        // (timestamp de expiração comparado ao agora — nunca cache antigo). O MESMO
+        // resultado governa punição, salvamento de posição e limpeza de snapshots.
+        // No reinício/parada do servidor NÃO pune (senão todos em combate morrem e perdem
+        // tudo). Se o Combat Log já expirou, independentemente da região (arena ou área
+        // segura), sair não gera punição alguma.
+        boolean activeCombat = plugin.getCombatManager().isInActiveCombat(player);
+        boolean punish = !stopping && activeCombat;
+
+        if (plugin.getCombatManager().isDebug()) {
+            plugin.getLogger().info("[CombatLog] QUIT " + player.getName() + " ("
+                    + player.getUniqueId() + ") stopping=" + stopping
+                    + ", pvpArea=" + plugin.getReconnectManager().isPvpArea(player.getLocation())
+                    + ", " + plugin.getCombatManager().describeSession(player.getUniqueId())
+                    + " -> decisao=" + (punish ? "PUNIR (kill)" : "NAO PUNIR"));
+        }
+
+        if (punish) {
             player.setHealth(0);
-        } else if (plugin.getServer().isStopping() && combatSave != null) {
+        } else if (stopping && combatSave != null) {
             combatSave.saveSync(player);
-        } else if (!plugin.getServer().isStopping() && combatSave != null
-                && !plugin.getCombatManager().isInCombat(player)) {
+        } else if (combatSave != null) {
+            // Saída normal SEM Combat Log ativo: remove snapshots pendentes (não há punição).
             combatSave.clearAllSnapshotsForPlayerSync(player.getUniqueId());
         }
+
+        boolean inCombat = activeCombat;
+
+        // Sem Combat Log: salva a posição p/ restaurar na reconexão (arena de PvP volta
+        // ao mesmo lugar; área segura vai ao spawn). Com Combat Log: NÃO salva — as
+        // regras de combate seguem valendo e a restauração não pode burlar a punição.
+        if (!inCombat) {
+            plugin.getReconnectManager().save(player);
+        } else {
+            plugin.getReconnectManager().clear(player.getUniqueId());
+        }
+
+        // Persiste os cooldowns ativos do jogador (relog não burla) e libera memória.
+        plugin.getAbilityCooldownManager().handleQuit(player);
+
         plugin.getCombatManager().clear(player.getUniqueId());
         plugin.getPlayerDataManager().unloadPlayer(player);
     }

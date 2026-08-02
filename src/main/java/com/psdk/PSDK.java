@@ -165,6 +165,9 @@ public final class PSDK extends JavaPlugin {
     private CombatManager combatManager;
     private CombatInventorySaveManager combatInventorySaveManager;
     private RegionManager regionManager;
+    private com.psdk.cage.CageManager cageManager;
+    private com.psdk.pitems.AbilityCooldownManager abilityCooldownManager;
+    private com.psdk.thepit.ReconnectManager reconnectManager;
     private ShopManager shopManager;
     private ColinaManager colinaManager;
     private com.psdk.social.DiscordNpcManager discordNpcManager;
@@ -256,6 +259,15 @@ public final class PSDK extends JavaPlugin {
         loadSpawnLocation();
         loadDeathSpawnLocation();
 
+        // Jaula (item especial): recupera blocos deixados por crash/reload antes de operar.
+        cageManager = new com.psdk.cage.CageManager(this);
+        cageManager.recoverFromDatabase();
+
+        // Cooldowns centralizados dos itens especiais (padrão visual do escudo + persistência).
+        abilityCooldownManager = new com.psdk.pitems.AbilityCooldownManager(this);
+        // Restauração de posição na reconexão (arena de PvP sem Combat Log).
+        reconnectManager = new com.psdk.thepit.ReconnectManager(this);
+
         chatManager = new ChatManager();
         spyCommand = new SpyCommand();
         settingsManager = new SettingsManager(this);
@@ -294,6 +306,7 @@ public final class PSDK extends JavaPlugin {
         registerListeners();
         startTasks();
         registerVip();
+        registerSpeakBridge();
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new CratesExpansion(this).register();
@@ -325,6 +338,8 @@ public final class PSDK extends JavaPlugin {
         if (adminAbuseManager != null) adminAbuseManager.stop();
         if (lootChestManager != null) lootChestManager.clearAll();
         if (topBoardManager != null) topBoardManager.despawnAll();
+        if (cageManager != null) cageManager.shutdown(); // restaura vidros + limpa DB antes de fechar
+        if (abilityCooldownManager != null) abilityCooldownManager.shutdown(); // persiste cooldowns ativos
         if (hologramManager != null) hologramManager.despawnAll();
         if (combatInventorySaveManager != null) combatInventorySaveManager.markCleanShutdown();
         getServer().getScheduler().cancelTasks(this);
@@ -443,6 +458,8 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new AfkListener(this), this);
 
         getServer().getPluginManager().registerEvents(new PSDKItemListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.pitems.TrocaPosicaoListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.cage.CageListener(this), this);
         getServer().getPluginManager().registerEvents(new LootChestListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionWandListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionProtectionListener(this), this);
@@ -496,6 +513,14 @@ public final class PSDK extends JavaPlugin {
         topBoardManager.loadAll();
         topBoardManager.spawnAll();
 
+        // Mensagens automáticas (Discord + lembrete de /report). Cancelada no onDisable
+        // pelo próprio Bukkit — sem duplicação após reload.
+        if (com.psdk.chat.AnnouncementManager.ENABLED) {
+            new com.psdk.chat.AnnouncementManager(this).runTaskTimer(this,
+                    com.psdk.chat.AnnouncementManager.INTERVAL_TICKS,
+                    com.psdk.chat.AnnouncementManager.INTERVAL_TICKS);
+        }
+
         startPlayerAutosave();
     }
 
@@ -548,6 +573,18 @@ public final class PSDK extends JavaPlugin {
         getLogger().info("VipManager (FrostyAnnounce) carregado.");
     }
 
+    /**
+     * Registra o canal de plugin-message do /speak (proxy VelocityCore).
+     * O /speak e' registrado na proxy; aqui so respondemos ao pedido de
+     * formatacao, mantendo a mesma aparencia do /say (ver {@link com.psdk.chat.SpeakBridge}).
+     */
+    private void registerSpeakBridge() {
+        getServer().getMessenger().registerOutgoingPluginChannel(this, com.psdk.chat.SpeakBridge.CHANNEL);
+        getServer().getMessenger().registerIncomingPluginChannel(this, com.psdk.chat.SpeakBridge.CHANNEL,
+                new com.psdk.chat.SpeakBridge(this));
+        getLogger().info("Ponte do /speak registrada (canal " + com.psdk.chat.SpeakBridge.CHANNEL + ").");
+    }
+
     private void setupEconomy() {
         if (getServer().getPluginManager().getPlugin("Vault") == null) return;
         RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
@@ -575,6 +612,9 @@ public final class PSDK extends JavaPlugin {
     public CombatManager getCombatManager() { return combatManager; }
     public CombatInventorySaveManager getCombatInventorySaveManager() { return combatInventorySaveManager; }
     public RegionManager getRegionManager() { return regionManager; }
+    public com.psdk.cage.CageManager getCageManager() { return cageManager; }
+    public com.psdk.pitems.AbilityCooldownManager getAbilityCooldownManager() { return abilityCooldownManager; }
+    public com.psdk.thepit.ReconnectManager getReconnectManager() { return reconnectManager; }
     public ShopManager getShopManager() { return shopManager; }
     public ColinaManager getColinaManager() { return colinaManager; }
     public com.psdk.social.DiscordNpcManager getDiscordNpcManager() { return discordNpcManager; }
@@ -608,6 +648,29 @@ public final class PSDK extends JavaPlugin {
     public Location getCratesSpawn() { return cratesSpawn; }
     public Location getSpawnLocation() { return spawnLocation; }
     public Location getDeathSpawnLocation() { return deathSpawnLocation; }
+
+    /**
+     * True se o mundo pertence ao Skill Pit — derivado das âncoras oficiais do projeto
+     * (spawn, death-spawn, crates, arena principal e arena/spawn do Boss). Centraliza a
+     * definição de "mundos controlados pelo Skill Pit" para proteções globais (ex.: bloqueio
+     * de coleta de água/lava), sem afetar mundos externos que compartilhem a mesma instância.
+     */
+    public boolean isSkillPitWorld(org.bukkit.World world) {
+        if (world == null) return false;
+        if (matchesWorld(world, spawnLocation)) return true;
+        if (matchesWorld(world, deathSpawnLocation)) return true;
+        if (matchesWorld(world, cratesSpawn)) return true;
+        if (arenaManager != null && world.equals(arenaManager.getCachedWorld())) return true;
+        if (bossManager != null) {
+            if (matchesWorld(world, bossManager.getArena())) return true;
+            if (matchesWorld(world, bossManager.getBossSpawn())) return true;
+        }
+        return false;
+    }
+
+    private static boolean matchesWorld(org.bukkit.World world, Location loc) {
+        return loc != null && world.equals(loc.getWorld());
+    }
 
     public void setSpawnLocation(Location loc) {
         this.spawnLocation = loc;
