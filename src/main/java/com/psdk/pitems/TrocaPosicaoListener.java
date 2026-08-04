@@ -202,7 +202,7 @@ public class TrocaPosicaoListener implements Listener {
         if (target.isInvulnerable()) return false;                       // invulnerável (respawn/god)
         if (target.hasMetadata("NPC")) return false;                     // NPCs (Citizens etc.)
         if (!target.getWorld().equals(thrower.getWorld())) return false; // mundos diferentes
-        if (plugin.getAfkManager().isInAfkWorld(target)) return false;   // protegido/AFK
+        if (plugin.getAfkManager().isInAfkRegion(target)) return false;   // protegido/AFK
         return target.getHealth() > 0;
     }
 

@@ -75,6 +75,7 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setpreco <caixa> <tokens> <#a4a4a4>- preço por chave"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setup <rara|especial> <#a4a4a4>- preenche itens padrão"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> <cima|baixo> [blocos] <#a4a4a4>- ajusta altura do holograma"));
+        s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> aqui <#a4a4a4>- realoca a caixa para o bloco que você está olhando"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa listar"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa info <nome>"));
     }
@@ -571,8 +572,9 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
 
     private boolean cmdMover(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa mover <nome> <cima|baixo> [blocos]"));
-            sender.sendMessage(mm.deserialize("<#a4a4a4>Padrão: 0.3 blocos. Ex: /caixa mover eye cima 0.5"));
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa mover <nome> <cima|baixo|aqui> [blocos]"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>cima/baixo: ajusta altura (padrão 0.3). Ex: /caixa mover eye cima 0.5"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>aqui: realoca a caixa para o bloco que você está olhando (mantém itens/config)."));
             return true;
         }
 
@@ -584,8 +586,36 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
         }
 
         String direcao = args[2].toLowerCase();
+
+        // Realocação completa (coordenada + lugar): move o holograma/hitbox para o bloco
+        // mirado, preservando itens, tipo, cor, preço e chave. Despawna o conjunto antigo,
+        // atualiza o local, persiste e respawna no destino.
+        if (direcao.equals("aqui") || direcao.equals("here")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores podem usar 'aqui'."));
+                return true;
+            }
+            Block target = player.getTargetBlockExact(5);
+            if (target == null || target.getType().isAir()) {
+                sender.sendMessage(mm.deserialize("<#FF0000>Olhe para um bloco para definir o novo local."));
+                return true;
+            }
+            plugin.getHologramManager().despawnHologram(crate);
+            crate.setLocal(target.getLocation());
+            plugin.getCrateManager().saveCrate(crate);
+            plugin.getHologramManager().spawnHologram(crate);
+
+            Location nl = target.getLocation();
+
+            sender.sendMessage(mm.deserialize("<#10fc46>Caixa <#efa600>" + nome
+                    + " <#10fc46>movida para <#fcc850>"
+                    + String.format("%.0f, %.0f, %.0f", nl.getX(), nl.getY(), nl.getZ())
+                    + " <#a4a4a4>(" + (nl.getWorld() != null ? nl.getWorld().getName() : "?") + ")"));
+            return true;
+        }
+
         if (!direcao.equals("cima") && !direcao.equals("baixo")) {
-            sender.sendMessage(mm.deserialize("<#FF0000>Use: cima ou baixo"));
+            sender.sendMessage(mm.deserialize("<#FF0000>Use: cima, baixo ou aqui"));
             return true;
         }
 
@@ -653,7 +683,7 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
                 }
                 case "criar" -> filter(List.of("normal", "exclusiva"), args[2]);
                 case "settipo" -> filter(List.of("normal", "exclusiva"), args[2]);
-                case "mover" -> filter(List.of("cima", "baixo"), args[2]);
+                case "mover" -> filter(List.of("cima", "baixo", "aqui"), args[2]);
                 case "item" -> filter(slotSuggestions(args[1], true), args[2]);
                 case "removeitem" -> filter(slotSuggestions(args[1], false), args[2]);
                 default -> List.of();

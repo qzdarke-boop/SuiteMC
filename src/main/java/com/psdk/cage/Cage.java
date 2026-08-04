@@ -8,14 +8,23 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Modelo de uma Jaula ativa (item especial). Cubo de 8x8x8 alinhado aos eixos,
- * com casca de vidro vermelho e interior oco 6x6x6.
+ * Modelo de uma Jaula ativa (item especial). Cubo de 10x10x10 alinhado aos eixos,
+ * com PAREDE DUPLA de vidro vermelho ({@link #WALL} camadas) e interior oco 6x6x6.
  *
  * <p>Guarda tudo o que o {@link CageManager} precisa para operar e limpar:
- * ID único, dono, mundo, limites, contador de tentativas, estado ativo, momento
- * de criação e a lista de blocos temporários (com o estado ORIGINAL para restaurar).
+ * ID único, dono, mundo, limites (que já englobam as DUAS camadas), contador de
+ * tentativas, estado ativo, momento de criação e a lista de blocos temporários
+ * (com o estado ORIGINAL para restaurar).
  */
 public class Cage {
+
+    /**
+     * Espessura (em blocos) da casca de vidro. Parede dupla = 2 camadas concêntricas
+     * que envolvem completamente o interior, sem furos em quinas/arestas. É a fonte
+     * ÚNICA usada tanto por este modelo quanto pelo {@link CageManager} para separar
+     * "casca" de "interior oco" — mantendo o interior 6x6x6 idêntico ao original.
+     */
+    public static final int WALL = 2;
 
     /**
      * Um bloco da casca: posição + BlockData que deverá ser restaurado quando a Jaula
@@ -116,11 +125,14 @@ public class Cage {
     public double centerY() { return (minY + maxY + 1) / 2.0; }
     public double centerZ() { return (minZ + maxZ + 1) / 2.0; }
 
-    /** True se o ponto está no INTERIOR oco (estritamente dentro da casca). */
+    /**
+     * True se o ponto está no INTERIOR oco (afastado {@link #WALL} blocos de cada face,
+     * ou seja, além das DUAS camadas de vidro). Mantém o interior 6x6x6 inalterado.
+     */
     public boolean isInsideInterior(int x, int y, int z) {
-        return x > minX && x < maxX
-                && y > minY && y < maxY
-                && z > minZ && z < maxZ;
+        return x >= minX + WALL && x <= maxX - WALL
+                && y >= minY + WALL && y <= maxY - WALL
+                && z >= minZ + WALL && z <= maxZ - WALL;
     }
 
     /** True se a localização está no interior desta Jaula (mesmo mundo). */

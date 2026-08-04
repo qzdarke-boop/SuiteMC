@@ -1,6 +1,7 @@
 package com.psdk.region;
 
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.player.PlayerOpenSignEvent;
 import com.psdk.PSDK;
 import com.psdk.pitems.AbilityCooldownManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -12,6 +13,7 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -72,10 +74,33 @@ public class RegionProtectionListener implements Listener {
     /** Anti-spam da mensagem da Jaula (segurar o botão / cliques repetidos). */
     private static final long CAGE_PEARL_MSG_COOLDOWN_MS = 1500L;
 
+    /** Aviso (ActionBar) ao mirar/aterrissar uma Ender Pearl numa barreira. */
+    private static final String BARRIER_PEARL_MSG =
+            "<#e22c27>Você não pode usar Ender Pearl contra barreiras!";
+    /** Anti-spam do aviso de barreira (arremessos repetidos). */
+    private static final long BARRIER_PEARL_MSG_COOLDOWN_MS = 1500L;
+
+    /** Janela (ms) após um clique DIREITO com spear em que o dano é tratado como CHARGE (liberado). */
+    private static final long SPEAR_CHARGE_WINDOW_MS = 2500L;
+    /** Janela (ms) após um jab de spear em combate para cancelar o empurrão do Lunge (o "dash"). */
+    private static final long SPEAR_LUNGE_WINDOW_MS = 300L;
+    /** Teto de velocidade horizontal (blocos/tick) pós-jab: acima disso é o boost do Lunge → zerado.
+     *  ~0,40 preserva andar (~0,13)/correr (~0,28)/sprint-jump (~0,33) e corta o Lunge (>0,45). */
+    private static final double LUNGE_MAX_HORIZONTAL = 0.40;
+
     private final PSDK plugin;
     private final Map<UUID, Set<String>> playerRegions = new HashMap<>();
     private final Map<UUID, Long> liquidMsgCooldown = new HashMap<>();
     private final Map<UUID, Long> cagePearlMsgCooldown = new HashMap<>();
+    private final Map<UUID, Long> barrierPearlMsgCooldown = new HashMap<>();
+    /** Último instante (ms) em que o jogador usou o clique DIREITO com uma spear (início da charge). */
+    private final Map<UUID, Long> spearChargeAt = new HashMap<>();
+    /** Último instante (ms) de um jab de spear BLOQUEADO em combate → cancela o empurrão do Lunge. */
+    private final Map<UUID, Long> spearJabAt = new HashMap<>();
+    /** Quedas cuja ORIGEM é uma zona sem dano de queda (spawn/área segura) → não causam dano ao pousar. */
+    private final Set<UUID> fallImmune = new HashSet<>();
+    /** Último estado "no chão" por jogador, para detectar o instante em que a queda começa. */
+    private final Map<UUID, Boolean> groundState = new HashMap<>();
     /** Marca projéteis disparados de dentro de uma área segura (não podem dar dano). */
     private final NamespacedKey safeShotKey;
 
@@ -91,6 +116,11 @@ public class RegionProtectionListener implements Listener {
         playerRegions.remove(event.getPlayer().getUniqueId());
         liquidMsgCooldown.remove(event.getPlayer().getUniqueId());
         cagePearlMsgCooldown.remove(event.getPlayer().getUniqueId());
+        barrierPearlMsgCooldown.remove(event.getPlayer().getUniqueId());
+        spearChargeAt.remove(event.getPlayer().getUniqueId());
+        spearJabAt.remove(event.getPlayer().getUniqueId());
+        fallImmune.remove(event.getPlayer().getUniqueId());
+        groundState.remove(event.getPlayer().getUniqueId());
     }
 
     private RegionManager rm() {
@@ -110,10 +140,20 @@ public class RegionProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         if (bypass(event.getPlayer())) return;
-        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.BLOCK_BREAK)) {
+        Location loc = event.getBlock().getLocation();
+        // Minério tem controle próprio (flag ORE_BREAK); demais blocos usam BLOCK_BREAK.
+        boolean allowed = isOre(event.getBlock().getType())
+                ? rm().canBreakOre(loc)
+                : rm().isAllowed(loc, RegionFlag.BLOCK_BREAK);
+        if (!allowed) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode quebrar blocos aqui!"));
         }
+    }
+
+    /** Cobre todos os minérios do overworld/nether (inclui variantes deepslate) e a debris antiga. */
+    private static boolean isOre(Material type) {
+        return type.name().endsWith("_ORE") || type == Material.ANCIENT_DEBRIS;
     }
 
     // ---- Block Place ----
@@ -219,9 +259,140 @@ public class RegionProtectionListener implements Listener {
     public void onFallDamage(EntityDamageEvent event) {
         if (event.getCause() != EntityDamageEvent.DamageCause.FALL) return;
         if (!(event.getEntity() instanceof Player player)) return;
+        // Imune quando a QUEDA COMEÇOU numa zona sem dano de queda (ex.: descer do spawn/
+        // área segura pra arena). Consome a marca aqui pra não valer pra próximas quedas.
+        if (fallImmune.remove(player.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+        // Caso normal: dano de queda vale conforme a flag do local de POUSO.
         if (!rm().isAllowed(player.getLocation(), RegionFlag.FALL_DAMAGE)) {
             event.setCancelled(true);
         }
+    }
+
+    // ---- Origem da queda (dano de queda ao descer do spawn pra arena) ----
+    // A flag FALL_DAMAGE é avaliada no POUSO; isso sozinho faz quem desce do spawn
+    // (sem dano de queda) tomar dano ao aterrissar na arena. Aqui marcamos a queda como
+    // imune quando ela NASCE dentro de uma zona sem dano de queda: descer do spawn não
+    // machuca, mas pular de um lugar alto JÁ dentro da arena continua causando dano.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMoveTrackFallOrigin(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        boolean onGround = player.isOnGround();
+        Boolean prev = groundState.put(id, onGround);
+        // Só reavalia no instante em que sai do chão (início da queda/pulo). NÃO limpamos a
+        // marca ao pousar aqui de propósito: o pouso e o EntityDamageEvent competem no mesmo
+        // tick; a marca é consumida no onFallDamage e sobrescrita no próximo "saiu do chão".
+        if (!onGround && (prev == null || prev)) {
+            if (!rm().isAllowed(player.getLocation(), RegionFlag.FALL_DAMAGE)) {
+                fallImmune.add(id);      // queda nasceu no spawn/área segura → sem dano no pouso
+            } else {
+                fallImmune.remove(id);   // queda nasceu na arena → dano normal
+            }
+        }
+    }
+
+    // Teleporte reseta o estado de queda (evita carregar imunidade de um lugar pra outro).
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleportResetFall(PlayerTeleportEvent event) {
+        fallImmune.remove(event.getPlayer().getUniqueId());
+        groundState.remove(event.getPlayer().getUniqueId());
+    }
+
+    // ---- Impulso (dash) do Lunge anulado em combate — o HIT continua funcionando ----
+    // Spear (1.21.11) tem 2 ataques: JAB = clique ESQUERDO e CHARGE = segurar clique DIREITO.
+    // Regra do servidor: o DANO do jab SEMPRE funciona (com ou sem PvP); só o "dash" do Lunge
+    // (o empurrão para frente que a lança dá no jab) é ANULADO enquanto em combate/combat-log.
+    // Aqui NÃO cancelamos mais o clique nem o dano: apenas MARCAMOS o jab em combate para os
+    // handlers de velocidade zerarem o impulso do Lunge. A charge (direito) é registrada só para
+    // não ser confundida com um jab (a charge não gera Lunge).
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
+    public void onSpearJabInCombat(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (!isSpear(player.getInventory().getItemInMainHand())) return;
+        org.bukkit.event.block.Action action = event.getAction();
+        boolean left  = action == org.bukkit.event.block.Action.LEFT_CLICK_AIR
+                || action == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK;
+        boolean right = action == org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                || action == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
+        if (right) {                                                  // charge → só registra (não é jab)
+            spearChargeAt.put(player.getUniqueId(), System.currentTimeMillis());
+            return;
+        }
+        if (!left) return;
+        if (!plugin.getCombatManager().isInCombat(player)) return;   // sem combate → lunge liberado
+        markSpearJab(player);                                         // hit vale; só anula o dash do Lunge
+    }
+
+    // Registra o swing do jab o mais cedo possível (o braço balança tanto ao acertar o ar quanto uma
+    // entidade). Isso garante que a marca exista ANTES do empurrão do Lunge chegar no VelocityEvent.
+    // Só marcamos para ZERAR O IMPULSO — o dano do golpe nunca é tocado aqui.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
+    public void onSpearJabSwing(PlayerAnimationEvent event) {
+        if (event.getAnimationType() != org.bukkit.event.player.PlayerAnimationType.ARM_SWING) return;
+        Player player = event.getPlayer();
+        if (!isSpear(player.getInventory().getItemInMainHand())) return;
+        if (isSpearCharging(player)) return;                         // charge não conta como jab
+        if (!plugin.getCombatManager().isInCombat(player)) return;   // sem combate → lunge liberado
+        markSpearJab(player);
+    }
+
+    // Cancela o EMPURRÃO do Lunge (o "dash") logo após um jab em combate. O impulso do Lunge é
+    // aplicado como velocidade no jogador — como não tocamos no dano/interact, é AQUI que anulamos
+    // a velocidade que chega na janela imediatamente após o jab. Só cancelamos empurrões
+    // horizontais PARA FRENTE (direção do olhar) = assinatura do Lunge, sem anular o knockback
+    // que o jogador RECEBE (que empurra para longe do atacante, geralmente para trás).
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSpearLungePush(PlayerVelocityEvent event) {
+        Player player = event.getPlayer();
+        Long at = spearJabAt.get(player.getUniqueId());
+        if (at == null || System.currentTimeMillis() - at > SPEAR_LUNGE_WINDOW_MS) return;
+        org.bukkit.util.Vector v = event.getVelocity();
+        org.bukkit.util.Vector horiz = new org.bukkit.util.Vector(v.getX(), 0, v.getZ());
+        if (horiz.lengthSquared() < 0.01) return;                    // empurrão ínfimo/vertical não é lunge
+        org.bukkit.util.Vector look = player.getLocation().getDirection().setY(0);
+        if (look.lengthSquared() < 1.0e-6) { event.setCancelled(true); return; }
+        if (horiz.normalize().dot(look.normalize()) > 0.5) {         // empurrão PRA FRENTE = lunge
+            event.setCancelled(true);
+        }
+    }
+
+    private void markSpearJab(Player player) {
+        spearJabAt.put(player.getUniqueId(), System.currentTimeMillis());
+        killLungeMomentum(player);
+    }
+
+    // Elimina o RESÍDUO do dash: cancelar o VelocityEvent não pega o movimento previsto no cliente,
+    // então nos ticks seguintes ao jab zeramos qualquer EXCESSO de velocidade horizontal (o boost do
+    // Lunge). O andar/correr normal fica abaixo do teto e não é afetado.
+    private void killLungeMomentum(Player player) {
+        final UUID id = player.getUniqueId();
+        for (int t = 1; t <= 3; t++) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !p.isOnline()) return;
+                org.bukkit.util.Vector vel = p.getVelocity();
+                double h = Math.sqrt(vel.getX() * vel.getX() + vel.getZ() * vel.getZ());
+                if (h > LUNGE_MAX_HORIZONTAL) {                       // excesso = lunge → zera horizontal
+                    p.setVelocity(new org.bukkit.util.Vector(0.0, vel.getY(), 0.0));
+                }
+            }, t);
+        }
+    }
+
+    /** Charge ativa? Item em uso (kinetic) ou clique direito dentro da janela recente. */
+    private boolean isSpearCharging(Player player) {
+        if (player.isHandRaised()) return true;
+        Long at = spearChargeAt.get(player.getUniqueId());
+        return at != null && System.currentTimeMillis() - at <= SPEAR_CHARGE_WINDOW_MS;
+    }
+
+    /** "Spear" do servidor = qualquer item spear (todos os tiers terminam em "_SPEAR").
+     *  Detecção por nome porque a API de compilação (1.21.4) não conhece o material novo (1.21.11). */
+    private static boolean isSpear(ItemStack item) {
+        return item != null && item.getType().name().endsWith("_SPEAR");
     }
 
     // ---- Mob Damage ----
@@ -275,8 +446,33 @@ public class RegionProtectionListener implements Listener {
         if (!INTERACTABLE.contains(block.getType())) return;
         if (bypass(event.getPlayer())) return;
         if (!rm().isAllowed(block.getLocation(), RegionFlag.INTERACT)) {
+            // Na área segura/spawn a bigorna continua liberada; todo o resto fica bloqueado.
+            Material type = block.getType();
+            if (type == Material.ANVIL || type == Material.CHIPPED_ANVIL || type == Material.DAMAGED_ANVIL) return;
             event.setCancelled(true);
             event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode interagir com isso aqui!"));
+        }
+    }
+
+    // ---- Placas (edição) ----
+    // Com INTERACT desativado na área segura/spawn, editar placas fica bloqueado. No 1.20+,
+    // clicar numa placa já colocada abre a GUI de edição (PlayerOpenSignEvent); cancelamos aí
+    // (caminho principal) e também no SignChangeEvent como rede de segurança. Não vale p/ bypass.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onOpenSign(PlayerOpenSignEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getSign().getLocation(), RegionFlag.INTERACT)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode alterar placas aqui!"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSignChange(SignChangeEvent event) {
+        if (bypass(event.getPlayer())) return;
+        if (!rm().isAllowed(event.getBlock().getLocation(), RegionFlag.INTERACT)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode alterar placas aqui!"));
         }
     }
 
@@ -495,12 +691,70 @@ public class RegionProtectionListener implements Listener {
     public void onEnderPearlTeleport(PlayerTeleportEvent event) {
         if (event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
         Player player = event.getPlayer();
+
+        // Barreira (vale inclusive para OP): se o destino do teleporte for/estiver colado a
+        // uma barreira, cancela e reembolsa a pearl. Rede de segurança do ProjectileHitEvent
+        // para o caso de a pearl atravessar/pousar rente a uma barreira. Roda ANTES do bypass.
+        Location to = event.getTo();
+        if (to != null && isBarrierDestination(to)) {
+            event.setCancelled(true);
+            refundPearl(player);
+            warnBarrierPearl(player);
+            return;
+        }
+
         if (bypass(player)) return;
         if (!rm().isAllowed(player.getLocation(), RegionFlag.ENDERPEARL) ||
             !rm().isAllowed(event.getTo(), RegionFlag.ENDERPEARL)) {
             event.setCancelled(true);
             player.sendActionBar(mm.deserialize("<#e22c27>Ender pearls estão desativadas nesta região!"));
         }
+    }
+
+    /**
+     * Barreira + Ender Pearl (vale inclusive para OP): quando a pearl acerta um bloco de
+     * {@link Material#BARRIER}, cancela o teleporte (o jogador NÃO é movido), remove o
+     * projétil, reembolsa a pearl no inventário (não consome) e avisa em PT-BR com
+     * anti-spam. É o caminho principal para "mirar/aterrissar numa barreira"; o
+     * {@link #onEnderPearlTeleport} funciona como rede de segurança adicional.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEnderPearlHitBarrier(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
+        if (!(pearl.getShooter() instanceof Player player)) return;
+        Block hit = event.getHitBlock();
+        if (hit == null || hit.getType() != Material.BARRIER) return;
+
+        // Cancela o hit (impede o teleporte da pearl) e remove o projétil por garantia.
+        event.setCancelled(true);
+        pearl.remove();
+        refundPearl(player);
+        warnBarrierPearl(player);
+    }
+
+    /** True se o destino do teleporte (bloco alvo ou o imediatamente abaixo) é uma barreira. */
+    private boolean isBarrierDestination(Location to) {
+        if (to.getWorld() == null) return false;
+        if (to.getBlock().getType() == Material.BARRIER) return true;
+        return to.getBlock().getRelative(0, -1, 0).getType() == Material.BARRIER;
+    }
+
+    /** Devolve exatamente uma Ender Pearl ao jogador; excedente cai no chão (nunca duplica). */
+    private void refundPearl(Player player) {
+        Map<Integer, org.bukkit.inventory.ItemStack> overflow =
+                player.getInventory().addItem(new org.bukkit.inventory.ItemStack(Material.ENDER_PEARL, 1));
+        for (org.bukkit.inventory.ItemStack leftover : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
+    }
+
+    /** Aviso (ActionBar) de barreira com anti-spam por jogador. */
+    private void warnBarrierPearl(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = barrierPearlMsgCooldown.get(player.getUniqueId());
+        if (last != null && now - last < BARRIER_PEARL_MSG_COOLDOWN_MS) return;
+        barrierPearlMsgCooldown.put(player.getUniqueId(), now);
+        player.sendActionBar(mm.deserialize(BARRIER_PEARL_MSG));
     }
 
     // ---- Wind Charge ----

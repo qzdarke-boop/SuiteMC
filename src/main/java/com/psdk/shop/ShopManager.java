@@ -4,6 +4,8 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
 import java.util.*;
@@ -17,20 +19,34 @@ public class ShopManager {
      */
     public static final double PRICE_MULTIPLIER = 2.0;
 
-    /** Uma oferta da loja. {@code potion} != null aplica um efeito de poção real ao item. */
-    public record ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments, PotionType potion) {
+    /**
+     * Uma oferta da loja. {@code potion} != null aplica um efeito de poção real ao item.
+     * {@code displayName} (MiniMessage) != null dá um nome customizado ao ícone E ao item
+     * entregue (usado pelas Lanças) — mantendo item exibido == item entregue.
+     */
+    public record ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments,
+                            PotionType potion, String displayName, List<PotionEffect> customEffects) {
         public ShopEntry {
             // Aplica o multiplicador global e arredonda para múltiplos de 5.
             price = Math.max(5, Math.round((price * PRICE_MULTIPLIER) / 5.0) * 5.0);
+            if (customEffects == null) customEffects = List.of();
         }
         public ShopEntry(Material material, double price) {
-            this(material, price, Map.of(), null);
+            this(material, price, Map.of(), null, null, List.of());
         }
         public ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments) {
-            this(material, price, enchantments, null);
+            this(material, price, enchantments, null, null, List.of());
         }
         public ShopEntry(Material material, double price, PotionType potion) {
-            this(material, price, Map.of(), potion);
+            this(material, price, Map.of(), potion, null, List.of());
+        }
+        /** Oferta com nome customizado (Lanças): material + encantamentos + nome MiniMessage. */
+        public ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments, String displayName) {
+            this(material, price, enchantments, null, displayName, List.of());
+        }
+        /** Poção com cor-base + efeitos customizados (ex.: Velocidade II + Força II) e nome próprio. */
+        public ShopEntry(Material material, double price, PotionType potion, String displayName, List<PotionEffect> customEffects) {
+            this(material, price, Map.of(), potion, displayName, customEffects);
         }
     }
 
@@ -41,6 +57,18 @@ public class ShopManager {
             pm.setBasePotionType(type);
             item.setItemMeta(pm);
         }
+    }
+
+    /**
+     * Aplica os dados de poção de uma oferta: cor/efeito base + efeitos customizados
+     * (poções combinadas, ex.: Velocidade II + Força II). No-op se o item não for poção.
+     */
+    public static void applyPotionData(ItemStack item, ShopEntry entry) {
+        if (item == null || entry == null) return;
+        if (!(item.getItemMeta() instanceof PotionMeta pm)) return;
+        if (entry.potion() != null) pm.setBasePotionType(entry.potion());
+        for (PotionEffect eff : entry.customEffects()) pm.addCustomEffect(eff, true);
+        item.setItemMeta(pm);
     }
 
     private final Map<String, List<ShopEntry>> items = new LinkedHashMap<>();
@@ -85,10 +113,17 @@ public class ShopManager {
         // ── ARMAS ──────────────────────────────────────────────────────────────
         // Sub-menu por material (diamante/netherita) e depois por tipo (espada/machado).
         // O material é herdado da seleção anterior: espada e machado do mesmo metal.
-        items.put("armas_diamante_espada",   buildSwordWeapons(Material.DIAMOND_SWORD,    1.0));
+        // Espadas: diamante escalada para o topo (Afiação 5 + Inquebrável 3) custar 3770;
+        // netherita = a de diamante equivalente + 1000 (baseOffset 500, que vira +1000 com o ×2 global).
+        items.put("armas_diamante_espada",   buildSwordWeapons(Material.DIAMOND_SWORD,    0));
         items.put("armas_diamante_machado",  buildAxeWeapons(Material.DIAMOND_AXE,        1.0));
-        items.put("armas_netherite_espada",  buildSwordWeapons(Material.NETHERITE_SWORD,  1.8));
+        items.put("armas_netherite_espada",  buildSwordWeapons(Material.NETHERITE_SWORD,  500));
         items.put("armas_netherite_machado", buildAxeWeapons(Material.NETHERITE_AXE,      1.8));
+
+        // Lanças (Spears) — material/encantamento Lunge resolvidos em runtime pela
+        // SpearFactory (não existem na API de compilação 1.21.4). Página única cada.
+        items.put("armas_spear_diamante",  SpearFactory.diamondEntries());
+        items.put("armas_spear_netherite", SpearFactory.netheriteEntries());
 
         // Arco, besta, tridente
         items.put("armas_outros", List.of(
@@ -106,72 +141,82 @@ public class ShopManager {
         ));
 
         // ── BLOCOS ─────────────────────────────────────────────────────────────
+        // Mais baratos: blk() aplica BLOCK_SCALE (0.5) sobre a base original.
         items.put("blocos", List.of(
-                new ShopEntry(Material.OAK_LOG,       5),
-                new ShopEntry(Material.SPRUCE_LOG,    5),
-                new ShopEntry(Material.BIRCH_LOG,     5),
-                new ShopEntry(Material.DARK_OAK_LOG,  5),
-                new ShopEntry(Material.JUNGLE_LOG,    5),
-                new ShopEntry(Material.ACACIA_LOG,    5),
-                new ShopEntry(Material.CHERRY_LOG,    8),
-                new ShopEntry(Material.MANGROVE_LOG,  6),
-                new ShopEntry(Material.OAK_PLANKS,    3),
-                new ShopEntry(Material.SPRUCE_PLANKS, 3),
-                new ShopEntry(Material.COBBLESTONE,   2),
-                new ShopEntry(Material.STONE,         4),
-                new ShopEntry(Material.STONE_BRICKS,  5),
-                new ShopEntry(Material.DEEPSLATE,     6),
-                new ShopEntry(Material.COBBLED_DEEPSLATE, 5),
-                new ShopEntry(Material.SANDSTONE,     4),
-                new ShopEntry(Material.GRAVEL,        3),
-                new ShopEntry(Material.DIRT,          2),
-                new ShopEntry(Material.GLASS,         5),
-                new ShopEntry(Material.TINTED_GLASS, 12),
-                new ShopEntry(Material.BRICKS,        8),
-                new ShopEntry(Material.QUARTZ_BLOCK, 10),
-                new ShopEntry(Material.PRISMARINE,   12),
-                new ShopEntry(Material.OBSIDIAN,     50)
+                blk(Material.OAK_LOG,       5),
+                blk(Material.SPRUCE_LOG,    5),
+                blk(Material.BIRCH_LOG,     5),
+                blk(Material.DARK_OAK_LOG,  5),
+                blk(Material.JUNGLE_LOG,    5),
+                blk(Material.ACACIA_LOG,    5),
+                blk(Material.CHERRY_LOG,    8),
+                blk(Material.MANGROVE_LOG,  6),
+                blk(Material.OAK_PLANKS,    3),
+                blk(Material.SPRUCE_PLANKS, 3),
+                blk(Material.COBBLESTONE,   2),
+                blk(Material.STONE,         4),
+                blk(Material.STONE_BRICKS,  5),
+                blk(Material.DEEPSLATE,     6),
+                blk(Material.COBBLED_DEEPSLATE, 5),
+                blk(Material.SANDSTONE,     4),
+                blk(Material.GRAVEL,        3),
+                blk(Material.DIRT,          2),
+                blk(Material.GLASS,         5),
+                blk(Material.TINTED_GLASS, 12),
+                blk(Material.BRICKS,        8),
+                blk(Material.QUARTZ_BLOCK, 10),
+                blk(Material.PRISMARINE,   12),
+                blk(Material.OBSIDIAN,     50)
         ));
 
         // ── POÇÕES ─────────────────────────────────────────────────────────────
+        // Mais caras: pot() aplica POTION_SCALE (1.5) sobre a base original.
+        // Velocidade II / Força II e a combinada (Velocidade II + Força II) têm preço
+        // FIXO (base = valor final ÷ 2). Combinada = (VelocidadeII + ForçaII) − 500.
         items.put("pocoes", List.of(
                 // Bebíveis
-                new ShopEntry(Material.POTION,  80,  PotionType.HEALING),
-                new ShopEntry(Material.POTION, 140,  PotionType.STRONG_HEALING),
-                new ShopEntry(Material.POTION, 120,  PotionType.REGENERATION),
-                new ShopEntry(Material.POTION, 100,  PotionType.SWIFTNESS),
-                new ShopEntry(Material.POTION, 160,  PotionType.STRENGTH),
-                new ShopEntry(Material.POTION, 120,  PotionType.FIRE_RESISTANCE),
-                new ShopEntry(Material.POTION, 100,  PotionType.LEAPING),
-                new ShopEntry(Material.POTION, 140,  PotionType.NIGHT_VISION),
-                new ShopEntry(Material.POTION, 140,  PotionType.WATER_BREATHING),
-                new ShopEntry(Material.POTION, 120,  PotionType.INVISIBILITY),
-                new ShopEntry(Material.POTION, 180,  PotionType.SLOW_FALLING),
-                new ShopEntry(Material.POTION, 160,  PotionType.LUCK),
-                // Arremessáveis (splash)
-                new ShopEntry(Material.SPLASH_POTION, 160,  PotionType.HEALING),
-                new ShopEntry(Material.SPLASH_POTION, 200,  PotionType.STRONG_HEALING),
-                new ShopEntry(Material.SPLASH_POTION, 220,  PotionType.STRONG_HARMING),
-                new ShopEntry(Material.SPLASH_POTION, 140,  PotionType.POISON),
-                new ShopEntry(Material.SPLASH_POTION, 180,  PotionType.STRONG_POISON),
-                new ShopEntry(Material.SPLASH_POTION, 140,  PotionType.SLOWNESS),
-                new ShopEntry(Material.SPLASH_POTION, 170,  PotionType.STRONG_SLOWNESS),
-                new ShopEntry(Material.SPLASH_POTION, 120,  PotionType.WEAKNESS),
-                new ShopEntry(Material.SPLASH_POTION, 140,  PotionType.REGENERATION),
-                new ShopEntry(Material.SPLASH_POTION, 160,  PotionType.SWIFTNESS),
-                new ShopEntry(Material.SPLASH_POTION, 180,  PotionType.STRENGTH),
-                new ShopEntry(Material.SPLASH_POTION, 150,  PotionType.NIGHT_VISION),
-                new ShopEntry(Material.SPLASH_POTION, 130,  PotionType.FIRE_RESISTANCE),
-                new ShopEntry(Material.SPLASH_POTION, 200,  PotionType.SLOW_FALLING),
+                pot(Material.POTION,  80,  PotionType.HEALING),
+                pot(Material.POTION, 140,  PotionType.STRONG_HEALING),
+                pot(Material.POTION, 120,  PotionType.REGENERATION),
+                pot(Material.POTION, 100,  PotionType.SWIFTNESS),                        // Velocidade I → 250
+                new ShopEntry(Material.POTION, 350, PotionType.STRONG_SWIFTNESS),        // Velocidade II → 700
+                pot(Material.POTION, 160,  PotionType.STRENGTH),                         // Força I → 400
+                new ShopEntry(Material.POTION, 450, PotionType.STRONG_STRENGTH),         // Força II → 900
+                combinedPotion(Material.POTION, 750),                                    // Vel II + Força II → 1500
+                pot(Material.POTION, 120,  PotionType.FIRE_RESISTANCE),
+                pot(Material.POTION, 100,  PotionType.LEAPING),
+                pot(Material.POTION, 140,  PotionType.NIGHT_VISION),
+                pot(Material.POTION, 140,  PotionType.WATER_BREATHING),
+                new ShopEntry(Material.POTION, 450, PotionType.INVISIBILITY),            // Invisibilidade → 900
+                pot(Material.POTION, 180,  PotionType.SLOW_FALLING),
+                pot(Material.POTION, 160,  PotionType.LUCK),
+                // Arremessáveis (splash) — versões especiais ainda mais caras
+                pot(Material.SPLASH_POTION, 160,  PotionType.HEALING),
+                pot(Material.SPLASH_POTION, 200,  PotionType.STRONG_HEALING),
+                pot(Material.SPLASH_POTION, 220,  PotionType.STRONG_HARMING),
+                pot(Material.SPLASH_POTION, 140,  PotionType.POISON),
+                pot(Material.SPLASH_POTION, 180,  PotionType.STRONG_POISON),
+                pot(Material.SPLASH_POTION, 140,  PotionType.SLOWNESS),
+                pot(Material.SPLASH_POTION, 170,  PotionType.STRONG_SLOWNESS),
+                pot(Material.SPLASH_POTION, 120,  PotionType.WEAKNESS),
+                pot(Material.SPLASH_POTION, 140,  PotionType.REGENERATION),
+                pot(Material.SPLASH_POTION, 160,  PotionType.SWIFTNESS),                 // Velocidade I splash
+                new ShopEntry(Material.SPLASH_POTION, 475, PotionType.STRONG_SWIFTNESS), // Velocidade II splash → 950 (+250)
+                pot(Material.SPLASH_POTION, 180,  PotionType.STRENGTH),                  // Força I splash
+                new ShopEntry(Material.SPLASH_POTION, 575, PotionType.STRONG_STRENGTH),  // Força II splash → 1150 (+250)
+                combinedPotion(Material.SPLASH_POTION, 875),                             // splash Vel II + Força II → 1750
+                pot(Material.SPLASH_POTION, 150,  PotionType.NIGHT_VISION),
+                pot(Material.SPLASH_POTION, 130,  PotionType.FIRE_RESISTANCE),
+                pot(Material.SPLASH_POTION, 200,  PotionType.SLOW_FALLING),
                 // Persistentes (lingering)
-                new ShopEntry(Material.LINGERING_POTION, 260, PotionType.REGENERATION),
-                new ShopEntry(Material.LINGERING_POTION, 240, PotionType.SWIFTNESS),
-                new ShopEntry(Material.LINGERING_POTION, 280, PotionType.POISON),
-                new ShopEntry(Material.LINGERING_POTION, 260, PotionType.HEALING),
-                new ShopEntry(Material.LINGERING_POTION, 300, PotionType.HARMING),
-                new ShopEntry(Material.LINGERING_POTION, 220, PotionType.SLOWNESS),
-                new ShopEntry(Material.LINGERING_POTION, 240, PotionType.STRENGTH),
-                new ShopEntry(Material.LINGERING_POTION, 230, PotionType.WEAKNESS),
+                pot(Material.LINGERING_POTION, 260, PotionType.REGENERATION),
+                pot(Material.LINGERING_POTION, 240, PotionType.SWIFTNESS),
+                pot(Material.LINGERING_POTION, 280, PotionType.POISON),
+                pot(Material.LINGERING_POTION, 260, PotionType.HEALING),
+                pot(Material.LINGERING_POTION, 300, PotionType.HARMING),
+                pot(Material.LINGERING_POTION, 220, PotionType.SLOWNESS),
+                pot(Material.LINGERING_POTION, 240, PotionType.STRENGTH),
+                pot(Material.LINGERING_POTION, 230, PotionType.WEAKNESS),
                 // Garrafa de XP
                 new ShopEntry(Material.EXPERIENCE_BOTTLE, 15)   // 30 coins final (×2.0)
         ));
@@ -193,6 +238,10 @@ public class ShopManager {
         // Picaretas separadas por material
         items.put("utilitarios_picaretas_diamante",  buildPickaxeEntries(Material.DIAMOND_PICKAXE,   1.0));
         items.put("utilitarios_picaretas_netherite", buildPickaxeEntries(Material.NETHERITE_PICKAXE, 1.8));
+        // Machados no Utilitários (mesmas ofertas dos machados de Armas; chaves próprias
+        // para o "Voltar" retornar ao seletor de Machados do Utilitários, e não ao de Armas).
+        items.put("utilitarios_machados_diamante",   buildAxeWeapons(Material.DIAMOND_AXE,   1.0));
+        items.put("utilitarios_machados_netherite",  buildAxeWeapons(Material.NETHERITE_AXE, 1.8));
 
         // ── MISTO › VARIADOS ────────────────────────────────────────────────────
         // Subcategoria "Variados" do Misto. É EXATAMENTE o antigo menu "misto"
@@ -245,7 +294,7 @@ public class ShopManager {
                 new ShopEntry(Material.ENCHANTED_BOOK, 300,  Map.of(Enchantment.PIERCING, 4)),
                 // Durabilidade
                 new ShopEntry(Material.ENCHANTED_BOOK, 300,   Map.of(Enchantment.UNBREAKING, 3)),
-                new ShopEntry(Material.ENCHANTED_BOOK, 15000, Map.of(Enchantment.MENDING, 1)) // 30.000 coins final (×2.0)
+                new ShopEntry(Material.ENCHANTED_BOOK, 7500, Map.of(Enchantment.MENDING, 1)) // 15.000 coins final (×2.0)
         ));
     }
 
@@ -301,55 +350,38 @@ public class ShopManager {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Espadas com todas combinações de encantamentos.
-     * Encantamentos: Sharpness 1-5, Fire Aspect 1, Knockback 1-2, Unbreaking 1-3
+     * Escala das espadas: a mais cara de diamante (Afiação 5 + Inquebrável 3) tem base 750,
+     * então escalamos para que, após o ×PRICE_MULTIPLIER global, o preço final seja 3770.
      */
-    private static List<ShopEntry> buildSwordWeapons(Material sword, double mul) {
+    private static final double SWORD_SCALE = 3770.0 / (750.0 * PRICE_MULTIPLIER);
+
+    /**
+     * Espadas com todas combinações de encantamentos.
+     * Encantamentos: Sharpness 1-5, Fire Aspect 1, Unbreaking 1-3.
+     * OBS.: Repulsão (Knockback) foi REMOVIDA de todas as espadas do /shop — as antigas
+     * combinações com Knockback, sem ela, virariam duplicatas exatas das linhas acima
+     * (mesmos encantamentos), então não geram novas entradas.
+     * {@code baseOffset} é somado à base escalada (0 = diamante; 500 = netherita → +1000 finais).
+     */
+    private static List<ShopEntry> buildSwordWeapons(Material sword, double baseOffset) {
         List<ShopEntry> out = new ArrayList<>();
 
         // Sharpness 1-5 × Unbreaking 1-3
         for (int s = 1; s <= 5; s++) {
             for (int u = 1; u <= 3; u++) {
-                double price = roundToFive((200 + (s - 1) * 100 + u * 50) * mul);
+                double price = roundToFive((200 + (s - 1) * 100 + u * 50) * SWORD_SCALE + baseOffset);
                 out.add(new ShopEntry(sword, price, ench(Enchantment.SHARPNESS, s, Enchantment.UNBREAKING, u)));
             }
         }
         // Sharpness 3-5 + Fire Aspect 1 × Unbreaking 1-3
         for (int s = 3; s <= 5; s++) {
             for (int u = 1; u <= 3; u++) {
-                double price = roundToFive((300 + (s - 3) * 120 + u * 60) * mul);
+                double price = roundToFive((300 + (s - 3) * 120 + u * 60) * SWORD_SCALE + baseOffset);
                 Map<Enchantment, Integer> e = new LinkedHashMap<>();
                 e.put(Enchantment.SHARPNESS, s);
                 e.put(Enchantment.FIRE_ASPECT, 1);
                 e.put(Enchantment.UNBREAKING, u);
                 out.add(new ShopEntry(sword, price, e));
-            }
-        }
-        // Sharpness 3-5 + Knockback 1-2 × Unbreaking 1-2
-        for (int s = 3; s <= 5; s++) {
-            for (int k = 1; k <= 2; k++) {
-                for (int u = 1; u <= 2; u++) {
-                    double price = roundToFive((280 + (s - 3) * 110 + k * 40 + u * 40) * mul);
-                    Map<Enchantment, Integer> e = new LinkedHashMap<>();
-                    e.put(Enchantment.SHARPNESS, s);
-                    e.put(Enchantment.KNOCKBACK, k);
-                    e.put(Enchantment.UNBREAKING, u);
-                    out.add(new ShopEntry(sword, price, e));
-                }
-            }
-        }
-        // Combos triplos: Sharpness 4-5 + Fire Aspect 1 + Knockback 1-2 × Unbreaking 2-3
-        for (int s = 4; s <= 5; s++) {
-            for (int k = 1; k <= 2; k++) {
-                for (int u = 2; u <= 3; u++) {
-                    double price = roundToFive((500 + (s - 4) * 150 + k * 60 + u * 70) * mul);
-                    Map<Enchantment, Integer> e = new LinkedHashMap<>();
-                    e.put(Enchantment.SHARPNESS, s);
-                    e.put(Enchantment.FIRE_ASPECT, 1);
-                    e.put(Enchantment.KNOCKBACK, k);
-                    e.put(Enchantment.UNBREAKING, u);
-                    out.add(new ShopEntry(sword, price, e));
-                }
             }
         }
 
@@ -458,6 +490,31 @@ public class ShopManager {
         return m;
     }
 
+    /** Fator global dos blocos (mais baratos) e das poções (mais caras). */
+    private static final double BLOCK_SCALE  = 0.5;
+    private static final double POTION_SCALE = 1.25;
+
+    /** Bloco com preço-base reduzido pelo fator global (deixa a categoria mais barata de uma vez). */
+    private static ShopEntry blk(Material mat, double base) {
+        return new ShopEntry(mat, base * BLOCK_SCALE);
+    }
+
+    /** Poção com preço-base escalado pelo fator global (deixa a categoria mais cara de uma vez). */
+    private static ShopEntry pot(Material mat, double base, PotionType type) {
+        return new ShopEntry(mat, base * POTION_SCALE, type);
+    }
+
+    /**
+     * Poção COMBINADA Velocidade II + Força II. Cor/efeito base = Velocidade II (STRONG_SWIFTNESS)
+     * e Força II entra como efeito customizado (1:30 = 1800 ticks), então o tooltip mostra os dois.
+     * Preço fixo ({@code base} × PRICE_MULTIPLIER = valor final).
+     */
+    private static ShopEntry combinedPotion(Material mat, double base) {
+        return new ShopEntry(mat, base, PotionType.STRONG_SWIFTNESS,
+                "<!italic><#e22c27>Poção de Força & Velocidade II",
+                List.of(new PotionEffect(PotionEffectType.STRENGTH, 1800, 1)));
+    }
+
     private static double roundToFive(double raw) {
         return Math.round(raw / 5.0) * 5;
     }
@@ -520,12 +577,14 @@ public class ShopManager {
     public Material getIcon(String category) {
         return switch (category) {
             case "armas"                  -> Material.DIAMOND_SWORD;
-            case "armas_diamante"         -> Material.DIAMOND_SWORD;
+            case "armas_arsenal"          -> Material.DIAMOND_SWORD; // menu unificado (diamante + netherita)
             case "armas_diamante_espada"  -> Material.DIAMOND_SWORD;
             case "armas_diamante_machado" -> Material.DIAMOND_AXE;
-            case "armas_netherite"        -> Material.NETHERITE_SWORD;
             case "armas_netherite_espada" -> Material.NETHERITE_SWORD;
             case "armas_netherite_machado"-> Material.NETHERITE_AXE;
+            case "armas_spear"            -> SpearFactory.diamondSpearMaterial();
+            case "armas_spear_diamante"   -> SpearFactory.diamondSpearMaterial();
+            case "armas_spear_netherite"  -> SpearFactory.netheriteSpearMaterial();
             case "armas_outros"           -> Material.BOW;
             case "armaduras"              -> Material.DIAMOND_CHESTPLATE;
             case "armaduras_diamante"     -> Material.DIAMOND_CHESTPLATE;
@@ -537,6 +596,9 @@ public class ShopManager {
             case "utilitarios_picaretas"          -> Material.DIAMOND_PICKAXE;
             case "utilitarios_picaretas_diamante" -> Material.DIAMOND_PICKAXE;
             case "utilitarios_picaretas_netherite"-> Material.NETHERITE_PICKAXE;
+            case "utilitarios_machados"           -> Material.DIAMOND_AXE;
+            case "utilitarios_machados_diamante"  -> Material.DIAMOND_AXE;
+            case "utilitarios_machados_netherite" -> Material.NETHERITE_AXE;
             case "utilitarios_pas"                -> Material.DIAMOND_SHOVEL;
             case "utilitarios_pas_diamante"       -> Material.DIAMOND_SHOVEL;
             case "utilitarios_pas_netherite"      -> Material.NETHERITE_SHOVEL;

@@ -1,12 +1,15 @@
 package com.psdk.crates;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ArmorMeta;
@@ -132,7 +135,15 @@ public class CrateDefaultItems {
         if (meta == null) return item;
 
         meta.displayName(mm.deserialize("<!italic><gradient:#ff0000:#8b0000>" + displayName));
-        enchants.forEach((ench, level) -> meta.addEnchant(ench, level, true));
+
+        // Armadura Eye: no visual continua "Proteção V" (p5), mas o EFEITO real é de P4 —
+        // o P5 real estava forte demais. Só as peças de armadura têm PROTECTION.
+        boolean isArmor = enchants.containsKey(Enchantment.PROTECTION);
+        for (Map.Entry<Enchantment, Integer> e : enchants.entrySet()) {
+            int level = e.getValue();
+            if (isArmor && e.getKey() == Enchantment.PROTECTION) level = 4;   // efeito de P4
+            meta.addEnchant(e.getKey(), level, true);
+        }
         // Esconde a linha "Color: #..." que o couro tingido do Nexo exibe.
         meta.addItemFlags(ItemFlag.HIDE_DYE);
 
@@ -144,6 +155,23 @@ public class CrateDefaultItems {
 
         // Mantém apenas a função de mineração da picareta (não é atributo).
         applyNetheriteFunction(meta, fallbackMat);
+
+        // Picareta Eye: +1.5x coins ADITIVO ao minerar minérios (soma ao multiplicador de rank).
+        if (fallbackMat == Material.NETHERITE_PICKAXE) {
+            com.psdk.pitems.PSDKItems.tagMiningBonus(meta, 1.5);
+        }
+
+        if (isArmor) {
+            // "Escrito p5": escondemos os encantamentos reais e listamos na lore com
+            // "Proteção V", mesmo o efeito sendo de P4.
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            meta.lore(buildEyeArmorLore(enchants));
+            // "Um pouco mais resistente" que um P4 comum: +1 de tenacidade por peça
+            // (oculto pelo HIDE_ATTRIBUTES, mas funcional).
+            meta.addAttributeModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(
+                    new NamespacedKey(PSDK.getInstance(), "eye_p5_toughness"),
+                    1.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ARMOR));
+        }
 
         item.setItemMeta(meta);
 
@@ -177,6 +205,40 @@ public class CrateDefaultItems {
                 meta.removeAttributeModifier(a);
             }
         }
+    }
+
+    // Nomes PT-BR dos encantamentos exibidos na lore da armadura Eye.
+    private static final Map<Enchantment, String> ENCH_PT = Map.of(
+            Enchantment.PROTECTION, "Proteção",
+            Enchantment.UNBREAKING, "Inquebrável",
+            Enchantment.MENDING, "Consertar",
+            Enchantment.SWIFT_SNEAK, "Passo Ágil",
+            Enchantment.DEPTH_STRIDER, "Passada nas Profundezas",
+            Enchantment.FEATHER_FALLING, "Queda de Pena");
+
+    private static String roman(int n) {
+        return switch (n) {
+            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; case 5 -> "V";
+            default -> String.valueOf(n);
+        };
+    }
+
+    private static Component enchLine(Enchantment ench, int level) {
+        String name = ENCH_PT.getOrDefault(ench, ench.getKey().getKey());
+        String lvl = (ench == Enchantment.MENDING) ? "" : " " + roman(level);
+        return mm.deserialize("<!italic><#a4a4a4>" + name + lvl);
+    }
+
+    /** Lore da armadura Eye: mostra "Proteção V" (p5) mesmo o efeito real sendo P4. */
+    private static List<Component> buildEyeArmorLore(Map<Enchantment, Integer> display) {
+        List<Component> lore = new ArrayList<>();
+        // Proteção sempre em primeiro, exibida como o nível "de vitrine" (V).
+        lore.add(enchLine(Enchantment.PROTECTION, display.getOrDefault(Enchantment.PROTECTION, 5)));
+        for (Map.Entry<Enchantment, Integer> e : display.entrySet()) {
+            if (e.getKey() == Enchantment.PROTECTION) continue;
+            lore.add(enchLine(e.getKey(), e.getValue()));
+        }
+        return lore;
     }
 
     /** Faz um item (mesmo de papel) minerar como/melhor que netherite e dropar minérios. */

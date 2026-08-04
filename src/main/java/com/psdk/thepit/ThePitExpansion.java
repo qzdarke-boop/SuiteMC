@@ -43,23 +43,13 @@ public class ThePitExpansion extends PlaceholderExpansion {
             return com.psdk.util.NumberUtil.abbrev(eco.getTokens(player.getUniqueId()));
         }
 
-        if (lower.equals("colina_dono")) {
-            ColinaManager cm = plugin.getColinaManager();
-            return cm.isActive() ? cm.getDono() : "Desativada";
-        }
-        if (lower.equals("colina_status")) {
-            ColinaManager cm = plugin.getColinaManager();
-            if (!cm.isActive()) return "&cDesativada";
-            String d = cm.getDono();
-            if (d.equals("Sem Dono")) return "&7Sem Dono";
-            if (d.equals("Disputa!")) return "&cDisputa!";
-            return "&a" + d;
-        }
-        if (lower.equals("colina_coords")) {
-            ColinaManager cm = plugin.getColinaManager();
-            if (!cm.isActive()) return "N/A";
-            return String.format("%.0f, %.0f, %.0f", cm.getX(), cm.getY(), cm.getZ());
-        }
+        // Antigos (compat): apontam para a colina 1. Novos: colina1_* e colina2_*.
+        if (lower.equals("colina_dono")   || lower.equals("colina1_dono"))   return colinaDono(plugin.getColinaManager(), "1");
+        if (lower.equals("colina_status") || lower.equals("colina1_status")) return colinaStatus(plugin.getColinaManager(), "1");
+        if (lower.equals("colina_coords") || lower.equals("colina1_coords")) return colinaCoords(plugin.getColinaManager(), "1");
+        if (lower.equals("colina2_dono"))   return colinaDono(plugin.getColinaManager(), "2");
+        if (lower.equals("colina2_status")) return colinaStatus(plugin.getColinaManager(), "2");
+        if (lower.equals("colina2_coords")) return colinaCoords(plugin.getColinaManager(), "2");
 
         if (lower.equals("online")) {
             return String.valueOf(plugin.getServer().getOnlinePlayers().size());
@@ -135,6 +125,23 @@ public class ThePitExpansion extends PlaceholderExpansion {
             case "max_level" -> String.valueOf(LevelManager.MAX_LEVEL);
             default -> null;
         };
+    }
+
+    private String colinaDono(ColinaManager cm, String id) {
+        return cm.isActive(id) ? cm.getDono(id) : "Desativada";
+    }
+
+    private String colinaStatus(ColinaManager cm, String id) {
+        if (!cm.isActive(id)) return "&cDesativada";
+        String d = cm.getDono(id);
+        if (d.equals("Sem Dono")) return "&7Sem Dono";
+        if (d.equals("Disputa!")) return "&cDisputa!";
+        return "&a" + d;
+    }
+
+    private String colinaCoords(ColinaManager cm, String id) {
+        if (!cm.isActive(id)) return "N/A";
+        return String.format("%.0f, %.0f, %.0f", cm.getX(id), cm.getY(id), cm.getZ(id));
     }
 
     private String handleTop(String param) {

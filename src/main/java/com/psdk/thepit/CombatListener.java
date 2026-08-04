@@ -25,10 +25,10 @@ public class CombatListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim)) return;
-        if (plugin.getAfkManager().isInAfkWorld(victim)) return;
+        if (plugin.getAfkManager().isInAfkRegion(victim)) return;
         Player attacker = resolveAttacker(event.getDamager());
         if (attacker == null || attacker == victim) return;
-        if (plugin.getAfkManager().isInAfkWorld(attacker)) return;
+        if (plugin.getAfkManager().isInAfkRegion(attacker)) return;
 
         // Só RENOVA o combate quando houve dano REAL de jogador contra jogador. Um golpe
         // totalmente absorvido pelo Escudo (dano final 0), knockback sem dano ou hit sem

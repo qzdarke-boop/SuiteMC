@@ -50,11 +50,18 @@ public class CageManager {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
-    /** Aresta externa do cubo (8x8x8). */
-    private static final int SIZE = 8;
-    /** Distribuição fixa e previsível ao redor do bloco clicado: 3 para -, 4 para +. */
-    private static final int NEG = 3;
-    private static final int POS = 4;
+    // Parede dupla: cubo externo 10x10x10 (2 camadas de vidro) envolvendo um interior
+    // oco 6x6x6 IDÊNTICO ao original. Como a casca agora tem {@link Cage#WALL} blocos de
+    // espessura, os deslocamentos do bloco clicado até as faces EXTERNAS cresceram 1 em
+    // relação à versão de casca única (NEG 3→4, POS 4→5, e o eixo Y ganhou 1 abaixo/acima).
+    /** Bloco clicado → face externa no sentido negativo (x/z). */
+    private static final int NEG = 4;
+    /** Bloco clicado → face externa no sentido positivo (x/z). */
+    private static final int POS = 5;
+    /** Camadas externas abaixo do bloco clicado (piso duplo). */
+    private static final int Y_DOWN = 1;
+    /** Bloco clicado → face externa superior (teto duplo). */
+    private static final int Y_UP = 8;
     private static final int HITS_TO_BREAK = 5;
     /**
      * Duração MÁXIMA da estrutura, INDEPENDENTE do cooldown do item: 3 minutos.
@@ -124,9 +131,10 @@ public class CageManager {
         final int cy = clicked.getY();
         final int cz = clicked.getZ();
 
+        // Limites EXTERNOS já incluindo as duas camadas de vidro (parede dupla).
         final int minX = cx - NEG, maxX = cx + POS;
         final int minZ = cz - NEG, maxZ = cz + POS;
-        final int minY = cy,        maxY = cy + (SIZE - 1);
+        final int minY = cy - Y_DOWN, maxY = cy + Y_UP;
 
         if (minY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
             return "<#e22c27>Não há espaço vertical para a Jaula aqui!";
@@ -157,9 +165,9 @@ public class CageManager {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
-                    boolean isShell = (x == minX || x == maxX
-                            || y == minY || y == maxY
-                            || z == minZ || z == maxZ);
+                    // Casca = qualquer bloco dentro das WALL camadas externas em algum eixo
+                    // (preenche as DUAS paredes por completo, inclusive quinas/arestas).
+                    boolean isShell = isShellPlane(x, y, z, minX, minY, minZ, maxX, maxY, maxZ);
                     if (!isShell) continue;
                     Block b = world.getBlockAt(x, y, z);
                     if (!isSafeToReplace(b)) {
@@ -271,23 +279,29 @@ public class CageManager {
         return true;
     }
 
+    /** True se {@code (x,y,z)} cai em qualquer uma das {@link Cage#WALL} camadas de parede. */
     private boolean isShellPlane(int x, int y, int z,
                                  int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         boolean inCube = x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
         if (!inCube) return false;
-        return x == minX || x == maxX || y == minY || y == maxY || z == minZ || z == maxZ;
+        final int w = Cage.WALL;
+        return x < minX + w || x > maxX - w
+                || y < minY + w || y > maxY - w
+                || z < minZ + w || z > maxZ - w;
     }
 
     /** Acha uma coluna interior segura (2 blocos de ar) mantendo x/z próximos do jogador. */
     private Location findSafeInterior(World world,
                                       int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                                       int px, int pz, Location keepAngles) {
-        int ix = Math.min(Math.max(px, minX + 1), maxX - 1);
-        int iz = Math.min(Math.max(pz, minZ + 1), maxZ - 1);
-        for (int iy = minY + 1; iy <= maxY - 1; iy++) {
+        // Interior oco começa APÓS as WALL camadas de parede (mesmo alcance de antes: 6x6x6).
+        final int w = Cage.WALL;
+        int ix = Math.min(Math.max(px, minX + w), maxX - w);
+        int iz = Math.min(Math.max(pz, minZ + w), maxZ - w);
+        for (int iy = minY + w; iy <= maxY - w; iy++) {
             Block feet = world.getBlockAt(ix, iy, iz);
             Block head = world.getBlockAt(ix, iy + 1, iz);
-            if (isPassable(feet) && (iy + 1 > maxY - 1 || isPassable(head))) {
+            if (isPassable(feet) && (iy + 1 > maxY - w || isPassable(head))) {
                 Location loc = new Location(world, ix + 0.5, iy, iz + 0.5);
                 loc.setYaw(keepAngles.getYaw());
                 loc.setPitch(keepAngles.getPitch());

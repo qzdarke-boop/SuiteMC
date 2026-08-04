@@ -263,6 +263,12 @@ public final class PSDK extends JavaPlugin {
         cageManager = new com.psdk.cage.CageManager(this);
         cageManager.recoverFromDatabase();
 
+        // Barcos desativados globalmente: remove todas as receitas (craft) uma única vez.
+        int removedBoatRecipes = com.psdk.util.BoatRestrictionListener.removeBoatRecipes();
+        if (removedBoatRecipes > 0) {
+            getLogger().info("[Barcos] Removidas " + removedBoatRecipes + " receitas de barco.");
+        }
+
         // Cooldowns centralizados dos itens especiais (padrão visual do escudo + persistência).
         abilityCooldownManager = new com.psdk.pitems.AbilityCooldownManager(this);
         // Restauração de posição na reconexão (arena de PvP sem Combat Log).
@@ -460,6 +466,8 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new PSDKItemListener(this), this);
         getServer().getPluginManager().registerEvents(new com.psdk.pitems.TrocaPosicaoListener(this), this);
         getServer().getPluginManager().registerEvents(new com.psdk.cage.CageListener(this), this);
+        // Bloqueio GLOBAL de barcos (uso + craft). Colocar continua permitido fora da Jaula.
+        getServer().getPluginManager().registerEvents(new com.psdk.util.BoatRestrictionListener(), this);
         getServer().getPluginManager().registerEvents(new LootChestListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionWandListener(this), this);
         getServer().getPluginManager().registerEvents(new RegionProtectionListener(this), this);

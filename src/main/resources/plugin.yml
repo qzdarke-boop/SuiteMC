@@ -95,16 +95,16 @@ commands:
     description: Abrir a loja
     usage: /shop
   setarcolina:
-    description: Setar posicao e raio da colina
-    usage: /setarcolina [raio]
+    description: Setar posicao e raio de uma colina (1 ou 2)
+    usage: /setarcolina <1|2> [raio]
     permission: psdk.setarcolina
   removercolina:
-    description: Remover a colina
-    usage: /removercolina
+    description: Remover uma colina (1 ou 2)
+    usage: /removercolina <1|2>
     permission: psdk.removercolina
   donocolina:
-    description: Ver quem domina a colina
-    usage: /donocolina
+    description: Ver quem domina as colinas
+    usage: /donocolina [1|2]
   tutorial:
     description: Abrir o menu do servidor
     usage: /tutorial

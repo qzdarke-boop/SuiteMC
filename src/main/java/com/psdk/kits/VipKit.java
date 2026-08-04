@@ -260,7 +260,7 @@ public enum VipKit {
                     suiteArmor(13, Material.NETHERITE_HELMET, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1),
                             TrimPattern.SILENCE, TrimMaterial.AMETHYST),
-                    suiteTool(14, Material.NETHERITE_PICKAXE, Map.of(
+                    suiteMinerTool(14, Material.NETHERITE_PICKAXE, Map.of(
                             Enchantment.EFFICIENCY, 4, Enchantment.UNBREAKING, 3, Enchantment.MENDING, 1)),
                     splash(15, PotionType.STRENGTH),
                     splash(20, PotionType.SWIFTNESS),
@@ -475,6 +475,17 @@ public enum VipKit {
 
     private static SlotEntry suiteTool(int slot, Material mat, Map<Enchantment, Integer> enchants) {
         return item(slot, buildNamed(mat, 1, VipKitStyles.SUITE_TOOL, enchants, null, null));
+    }
+
+    /** Igual ao suiteTool, mas grava o bônus de +2x coins ao minerar minérios (Kit Suite 30D). */
+    private static SlotEntry suiteMinerTool(int slot, Material mat, Map<Enchantment, Integer> enchants) {
+        ItemStack item = buildNamed(mat, 1, VipKitStyles.SUITE_TOOL, enchants, null, null);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            com.psdk.pitems.PSDKItems.tagMiningBonus(meta, 1.5);
+            item.setItemMeta(meta);
+        }
+        return item(slot, item);
     }
 
     private static SlotEntry suiteExtra(int slot, Material mat, int amount) {

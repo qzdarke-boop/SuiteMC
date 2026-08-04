@@ -27,17 +27,19 @@ public class SetAfkCommand implements CommandExecutor {
             player.sendMessage(mm.deserialize("<#FF0000>Sem permissão."));
             return true;
         }
-        if (!player.getWorld().getName().equalsIgnoreCase(AfkManager.AFK_WORLD)) {
-            player.sendMessage(mm.deserialize("<#FF0000>Você precisa estar no mundo <#fcc850>" + AfkManager.AFK_WORLD + " <#FF0000>para definir o local AFK."));
-            return true;
-        }
 
         plugin.getAfkManager().setAfkSpawn(player.getLocation());
         String coords = String.format("%.0f, %.0f, %.0f",
                 player.getLocation().getX(),
                 player.getLocation().getY(),
                 player.getLocation().getZ());
-        player.sendMessage(mm.deserialize("<#10fc46>Local AFK definido em <#fcc850>" + coords + "<#10fc46>!"));
+        player.sendMessage(mm.deserialize("<#10fc46>Local do <#fcc850>/afk <#10fc46>definido em <#fcc850>" + coords + "<#10fc46>!"));
+
+        // O /afk só ativa o AFK se o destino estiver dentro de uma região com a flag AFK.
+        if (!plugin.getAfkManager().isInAfkRegion(player)) {
+            player.sendMessage(mm.deserialize("<#fcc850>Aviso: <#a4a4a4>você não está numa região com a flag <#fcc850>AFK<#a4a4a4>. "
+                    + "Crie a região e ative a flag com <#fcc850>/regiao flag <nome> afk allow<#a4a4a4>."));
+        }
         return true;
     }
 }

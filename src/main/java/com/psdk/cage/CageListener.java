@@ -7,13 +7,11 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
-import org.bukkit.entity.Boat;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -122,8 +120,12 @@ public class CageListener implements Listener {
     // balsa de bambu) enquanto o jogador estiver dentro da Jaula — fecha o exploit de
     // colocar/entrar em barco para escapar ou subir na estrutura.
 
-    /** True se o material é um item de barco (…_BOAT, …_CHEST_BOAT, …_RAFT, …_CHEST_RAFT). */
-    private static boolean isBoatItem(Material m) {
+    /**
+     * True se o material é um item de barco (…_BOAT, …_CHEST_BOAT, …_RAFT, …_CHEST_RAFT).
+     * Helper CENTRAL reaproveitado pelo bloqueio global de barcos
+     * ({@link com.psdk.util.BoatRestrictionListener}) para não duplicar a lógica.
+     */
+    public static boolean isBoatItem(Material m) {
         if (m == null) return false;
         String n = m.name();
         return n.endsWith("_BOAT") || n.endsWith("_RAFT");
@@ -145,16 +147,9 @@ public class CageListener implements Listener {
         warnBoat(p);
     }
 
-    // Entrar em barco: bloqueia montar qualquer barco estando dentro da Jaula.
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBoatEnter(VehicleEnterEvent event) {
-        if (!(event.getVehicle() instanceof Boat)) return;
-        if (!(event.getEntered() instanceof Player p)) return;
-        if (mgr().getCageAt(p.getLocation()) == null) return;
-
-        event.setCancelled(true);
-        warnBoat(p);
-    }
+    // Nota: entrar/sentar em barco é bloqueado GLOBALMENTE (todo o servidor) em
+    // com.psdk.util.BoatRestrictionListener. Aqui mantemos apenas o bloqueio de
+    // COLOCAÇÃO dentro da Jaula (acima), pois fora dela colocar barco é permitido.
 
     private void warnBoat(Player p) {
         long now = System.currentTimeMillis();

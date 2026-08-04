@@ -95,24 +95,38 @@ public class ShopGUI implements InventoryHolder {
 
         switch (parent) {
             case "armas" -> {
-                inv.setItem(10, subButton(Material.DIAMOND_SWORD,   "<!italic><#55FFFF><bold>Armas de Diamante"));
-                inv.setItem(13, subButton(Material.NETHERITE_SWORD, "<!italic><#8B8B8B><bold>Armas de Netherita"));
-                inv.setItem(16, subButton(Material.BOW,             "<!italic><#fcc850><bold>Arcos & Outros"));
+                // Espadas (+machados) no slot 10, Lanças no meio (13, vermelho) e Arcos no 16.
+                inv.setItem(10, subButtonDesc(Material.DIAMOND_SWORD, "<!italic><#e22c27><bold>Espadas",
+                        "<!italic><#a4a4a4>Espadas e machados", "<!italic><#a4a4a4>Diamante e Netherita"));
+                inv.setItem(13, subButtonDesc(SpearFactory.diamondSpearMaterial(), "<!italic><#e22c27><bold>Lanças",
+                        "<!italic><#a4a4a4>Alcance estendido e investida (Lunge)", "<!italic><#a4a4a4>Diamante e Netherita"));
+                inv.setItem(16, subButton(Material.BOW, "<!italic><#fcc850><bold>Arcos & Outros"));
             }
-            case "armas_diamante" -> {
-                inv.setItem(11, subButton(Material.DIAMOND_SWORD, "<!italic><#55FFFF><bold>Espadas de Diamante"));
-                inv.setItem(15, subButton(Material.DIAMOND_AXE,   "<!italic><#55FFFF><bold>Machados de Diamante"));
+            case "armas_spear" -> {
+                // Seletor de Lanças: Diamante no 11 e Netherita no 15 (padrão dos outros seletores).
+                inv.setItem(11, subButtonDesc(SpearFactory.diamondSpearMaterial(),   "<!italic><#55FFFF><bold>Lanças de Diamante",
+                        "<!italic><#a4a4a4>Lanças de diamante encantadas"));
+                inv.setItem(15, subButtonDesc(SpearFactory.netheriteSpearMaterial(), "<!italic><#8B8B8B><bold>Lanças de Netherita",
+                        "<!italic><#a4a4a4>Lanças de netherita encantadas"));
             }
-            case "armas_netherite" -> {
-                inv.setItem(11, subButton(Material.NETHERITE_SWORD, "<!italic><#8B8B8B><bold>Espadas de Netherita"));
-                inv.setItem(15, subButton(Material.NETHERITE_AXE,   "<!italic><#8B8B8B><bold>Machados de Netherita"));
+            case "armas_arsenal" -> {
+                // Só espadas: Diamante (11) e Netherita (15). Machados ficam no Utilitários.
+                inv.setItem(11, subButtonDesc(Material.DIAMOND_SWORD,   "<!italic><#55FFFF><bold>Espadas de Diamante",
+                        "<!italic><#a4a4a4>Espadas de diamante encantadas"));
+                inv.setItem(15, subButtonDesc(Material.NETHERITE_SWORD, "<!italic><#8B8B8B><bold>Espadas de Netherita",
+                        "<!italic><#a4a4a4>Espadas de netherita encantadas"));
             }
             case "armaduras" -> {
                 inv.setItem(11, subButton(Material.DIAMOND_CHESTPLATE,   "<!italic><#55FFFF><bold>Armaduras de Diamante"));
                 inv.setItem(15, subButton(Material.NETHERITE_CHESTPLATE, "<!italic><#8B8B8B><bold>Armaduras de Netherita"));
             }
             case "utilitarios" -> {
-                inv.setItem(13, subButton(Material.DIAMOND_PICKAXE, "<!italic><#55FFFF><bold>Picaretas"));
+                inv.setItem(11, subButton(Material.DIAMOND_AXE,     "<!italic><#55FFFF><bold>Machados"));
+                inv.setItem(15, subButton(Material.DIAMOND_PICKAXE, "<!italic><#55FFFF><bold>Picaretas"));
+            }
+            case "utilitarios_machados" -> {
+                inv.setItem(11, subButton(Material.DIAMOND_AXE,   "<!italic><#55FFFF><bold>Machados de Diamante"));
+                inv.setItem(15, subButton(Material.NETHERITE_AXE, "<!italic><#8B8B8B><bold>Machados de Netherita"));
             }
             case "misto" -> {
                 // Seletor do Misto (mesmo padrão do seletor de Armas): duas opções
@@ -145,6 +159,21 @@ public class ShopGUI implements InventoryHolder {
         if (meta != null) {
             meta.displayName(mm.deserialize(name));
             meta.lore(List.of(mm.deserialize("<!italic><#a4a4a4>Clique para ver")));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /** Botão de sub-menu com linhas de descrição curtas + "Clique para ver" (mesmo estilo). */
+    private static ItemStack subButtonDesc(Material mat, String name, String... descLines) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(mm.deserialize(name));
+            List<Component> lore = new ArrayList<>();
+            for (String line : descLines) lore.add(mm.deserialize(line));
+            lore.add(mm.deserialize("<!italic><#a4a4a4>Clique para ver"));
+            meta.lore(lore);
             item.setItemMeta(meta);
         }
         return item;
@@ -310,9 +339,10 @@ public class ShopGUI implements InventoryHolder {
     /** Cria o item de exibição (com encantamentos e preço no lore) de uma oferta. */
     private static ItemStack createDisplay(ShopManager.ShopEntry entry) {
         ItemStack display = new ItemStack(entry.material());
-        ShopManager.applyPotion(display, entry.potion());
+        ShopManager.applyPotionData(display, entry);
         ItemMeta meta = display.getItemMeta();
         if (meta != null) {
+            if (entry.displayName() != null) meta.displayName(mm.deserialize(entry.displayName()));
             List<Component> lore = new ArrayList<>();
             if (!entry.enchantments().isEmpty()) {
                 for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
@@ -348,9 +378,10 @@ public class ShopGUI implements InventoryHolder {
         double playerCoins = PSDK.getInstance().getEconomyManager().getCoins(player.getUniqueId());
 
         ItemStack preview = new ItemStack(entry.material());
-        ShopManager.applyPotion(preview, entry.potion());
+        ShopManager.applyPotionData(preview, entry);
         ItemMeta previewMeta = preview.getItemMeta();
         if (previewMeta != null) {
+            if (entry.displayName() != null) previewMeta.displayName(mm.deserialize(entry.displayName()));
             List<Component> lore = new ArrayList<>();
             if (!entry.enchantments().isEmpty()) {
                 for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
@@ -464,6 +495,7 @@ public class ShopGUI implements InventoryHolder {
             case "unbreaking"             -> "Inquebrável";
             case "mending"                -> "Consertar";
             case "fire_aspect"            -> "Aspecto Flamejante";
+            case "lunge"                  -> "Investida";
             case "knockback"              -> "Repulsão";
             case "fortune"                -> "Fortuna";
             case "silk_touch"             -> "Toque de Seda";

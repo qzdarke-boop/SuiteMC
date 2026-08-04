@@ -26,12 +26,34 @@ public final class PSDKItems {
     private static NamespacedKey keyItemType;
     private static NamespacedKey keyExpireTime;
     private static NamespacedKey keyTotemUses;
+    private static NamespacedKey keyMineBonus;
 
     public static void init() {
         PSDK plugin = PSDK.getInstance();
         keyItemType   = new NamespacedKey(plugin, "item_type");
         keyExpireTime = new NamespacedKey(plugin, "expire_time");
         keyTotemUses  = new NamespacedKey(plugin, "totem_uses");
+        keyMineBonus  = new NamespacedKey(plugin, "mine_bonus");
+    }
+
+    /**
+     * Marca uma ferramenta com um BÔNUS ADITIVO de coins ao minerar minérios
+     * (ex.: 2.0 = "+2x"). Somado ao multiplicador de rank no BlockMineListener:
+     * rank 2.25x + picareta 2.0 = 4.25x. Usado na Picareta da Caixa Eye e na
+     * Picareta do Kit Suite 30D.
+     */
+    public static void tagMiningBonus(ItemMeta meta, double bonus) {
+        if (meta == null) return;
+        meta.getPersistentDataContainer().set(keyMineBonus, PersistentDataType.DOUBLE, bonus);
+    }
+
+    /** Lê o bônus aditivo de mineração gravado na ferramenta (0 se não tiver). */
+    public static double getMiningBonus(ItemStack item) {
+        if (item == null) return 0.0;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return 0.0;
+        Double v = meta.getPersistentDataContainer().get(keyMineBonus, PersistentDataType.DOUBLE);
+        return v != null ? v : 0.0;
     }
 
     public enum ItemType {

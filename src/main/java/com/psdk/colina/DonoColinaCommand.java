@@ -20,19 +20,33 @@ public class DonoColinaCommand implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         ColinaManager cm = plugin.getColinaManager();
 
-        if (!cm.isActive()) {
+        if (args.length >= 1 && cm.isValidId(args[0])) {
+            sendDono(sender, cm, args[0]);
+            return true;
+        }
+
+        if (!cm.isActive("1") && !cm.isActive("2")) {
             sender.sendMessage(mm.deserialize("<#cbd1d7>Nenhuma colina configurada."));
             return true;
         }
 
-        String dono = cm.getDono();
-        if (dono.equalsIgnoreCase("Sem Dono")) {
-            sender.sendMessage(mm.deserialize("<#cbd1d7>Ninguém está dominando a colina."));
-        } else if (dono.equalsIgnoreCase("Disputa!")) {
-            sender.sendMessage(mm.deserialize("<#cbd1d7>Está tendo uma guerra na colina vá até lá e seja o primeiro a eliminar os outros jogadores!"));
-        } else {
-            sender.sendMessage(mm.deserialize("<#cbd1d7>Dono atual: <#efa600>" + dono));
-        }
+        sendDono(sender, cm, "1");
+        sendDono(sender, cm, "2");
         return true;
+    }
+
+    private void sendDono(CommandSender sender, ColinaManager cm, String id) {
+        if (!cm.isActive(id)) {
+            sender.sendMessage(mm.deserialize("<#cbd1d7>Colina <#fcc850>" + id + "<#cbd1d7>: nenhuma configurada."));
+            return;
+        }
+        String dono = cm.getDono(id);
+        if (dono.equalsIgnoreCase("Sem Dono")) {
+            sender.sendMessage(mm.deserialize("<#cbd1d7>Colina <#fcc850>" + id + "<#cbd1d7>: ninguém está dominando."));
+        } else if (dono.equalsIgnoreCase("Disputa!")) {
+            sender.sendMessage(mm.deserialize("<#cbd1d7>Colina <#fcc850>" + id + "<#cbd1d7>: está tendo uma guerra! Vá até lá e seja o primeiro a eliminar os outros jogadores!"));
+        } else {
+            sender.sendMessage(mm.deserialize("<#cbd1d7>Colina <#fcc850>" + id + "<#cbd1d7> — Dono atual: <#efa600>" + dono));
+        }
     }
 }

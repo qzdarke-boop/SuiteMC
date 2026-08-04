@@ -20,7 +20,6 @@ import java.util.logging.Level;
 
 public class AfkManager {
 
-    public static final String AFK_WORLD = "afk";
     private static final MiniMessage mm = MiniMessage.miniMessage();
     private static final long FARM_INTERVAL_SECONDS = 60;
 
@@ -96,8 +95,19 @@ public class AfkManager {
             public void run() {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     UUID uuid = player.getUniqueId();
-                    if (!afkPlayers.contains(uuid)) continue;
-                    if (!isInAfkWorld(player)) continue;
+                    boolean inAfk = isInAfkRegion(player);
+
+                    // Auto-AFK: basta estar dentro da região com flag AFK para ficar AFK;
+                    // sair da região remove o status automaticamente (sem precisar de comando).
+                    if (inAfk && !afkPlayers.contains(uuid)) {
+                        setAfk(player);
+                        player.sendActionBar(mm.deserialize("<#10fc46>Você está AFK!"));
+                    } else if (!inAfk && afkPlayers.contains(uuid)) {
+                        removeAfk(uuid);
+                        continue;
+                    }
+
+                    if (!afkPlayers.contains(uuid) || !inAfk) continue;
 
                     int elapsed = secondsElapsed.getOrDefault(uuid, 0) + 1;
                     int baseCoins = getCoinsPerCycle(player);
@@ -122,15 +132,13 @@ public class AfkManager {
     }
 
     /**
-     * Verifica se o jogador está no mundo de AFK. Considera tanto o mundo cujo
-     * nome é {@code "afk"} quanto o mundo do spawn AFK configurado — assim o farm
-     * funciona independentemente do nome real do mundo no servidor.
+     * Verifica se o jogador está dentro de uma região com a flag AFK ativada.
+     * A proteção (PvP, interação, etc.) fica a cargo das flags da própria região;
+     * aqui só decidimos se ele conta como AFK e farma coins.
      */
-    public boolean isInAfkWorld(Player player) {
-        World world = player.getWorld();
-        if (world.getName().equalsIgnoreCase(AFK_WORLD)) return true;
-        return afkSpawn != null && afkSpawn.getWorld() != null
-                && world.equals(afkSpawn.getWorld());
+    public boolean isInAfkRegion(Player player) {
+        return player != null && plugin.getRegionManager() != null
+                && plugin.getRegionManager().isAfkRegion(player.getLocation());
     }
 
     private void loadAfkSpawn() {

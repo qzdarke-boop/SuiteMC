@@ -32,7 +32,7 @@ public class ArenaManager {
     // quando a fila enche, em vez de carregar o volume inteiro de uma vez.
     private static final int RESET_QUEUE_CAPACITY = 50_000;  // refs de BlockData compartilhadas (palette)
     private static final int SAVE_QUEUE_CAPACITY  = 50_000;  // strings deduplicadas (palette)
-    private static final long MAX_ARENA_VOLUME = 50_000_000L; // 50 milhões de blocos máximo
+    private static final long MAX_ARENA_VOLUME = 500_000_000L; // 500 milhões de blocos máximo
     private static final long WARN_ARENA_VOLUME = 5_000_000L; // Avisa acima de 5 milhões
 
     // ── Regen automático — tempos e mensagens hand-coded (mude à vontade) ──────

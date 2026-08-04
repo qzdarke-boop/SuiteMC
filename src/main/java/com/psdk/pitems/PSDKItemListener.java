@@ -10,7 +10,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
@@ -126,14 +125,9 @@ public class PSDKItemListener implements Listener {
         }
 
         // Sem vein mining: quebra apenas o bloco clicado (o evento segue seu fluxo normal).
-        int fortuneLevel = tool.getEnchantmentLevel(Enchantment.FORTUNE);
-        double fortuneBonus = switch (fortuneLevel) {
-            case 1 -> 2; case 2 -> 5; case 3 -> 10; case 4 -> 18; case 5 -> 25; default -> 0;
-        };
-
         BlockMineListener.MineableBlock mineData = BlockMineListener.MINEABLE.get(oreMaterial);
         if (mineData != null) {
-            double totalCoins = (mineData.coins() + fortuneBonus) * 1.3;
+            double totalCoins = mineData.coins() * 1.3;
             plugin.getEconomyManager().addCoins(player.getUniqueId(), player.getName(), totalCoins);
             player.sendMessage(mm.deserialize("<#FF4500><bold>+</bold>" + String.format("%.0f", totalCoins) + " coins <#848c94>(x1.3 Picareta Infernal)"));
         }

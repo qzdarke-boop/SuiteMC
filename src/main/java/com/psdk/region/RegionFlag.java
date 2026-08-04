@@ -33,5 +33,7 @@ public enum RegionFlag {
     LEAF_DECAY,
     ICE_MELT,
     SNOW_FORM,
-    PORTAL_USE
+    PORTAL_USE,
+    AFK,
+    ORE_BREAK
 }

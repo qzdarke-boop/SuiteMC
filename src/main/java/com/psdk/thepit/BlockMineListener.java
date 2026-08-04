@@ -6,13 +6,11 @@ import com.psdk.vip.VipBonus;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.inventory.ItemStack;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -65,17 +63,13 @@ public class BlockMineListener implements Listener {
 
         double money = blockData.coins();
 
-        // Multiplicador de Fortuna: +0.25x por nível (F1=1.25x, F2=1.50x, F3=1.75x...).
-        // Quanto mais Fortuna, maior o multiplicador — sem limite de nível.
-        ItemStack tool = player.getInventory().getItemInMainHand();
-        int fortuneLevel = tool.getEnchantmentLevel(Enchantment.FORTUNE);
-        double fortuneMultiplier = 1.0 + (0.25 * fortuneLevel);
+        // Bônus ADITIVO da ferramenta (Picareta Eye / Picareta do Kit Suite 30D): +2x que
+        // SOMA ao multiplicador de rank. Ex.: rank Suite 2.25x + picareta 2.0 = 4.25x.
+        double pickaxeBonus = PSDKItems.getMiningBonus(player.getInventory().getItemInMainHand());
 
-        // Tudo multiplica em conjunto: Fortuna x Admin Abuse x VIP — quanto mais
-        // de cada, mais coins. Combinando os três dá pra alcançar vários "x".
-        money *= fortuneMultiplier;
+        // Admin Abuse x (VIP + bônus da picareta) multiplicam o valor base; Fortuna não influencia mais.
         money *= plugin.getAdminAbuseManager().getMiningMultiplier();
-        money *= VipBonus.getMiningMultiplier(player);
+        money *= (VipBonus.getMiningMultiplier(player) + pickaxeBonus);
         money = Math.round(money);   // valor inteiro: o que entra na conta é o mesmo que aparece
         plugin.getEconomyManager().addCoins(player.getUniqueId(), player.getName(), money);
 

@@ -53,8 +53,13 @@ public class LootChestManager {
     private static final float SPIN_STEP = 0.12f;     // radianos por passo
     private static final int FALL_HEIGHT = 36;        // blocos acima do solo
     private static final int FALL_TICKS = 60;         // duração da queda do meteoro
-    /** Watchdog: se uma queda não pousar nesse tempo, considera-se travada e é limpa. */
-    private static final long FALL_TIMEOUT_MS = 6_000L;
+    /**
+     * Watchdog: se uma queda não pousar nesse tempo, considera-se travada e é limpa.
+     * Margem folgada porque a PRIMEIRA queda em coordenadas novas/distantes pode
+     * sofrer lag de geração de chunk — se o limite for curto, o meteoro é cancelado
+     * pouco antes de pousar e o baú nunca aparece.
+     */
+    private static final long FALL_TIMEOUT_MS = 15_000L;
     /** Watchdog: se um baú não terminar de "voar embora" nesse tempo, é removido à força. */
     private static final long LEAVING_TIMEOUT_MS = 8_000L;
     /** Se um baú pousado ficar este tempo sem ninguém abrir, ele voa embora sozinho (libera o local). */
@@ -153,6 +158,16 @@ public class LootChestManager {
         if (livres.isEmpty()) return false;
 
         Location ground = livres.get(ThreadLocalRandom.current().nextInt(livres.size()));
+
+        // Pré-carrega o chunk do destino ANTES de iniciar a queda. Em coordenadas
+        // novas/distantes o chunk pode não estar gerado; se a geração acontecer no
+        // meio da animação, o lag estoura o watchdog e o baú nunca assenta.
+        ensureChunkLoaded(ground);
+        // Trava o chunk carregado (force-load) enquanto o baú existir. Sem isso, ao
+        // se afastar (arena gigante) o chunk descarrega, as entidades não-persistentes
+        // somem e a queda "congela" até alguém chegar perto de novo.
+        addChunkTicket(ground);
+
         LootChest chest = new LootChest(rarity, ground);
         active.add(chest); // reserva o local já no início (evita spawn duplo durante a queda)
 
@@ -301,6 +316,19 @@ public class LootChestManager {
     }
 
     private void impact(World w, LootChest chest) {
+        // Blindagem: se QUALQUER efeito cosmético do impacto falhar (partícula/som
+        // ausente em alguma versão, etc.), o baú ainda precisa assentar. Sem isso,
+        // uma exceção aqui pulava o settle() e o meteoro caía sem deixar baú.
+        try {
+            impactEffects(w, chest);
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[LootChest] Falha nos efeitos de impacto (baú será assentado mesmo assim): " + ex);
+        }
+        settle(w, chest);
+    }
+
+    /** Somente os efeitos cosméticos do impacto (partículas, sons, knockback, ondas). */
+    private void impactEffects(World w, LootChest chest) {
         Location ground = chest.getLoc();
         Location c = center(ground).add(0, 0.6, 0);
 
@@ -360,8 +388,6 @@ public class LootChestManager {
                 w.spawnParticle(Particle.FLAME, up, 2, 0.2, 0.1, 0.2, 0.01);
             }
         }.runTaskTimer(plugin, 0L, 1L);
-
-        settle(w, chest);
     }
 
     /** Arremessa para cima os jogadores próximos ao ponto de impacto (com queda de força pela distância). */
@@ -388,10 +414,50 @@ public class LootChestManager {
 
     private void settle(World w, LootChest chest) {
         Location base = chest.getLoc();
-        Location entityLoc = center(base);
 
+        // Garante o chunk carregado antes de spawnar (o baú pode assentar num chunk
+        // que descarregou durante a queda) — senão o spawn falha silenciosamente.
+        ensureChunkLoaded(base);
+
+        // O BAÚ VISÍVEL é o essencial: se ele falhar, aborta e libera o local em vez
+        // de deixar um "slot fantasma" ocupado sem nada aparecendo no mapa.
+        BlockDisplay disp;
+        try {
+            disp = spawnChestDisplay(w, chest, base);
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[LootChest] FALHA ao criar o baú em "
+                    + base.getBlockX() + "," + base.getBlockY() + "," + base.getBlockZ()
+                    + " — liberando o local. Causa: " + ex);
+            abortFall(chest);
+            return;
+        }
+        chest.setBlockDisplayUuid(disp.getUniqueId());
+        chest.setMeteorUuid(null);
+        chest.setLanded(true); // a partir daqui o reaper vigia o display do baú
+
+        // O resto (holograma, interação, hitbox) é secundário: se algo falhar,
+        // o baú visível continua no mapa e logamos o motivo em vez de sumir tudo.
+        try {
+            settleExtras(w, chest, base);
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[LootChest] Baú criado, mas falhou ao montar extras (holograma/interação): " + ex);
+        }
+
+        plugin.getLogger().info("[LootChest] " + chest.getRarity().getDisplayName() + " assentado em "
+                + base.getBlockX() + "," + base.getBlockY() + "," + base.getBlockZ() + ".");
+
+        regionSoundEcho(base, Sound.BLOCK_BEACON_ACTIVATE, 0.9f, 1.4f);
+        regionSound(base, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
+
+        announceSpawn(chest);
+        bounceThenSpin(chest);
+    }
+
+    /** Cria o display giratório do baú (a parte VISÍVEL e essencial). */
+    private BlockDisplay spawnChestDisplay(World w, LootChest chest, Location base) {
+        Location entityLoc = center(base);
         // Baú nasce achatado (impacto) e dá o "spring" até o tamanho normal.
-        BlockDisplay disp = w.spawn(entityLoc.clone().add(0, CHEST_HOVER, 0), BlockDisplay.class, e -> {
+        return w.spawn(entityLoc.clone().add(0, CHEST_HOVER, 0), BlockDisplay.class, e -> {
             e.setBlock(chest.getRarity().getBlock().createBlockData());
             e.setPersistent(false);
             e.setInvulnerable(true);
@@ -401,9 +467,11 @@ public class LootChestManager {
             e.setBrightness(new Display.Brightness(15, 15));     // sempre bem iluminado à distância
             applyChest(e, 0f, 2.6f, 1.2f, 0f);
         });
-        chest.setBlockDisplayUuid(disp.getUniqueId());
-        chest.setMeteorUuid(null);
-        chest.setLanded(true); // a partir daqui o reaper vigia o display do baú
+    }
+
+    /** Holograma do nome/info, entidade de interação e hitbox sólido (partes secundárias). */
+    private void settleExtras(World w, LootChest chest, Location base) {
+        Location entityLoc = center(base);
 
         // Holograma do nome: começa invisível (escala 0) e cresce subindo.
         TextDisplay holo = w.spawn(entityLoc.clone().add(0, 0.5, 0), TextDisplay.class, e -> {
@@ -473,12 +541,6 @@ public class LootChestManager {
             e.addScoreboardTag(TAG);
         });
         chest.setCollisionUuid(collision.getUniqueId());
-
-        regionSoundEcho(base, Sound.BLOCK_BEACON_ACTIVATE, 0.9f, 1.4f);
-        regionSound(base, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
-
-        announceSpawn(chest);
-        bounceThenSpin(chest);
     }
 
     /** Altura final (translação Y) do holograma do nome acima do baú. */
@@ -775,6 +837,8 @@ public class LootChestManager {
         removeEntity(chest.getInteractionUuid(), loc);
         removeEntity(chest.getCollisionUuid(), loc);
         active.remove(chest);
+        // Libera o chunk (depois do active.remove, pra o guard não achar o próprio baú).
+        removeChunkTicket(loc);
     }
 
     /**
@@ -790,6 +854,34 @@ public class LootChestManager {
     private boolean isChunkLoaded(Location loc) {
         if (loc == null || loc.getWorld() == null) return false;
         return loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+    }
+
+    /** Trava o chunk carregado enquanto o baú existe (force-load via plugin ticket). */
+    private void addChunkTicket(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        try {
+            loc.getWorld().addPluginChunkTicket(loc.getBlockX() >> 4, loc.getBlockZ() >> 4, plugin);
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Libera o force-load do chunk — mas só se NENHUM outro baú ativo ainda usa o
+     * mesmo chunk (evita descarregar um chunk que ainda tem baú). Deve ser chamado
+     * após remover o baú de {@link #active}.
+     */
+    private void removeChunkTicket(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
+        for (LootChest c : active) {
+            Location cl = c.getLoc();
+            if (cl != null && cl.getWorld() != null && cl.getWorld().equals(loc.getWorld())
+                    && (cl.getBlockX() >> 4) == cx && (cl.getBlockZ() >> 4) == cz) {
+                return; // outro baú ainda ocupa este chunk
+            }
+        }
+        try {
+            loc.getWorld().removePluginChunkTicket(cx, cz, plugin);
+        } catch (Throwable ignored) {}
     }
 
     private void ensureChunkLoaded(Location loc) {
@@ -809,6 +901,11 @@ public class LootChestManager {
         for (LootChest c : new ArrayList<>(active)) removeChest(c);
         active.clear();
         clearOrphans();
+        // Solta qualquer force-load residual deste plugin no mundo dos baús.
+        World w = Bukkit.getWorld(WORLD);
+        if (w != null) {
+            try { w.removePluginChunkTickets(plugin); } catch (Throwable ignored) {}
+        }
     }
 
     /**

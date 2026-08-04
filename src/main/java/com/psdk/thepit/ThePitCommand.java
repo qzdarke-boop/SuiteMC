@@ -42,6 +42,7 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
             case "resetkillsall" -> handleResetKillsAll(sender);
             case "reset"         -> handleReset(sender);
             case "resetall"      -> handleResetAll(sender, args);
+            case "seasonreset"   -> handleSeasonReset(sender, args);
             case "resetstatus"   -> handleResetStatus(sender);
             case "colocaritem"   -> handleColocarItem(sender, args);
             case "removeritem"   -> handleRemoverItem(sender, args);
@@ -120,6 +121,133 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(mm.deserialize("<#FF0000><bold>IMPORTANTE: <#ffffff>reinicie o "
                     + "servidor agora (<#fcc850>/stop<#ffffff>) para recarregar tudo limpo."));
         }, 60L);
+    }
+
+    /**
+     * RESET DE TEMPORADA. Igual ao {@link #handleResetAll} (apaga TUDO de TODOS,
+     * online + offline: inventário, ender chest, coins, kills, mortes, level/xp,
+     * chaves, cooldowns de kit, tops semanais/mensais, bounties, casamentos, clãs,
+     * cores, cooldowns de habilidade, reconnect e backups de combate) — MAS
+     * PRESERVA os TOKENS de cada jogador.
+     *
+     * A única diferença técnica: em vez de deletar a linha de {@code player_economy}
+     * (que apagaria os tokens), fazemos {@code UPDATE ... SET coins=0, coins_earned=0}
+     * mantendo a coluna {@code tokens} intacta.
+     */
+    private void handleSeasonReset(CommandSender sender, String[] args) {
+        if (args.length < 2 || !args[1].equalsIgnoreCase("confirmar")) {
+            sender.sendMessage(mm.deserialize(""));
+            sender.sendMessage(mm.deserialize("<#FF0000><bold>⚠ RESET DE TEMPORADA ⚠"));
+            sender.sendMessage(mm.deserialize("<#ffffff>Isso apaga <#FF0000>PERMANENTEMENTE<#ffffff> de TODOS (online e offline):"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>• Inventário, ender chest e itens"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>• Coins, kills, mortes, level, xp e blocos"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>• Tops semanais/mensais e globais"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>• Chaves de caixas, cooldowns de kit e progresso de playtime"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>• Bounties, casamentos, clãs, cores e cooldowns de habilidade"));
+            sender.sendMessage(mm.deserialize("<#10fc46>MANTÉM apenas os <#fcc850>TOKENS<#10fc46> de cada jogador."));
+            sender.sendMessage(mm.deserialize("<#fcc850>Todos serão desconectados. REINICIE o servidor logo após o reset."));
+            sender.sendMessage(mm.deserialize("<#10fc46>Digite <#fcc850>/thepit seasonreset confirmar <#10fc46>para executar."));
+            sender.sendMessage(mm.deserialize(""));
+            return;
+        }
+
+        // 1) Desconecta todos (evita que autosave de saída regrave dados já limpos).
+        //    O inventário/EC são limpos aqui e, principalmente, o quit-save persiste os
+        //    TOKENS atuais no banco ANTES do wipe — por isso eles sobrevivem.
+        for (Player p : new ArrayList<>(Bukkit.getOnlinePlayers())) {
+            p.getInventory().clear();
+            p.getInventory().setArmorContents(new ItemStack[4]);
+            p.getInventory().setItemInOffHand(null);
+            p.getEnderChest().clear();
+            p.kick(mm.deserialize("<#FF0000><bold>RESET DE TEMPORADA\n<#ffffff>O servidor iniciou uma nova temporada."));
+        }
+
+        sender.sendMessage(mm.deserialize("<#fcc850>Iniciando reset de temporada... aguardando saves de saída (3s)."));
+
+        // 2) Espera ~3s pros saves de saída terminarem, então limpa tudo (menos tokens).
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // Limpa caches/filas ANTES do wipe para o flush assíncrono não regravar
+            // saldos antigos por cima do banco recém-limpo. Os tokens já foram
+            // persistidos pelo quit-save e serão relidos do banco (que os mantém).
+            plugin.getEconomyManager().clearCache();
+            plugin.getCrateManager().clearSaldoCache();
+            int wipedTables = wipeDatabaseSeason(sender);
+            plugin.getKitCooldownManager().clearAll();
+
+            // Backstop de login: zera inventário/EC/XP VANILLA de quem reconectar
+            // (não toca em tokens). E apaga fisicamente os .dat agora (todos kickados).
+            plugin.getLaunchResetListener().markResetNow();
+            int deletedFiles = deletePlayerDataFiles();
+
+            plugin.getLogger().info("[SEASON] Reset de temporada por " + sender.getName()
+                    + " — " + wipedTables + " tabelas limpas, " + deletedFiles
+                    + " arquivos .dat apagados. TOKENS preservados. Backstop de login ARMADO.");
+            sender.sendMessage(mm.deserialize("<#10fc46>RESET DE TEMPORADA concluído! <#fcc850>" + wipedTables
+                    + " <#10fc46>tabelas limpas, <#fcc850>" + deletedFiles + " <#10fc46>perfis apagados."));
+            sender.sendMessage(mm.deserialize("<#10fc46>Tudo zerado de <#fcc850>TODOS<#10fc46> (online, offline e futuros), "
+                    + "mantendo apenas os <#fcc850>tokens<#10fc46>."));
+            sender.sendMessage(mm.deserialize("<#FF0000><bold>IMPORTANTE: <#ffffff>reinicie o "
+                    + "servidor agora (<#fcc850>/stop<#ffffff>) para recarregar tudo limpo."));
+        }, 60L);
+    }
+
+    /**
+     * Limpa TODAS as tabelas de dados de jogador (online + offline), preservando
+     * SOMENTE os tokens. Inclui tabelas que o {@link #wipeDatabase} esquecia
+     * (tops de período, cooldowns de habilidade, reconnect e backups de combate),
+     * para não "faltar nada" no reset de temporada.
+     */
+    private int wipeDatabaseSeason(CommandSender sender) {
+        String[] wipes = {
+                // Economia: zera coins/coins_earned mas MANTÉM tokens.
+                "UPDATE player_economy SET coins = 0, coins_earned = 0",
+
+                "DELETE FROM crate_keys",
+                "DELETE FROM player_data",
+                "DELETE FROM player_period_stats",
+                "DELETE FROM player_settings",
+                "DELETE FROM player_ec_extended",
+                "DELETE FROM kit_cooldowns",
+                "DELETE FROM playtime_key_rewards",
+                "DELETE FROM bounties",
+                "DELETE FROM ability_cooldowns",
+                "DELETE FROM pit_reconnect",
+                "DELETE FROM player_combat_inventory_backups",
+                "DELETE FROM combat_restore_sessions",
+                "DELETE FROM marriage_remarry_cooldown",
+                "DELETE FROM marriages",
+                "DELETE FROM clan_player_colors",
+                "DELETE FROM clan_activated_colors",
+                "DELETE FROM clan_chest",
+                "DELETE FROM clan_market_items",
+                "DELETE FROM clan_invites",
+                "DELETE FROM clan_permissions",
+                "DELETE FROM clan_members",
+                "DELETE FROM clan_allies",
+                "DELETE FROM clan_rivals",
+                "DELETE FROM clan_requests",
+                "DELETE FROM clan_treasury",
+                "DELETE FROM clan_roles",
+                "DELETE FROM clan_ally_requests",
+                "DELETE FROM clan_logs",
+                "DELETE FROM clans",
+                "UPDATE colina SET dono = 'Sem Dono'"
+        };
+        int ok = 0;
+        try (Statement stmt = plugin.getDatabaseManager().getConnection().createStatement()) {
+            for (String sql : wipes) {
+                try {
+                    stmt.executeUpdate(sql);
+                    ok++;
+                } catch (Exception e) {
+                    // Tabela pode não existir em alguma versão — apenas loga e segue.
+                    plugin.getLogger().warning("[SEASON] Falha em '" + sql + "': " + e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Erro ao limpar o banco: " + e.getMessage()));
+        }
+        return ok;
     }
 
     /** Mostra se o reset-no-login está armado e quem ainda falta limpar (online). */
@@ -378,7 +506,8 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(mm.deserialize("<#efa600><bold>ThePit Admin:"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit reset <#a4a4a4>- Zera dinheiro/ender chest/inventario e da rekit"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit resetkillsall <#a4a4a4>- Reseta kills/deaths de todos"));
-        sender.sendMessage(mm.deserialize("  <#FF0000>/thepit resetall confirmar <#a4a4a4>- RESET TOTAL (apaga TUDO de todos: banco + inventarios)"));
+        sender.sendMessage(mm.deserialize("  <#FF0000>/thepit resetall confirmar <#a4a4a4>- RESET TOTAL (apaga TUDO de todos, incl. tokens)"));
+        sender.sendMessage(mm.deserialize("  <#FF0000>/thepit seasonreset confirmar <#a4a4a4>- RESET DE TEMPORADA (apaga tudo, MANTÉM só os tokens)"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit colocaritem <slot> <qtd> <chance> <#a4a4a4>- Adiciona item ao kit"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit removeritem <slot|all> <#a4a4a4>- Remove loot do kit"));
         sender.sendMessage(mm.deserialize("  <#fcc850>/thepit restoreinfo <jogador> <#a4a4a4>- Info de backup pós-crash"));
@@ -389,11 +518,11 @@ public class ThePitCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission("psdk.thepit")) return List.of();
 
         if (args.length == 1) {
-            return List.of("reset", "resetkillsall", "resetall", "colocaritem", "removeritem", "restoreinfo").stream()
+            return List.of("reset", "resetkillsall", "resetall", "seasonreset", "colocaritem", "removeritem", "restoreinfo").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
 
-        if (args.length == 2 && args[0].equalsIgnoreCase("resetall")) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("resetall") || args[0].equalsIgnoreCase("seasonreset"))) {
             return List.of("confirmar").stream().filter(s -> s.startsWith(args[1].toLowerCase())).toList();
         }
 

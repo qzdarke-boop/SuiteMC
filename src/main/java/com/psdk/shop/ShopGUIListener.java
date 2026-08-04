@@ -31,10 +31,14 @@ public class ShopGUIListener implements Listener {
         if (category == null) return null;
         if (category.startsWith("misto_"))                  return "misto";
         if (category.startsWith("armaduras_"))              return "armaduras";
-        if (category.startsWith("armas_diamante_"))         return "armas_diamante";
-        if (category.startsWith("armas_netherite_"))        return "armas_netherite";
-        if (category.startsWith("armas_"))                  return "armas";
+        // Lanças de qualquer metal voltam para o seletor de Lanças.
+        if (category.startsWith("armas_spear_"))            return "armas_spear";
+        // Espadas/Machados de qualquer metal voltam para o menu unificado de armas.
+        if (category.startsWith("armas_diamante_"))         return "armas_arsenal";
+        if (category.startsWith("armas_netherite_"))        return "armas_arsenal";
+        if (category.startsWith("armas_"))                  return "armas"; // armas_arsenal, armas_outros, armas_spear → seletor de armas
         if (category.startsWith("utilitarios_picaretas_"))  return "utilitarios_picaretas";
+        if (category.startsWith("utilitarios_machados_"))   return "utilitarios_machados";
         if (category.startsWith("utilitarios_pas_"))        return "utilitarios_pas";
         if (category.startsWith("utilitarios_"))            return "utilitarios";
         return null;
@@ -191,8 +195,9 @@ public class ShopGUIListener implements Listener {
 
     /** Sub-categorias que abrem outro sub-menu (mais um nível) em vez de ir direto pra lista. */
     private static boolean hasSubMenu(String cat) {
-        return cat.equals("armas_diamante") || cat.equals("armas_netherite")
-                || cat.equals("utilitarios_picaretas") || cat.equals("utilitarios_pas");
+        return cat.equals("armas_arsenal") || cat.equals("armas_spear")
+                || cat.equals("utilitarios_picaretas") || cat.equals("utilitarios_pas")
+                || cat.equals("utilitarios_machados");
     }
 
     private String subCategoryForSlot(String parent, int slot) {
@@ -203,19 +208,19 @@ public class ShopGUIListener implements Listener {
                 yield null;
             }
             case "armas" -> switch (slot) {
-                case 10 -> "armas_diamante";
-                case 13 -> "armas_netherite";
+                case 10 -> "armas_arsenal";   // Espadas (+ machados) — diamante + netherita
+                case 13 -> "armas_spear";     // Lanças (diamante + netherita)
                 case 16 -> "armas_outros";
                 default -> null;
             };
-            case "armas_diamante" -> switch (slot) {
-                case 11 -> "armas_diamante_espada";
-                case 15 -> "armas_diamante_machado";
+            case "armas_spear" -> switch (slot) {
+                case 11 -> "armas_spear_diamante";
+                case 15 -> "armas_spear_netherite";
                 default -> null;
             };
-            case "armas_netherite" -> switch (slot) {
-                case 11 -> "armas_netherite_espada";
-                case 15 -> "armas_netherite_machado";
+            case "armas_arsenal" -> switch (slot) {
+                case 11 -> "armas_diamante_espada";
+                case 15 -> "armas_netherite_espada";
                 default -> null;
             };
             case "armaduras" -> switch (slot) {
@@ -224,7 +229,13 @@ public class ShopGUIListener implements Listener {
                 default -> null;
             };
             case "utilitarios" -> switch (slot) {
-                case 13 -> "utilitarios_picaretas";   // botão Picaretas (slot 13) — alinhado com o GUI
+                case 11 -> "utilitarios_machados";    // botão Machados
+                case 15 -> "utilitarios_picaretas";   // botão Picaretas
+                default -> null;
+            };
+            case "utilitarios_machados" -> switch (slot) {
+                case 11 -> "utilitarios_machados_diamante";
+                case 15 -> "utilitarios_machados_netherite";
                 default -> null;
             };
             case "utilitarios_picaretas" -> switch (slot) {
@@ -284,7 +295,15 @@ public class ShopGUIListener implements Listener {
                 item.setItemMeta(meta);
             }
         }
-        ShopManager.applyPotion(item, entry.potion());
+        // Nome customizado (Lanças): item entregue == ícone exibido, sem as linhas de menu.
+        if (entry.displayName() != null) {
+            var nameMeta = item.getItemMeta();
+            if (nameMeta != null) {
+                nameMeta.displayName(mm.deserialize(entry.displayName()));
+                item.setItemMeta(nameMeta);
+            }
+        }
+        ShopManager.applyPotionData(item, entry);
 
         // TNT da loja: explode (dano + knockback) mas NÃO quebra blocos. Tagueia o
         // item para o SafeTntListener reconhecer quando for colocada e detonada.

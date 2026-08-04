@@ -137,6 +137,37 @@ public class RegionManager {
         return r == null || r.isAllowed(flag);
     }
 
+    /**
+     * Decisão específica para MINÉRIOS. Se a região de maior prioridade tiver a flag
+     * ORE_BREAK definida explicitamente, ela vence (allow/deny só pros minérios,
+     * independente do BLOCK_BREAK). Se NÃO estiver definida, o minério segue a regra
+     * geral de BLOCK_BREAK — mantém o comportamento antigo das regiões existentes.
+     */
+    public boolean canBreakOre(Location loc) {
+        Region r = highestAt(loc);
+        if (r == null) return true;
+        Boolean explicit = r.getFlags().get(RegionFlag.ORE_BREAK);
+        if (explicit != null) return explicit;
+        return r.isAllowed(RegionFlag.BLOCK_BREAK);
+    }
+
+    /**
+     * Uma "zona AFK" é qualquer região que contém o local e tem a flag AFK
+     * EXPLICITAMENTE ativada. Diferente de isAllowed(), aqui o padrão é "não é AFK"
+     * (senão toda região viraria zona AFK, já que o default das flags é allow).
+     * Percorre todas as regiões (não só a de maior prioridade) para funcionar mesmo
+     * quando a zona AFK está aninhada dentro de outra região (ex.: spawn).
+     */
+    public boolean isAfkRegion(Location loc) {
+        if (loc == null) return false;
+        for (Region r : regions.values()) {
+            if (r.contains(loc) && Boolean.TRUE.equals(r.getFlags().get(RegionFlag.AFK))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Region getRegion(String name) {
         return regions.get(name.toLowerCase());
     }
