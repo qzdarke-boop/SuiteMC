@@ -45,39 +45,44 @@ public class AfkListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
-        if (event.getEntity() instanceof Player victim && plugin.getAfkManager().isInAfkWorld(victim)) {
+        AfkManager afk = plugin.getAfkManager();
+        if (event.getEntity() instanceof Player victim && afk.isAfk(victim) && afk.isInAfkWorld(victim)) {
             event.setCancelled(true);
             return;
         }
-        if (event.getDamager() instanceof Player attacker && plugin.getAfkManager().isInAfkWorld(attacker)) {
+        if (event.getDamager() instanceof Player attacker && afk.isAfk(attacker) && afk.isInAfkWorld(attacker)) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (plugin.getAfkManager().isInAfkWorld(event.getPlayer())) {
+        AfkManager afk = plugin.getAfkManager();
+        if (afk.isAfk(event.getPlayer()) && afk.isInAfkWorld(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (plugin.getAfkManager().isInAfkWorld(event.getPlayer())) {
+        AfkManager afk = plugin.getAfkManager();
+        if (afk.isAfk(event.getPlayer()) && afk.isInAfkWorld(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (plugin.getAfkManager().isInAfkWorld(event.getPlayer())) {
+        AfkManager afk = plugin.getAfkManager();
+        if (afk.isAfk(event.getPlayer()) && afk.isInAfkWorld(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent event) {
-        if (plugin.getAfkManager().isInAfkWorld(event.getPlayer())) {
+        AfkManager afk = plugin.getAfkManager();
+        if (afk.isAfk(event.getPlayer()) && afk.isInAfkWorld(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
