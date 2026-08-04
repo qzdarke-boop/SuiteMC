@@ -1,5 +1,5 @@
 name: PSDK
-version: '1.0.27'
+version: '1.0.30'
 main: com.psdk.PSDK
 api-version: '1.21'
 description: Paper Server Development Kit
@@ -214,17 +214,6 @@ commands:
     usage: /staffhud
     aliases: [shud]
     permission: psdk.staff.hud
-  setvip:
-    description: Seta um VIP globalmente.
-    usage: /setvip <player> <categoria> <rank> <tempo> [-s]
-    permission: vip.admin
-  removevip:
-    description: Remove um VIP globalmente.
-    usage: /removevip <player> <categoria> <rank>
-    permission: vip.admin
-  viptime:
-    description: Vê o tempo restante dos VIPs.
-    usage: /viptime [player]
   casar:
     description: Pede casamento para outro jogador.
     usage: /casar <jogador>

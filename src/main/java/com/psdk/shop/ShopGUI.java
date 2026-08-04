@@ -63,6 +63,16 @@ public class ShopGUI implements InventoryHolder {
             inv.setItem(CAT_SLOTS[i], icon);
         }
 
+        // Categoria destacada: Encantamentos (livros p/ PvP), logo acima do Fechar.
+        ItemStack enchants = new ItemStack(sm.getIcon("encantamentos"));
+        ItemMeta enchantsMeta = enchants.getItemMeta();
+        if (enchantsMeta != null) {
+            enchantsMeta.displayName(mm.deserialize("<!italic><#e22c27><bold>Encantamentos"));
+            enchantsMeta.lore(List.of(mm.deserialize("<!italic><#a4a4a4>Clique para ver")));
+            enchants.setItemMeta(enchantsMeta);
+        }
+        inv.setItem(22, enchants);
+
         ItemStack close = new ItemStack(Material.BARRIER);
         ItemMeta closeMeta = close.getItemMeta();
         if (closeMeta != null) {
@@ -104,6 +114,14 @@ public class ShopGUI implements InventoryHolder {
             case "utilitarios" -> {
                 inv.setItem(13, subButton(Material.DIAMOND_PICKAXE, "<!italic><#55FFFF><bold>Picaretas"));
             }
+            case "misto" -> {
+                // Seletor do Misto (mesmo padrão do seletor de Armas): duas opções
+                // centralizadas — Variados (FIRE_CHARGE) e Itens Especiais (NETHER_STAR).
+                inv.setItem(ShopManager.MISTO_VARIADOS_SLOT,
+                        subButton(Material.FIRE_CHARGE, "<!italic><#e22c27><bold>Variados"));
+                inv.setItem(ShopManager.MISTO_ESPECIAIS_SLOT,
+                        subButton(Material.NETHER_STAR, "<!italic><#e22c27><bold>Itens Especiais"));
+            }
             case "utilitarios_picaretas" -> {
                 inv.setItem(11, subButton(Material.DIAMOND_PICKAXE,   "<!italic><#55FFFF><bold>Picaretas de Diamante"));
                 inv.setItem(15, subButton(Material.NETHERITE_PICKAXE, "<!italic><#8B8B8B><bold>Picaretas de Netherita"));
@@ -130,6 +148,56 @@ public class ShopGUI implements InventoryHolder {
             item.setItemMeta(meta);
         }
         return item;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Misto › Itens Especiais
+    //
+    //  Menu 4x9 (36 slots) com os três itens especiais reais (Troca de Posição,
+    //  Cadeia, Jaula) centralizados na 2ª linha (slots 11/13/15, um vazio entre eles).
+    //  Cada produto é a versão PERMANENTE produzida pela factory PSDKItems, então
+    //  mantém aparência/lore/PDC/habilidade — só acrescentamos preço + instrução de
+    //  compra na lore de exibição. São apenas botões: o clique nunca retira o item.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public static Inventory buildSpecial(ShopManager sm) {
+        ShopGUI holder = new ShopGUI();
+        Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
+        holder.inventory = inv;
+
+        for (ShopManager.SpecialEntry entry : sm.getSpecialItems()) {
+            inv.setItem(entry.slot(), specialDisplay(entry));
+        }
+
+        ItemStack back = new ItemStack(Material.ARROW);
+        ItemMeta backMeta = back.getItemMeta();
+        if (backMeta != null) {
+            backMeta.displayName(mm.deserialize("<!italic><#fcc850>Voltar"));
+            back.setItemMeta(backMeta);
+        }
+        inv.setItem(31, back);
+
+        return inv;
+    }
+
+    /**
+     * Item de EXIBIÇÃO de um produto especial: parte do item real da factory
+     * (aparência/lore/habilidade preservadas) e só acrescenta as linhas do shop
+     * (preço + "Clique para comprar"). O item ENTREGUE na compra é uma instância
+     * nova e limpa da factory, sem essas linhas.
+     */
+    private static ItemStack specialDisplay(ShopManager.SpecialEntry entry) {
+        ItemStack display = com.psdk.pitems.PSDKItems.create(entry.type());
+        ItemMeta meta = display.getItemMeta();
+        if (meta != null) {
+            List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic><#e22c27>\uD83D\uDCB2 " + String.format("%.0f", entry.price()) + " coins"));
+            lore.add(mm.deserialize("<!italic><#a4a4a4>Clique para comprar"));
+            meta.lore(lore);
+            display.setItemMeta(meta);
+        }
+        return display;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -264,6 +332,12 @@ public class ShopGUI implements InventoryHolder {
     // ─────────────────────────────────────────────────────────────────────────
 
     public static Inventory buildQuantity(ShopManager sm, String category, int index, Player player) {
+        // Itens Especiais usam o MESMO fluxo de quantidade (1x/5x/10x/32x), só que o
+        // preview é o item real da factory e o preço vem do SpecialEntry.
+        if ("misto_especiais".equals(category)) {
+            return buildSpecialQuantity(sm, index, player);
+        }
+
         ShopGUI holder = new ShopGUI();
         Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
         holder.inventory = inv;
@@ -290,10 +364,65 @@ public class ShopGUI implements InventoryHolder {
         }
         inv.setItem(11, preview);
 
+        addQuantityButtons(inv, entry.price(), playerCoins);
+
+        ItemStack back = new ItemStack(Material.ARROW);
+        ItemMeta backMeta = back.getItemMeta();
+        if (backMeta != null) {
+            backMeta.displayName(mm.deserialize("<!italic><#fcc850>Voltar"));
+            back.setItemMeta(backMeta);
+        }
+        inv.setItem(27, back);
+
+        return inv;
+    }
+
+    /**
+     * Tela de quantidade de um item ESPECIAL (Troca de Posição / Cadeia / Jaula).
+     * Idêntica à tela de quantidade normal (mesmos slots 11/12-15/27, mesmos botões),
+     * mas o preview é o item real da factory e o preço vem do {@link ShopManager.SpecialEntry}.
+     */
+    private static Inventory buildSpecialQuantity(ShopManager sm, int index, Player player) {
+        ShopGUI holder = new ShopGUI();
+        Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
+        holder.inventory = inv;
+
+        ShopManager.SpecialEntry entry = sm.getSpecial(index);
+        if (entry == null) return inv;
+
+        double playerCoins = PSDK.getInstance().getEconomyManager().getCoins(player.getUniqueId());
+
+        // Preview = item real (aparência/lore/habilidade) + preço unitário no fim da lore.
+        ItemStack preview = com.psdk.pitems.PSDKItems.create(entry.type());
+        ItemMeta previewMeta = preview.getItemMeta();
+        if (previewMeta != null) {
+            List<Component> lore = previewMeta.lore() != null ? new ArrayList<>(previewMeta.lore()) : new ArrayList<>();
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic><#a4a4a4>Preço unitário: <#fcc850>" + String.format("%.0f", entry.price()) + " coins"));
+            previewMeta.lore(lore);
+            preview.setItemMeta(previewMeta);
+        }
+        inv.setItem(11, preview);
+
+        addQuantityButtons(inv, entry.price(), playerCoins);
+
+        ItemStack back = new ItemStack(Material.ARROW);
+        ItemMeta backMeta = back.getItemMeta();
+        if (backMeta != null) {
+            backMeta.displayName(mm.deserialize("<!italic><#fcc850>Voltar"));
+            back.setItemMeta(backMeta);
+        }
+        inv.setItem(27, back);
+
+        return inv;
+    }
+
+    /** Coloca os quatro botões de quantidade (1x/5x/10x/32x) com preço e cor por saldo. */
+    private static void addQuantityButtons(Inventory inv, double unitPrice, double playerCoins) {
         int[] qtdSlots = {12, 13, 14, 15};
         int[] qtds     = {1, 5, 10, 32};
         for (int i = 0; i < qtdSlots.length; i++) {
-            double total     = qtds[i] * entry.price();
+            double total     = qtds[i] * unitPrice;
             boolean canAfford = playerCoins >= total;
             Material glassMat = canAfford ? Material.GREEN_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE;
             ItemStack btn  = new ItemStack(glassMat);
@@ -309,16 +438,6 @@ public class ShopGUI implements InventoryHolder {
             }
             inv.setItem(qtdSlots[i], btn);
         }
-
-        ItemStack back = new ItemStack(Material.ARROW);
-        ItemMeta backMeta = back.getItemMeta();
-        if (backMeta != null) {
-            backMeta.displayName(mm.deserialize("<!italic><#fcc850>Voltar"));
-            back.setItemMeta(backMeta);
-        }
-        inv.setItem(27, back);
-
-        return inv;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -328,19 +447,29 @@ public class ShopGUI implements InventoryHolder {
     private static String formatEnchantName(Enchantment ench) {
         String key = ench.getKey().getKey();
         return switch (key) {
-            case "sharpness"       -> "Afiação";
-            case "protection"      -> "Proteção";
-            case "efficiency"      -> "Eficiência";
-            case "power"           -> "Força";
-            case "quick_charge"    -> "Recarga Rápida";
-            case "unbreaking"      -> "Inquebrável";
-            case "fire_aspect"     -> "Aspecto Flamejante";
-            case "knockback"       -> "Repulsão";
-            case "fortune"         -> "Fortuna";
-            case "silk_touch"      -> "Toque de Seda";
-            case "luck_of_the_sea" -> "Sorte do Mar";
-            case "lure"            -> "Chamariz";
-            default                -> key.replace("_", " ");
+            case "sharpness"              -> "Afiação";
+            case "protection"             -> "Proteção";
+            case "projectile_protection"  -> "Proteção contra Projéteis";
+            case "blast_protection"       -> "Proteção contra Explosões";
+            case "fire_protection"        -> "Proteção contra Fogo";
+            case "feather_falling"        -> "Queda Suave";
+            case "thorns"                 -> "Espinhos";
+            case "efficiency"             -> "Eficiência";
+            case "power"                  -> "Força";
+            case "punch"                  -> "Impacto";
+            case "flame"                  -> "Chama";
+            case "infinity"               -> "Infinidade";
+            case "quick_charge"           -> "Recarga Rápida";
+            case "piercing"               -> "Perfuração";
+            case "unbreaking"             -> "Inquebrável";
+            case "mending"                -> "Consertar";
+            case "fire_aspect"            -> "Aspecto Flamejante";
+            case "knockback"              -> "Repulsão";
+            case "fortune"                -> "Fortuna";
+            case "silk_touch"             -> "Toque de Seda";
+            case "luck_of_the_sea"        -> "Sorte do Mar";
+            case "lure"                   -> "Chamariz";
+            default                       -> key.replace("_", " ");
         };
     }
 

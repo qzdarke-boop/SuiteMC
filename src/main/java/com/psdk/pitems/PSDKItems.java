@@ -48,8 +48,16 @@ public final class PSDKItems {
                 "<#FFD700>Te dá poderes absurdos!"),
 
         TRAP("TRAP", Material.SNOWBALL, null,
-                "<!italic><red><bold>Cadeia</bold>",
-                "<#a4a4a4>Arremesse para criar uma armadilha de teias.");
+                "<!italic><gradient:#ff0000:#000000><bold>Cadeia</bold></gradient>",
+                "<#a4a4a4>Prende inimigos em uma armadilha de teias."),
+
+        JAULA("jaula", Material.RED_STAINED_GLASS, null,
+                "<!italic><gradient:#ff0000:#000000><bold>Jaula</bold></gradient>",
+                "<#a4a4a4>Prende os inimigos em uma jaula de vidro."),
+
+        TROCA_POSICAO("troca_posicao", Material.EGG, null,
+                "<!italic><gradient:#ff0000:#000000><bold>Troque de Posição</bold></gradient>",
+                "<#a4a4a4>Troque de lugar com o seu inimigo.");
 
         private final String id;
         private final Material material;
@@ -86,6 +94,17 @@ public final class PSDKItems {
     //  2. pega o meta JÁ existente (não cria um meta limpo em cima)
     //  3. aplica displayName, enchants, PDC e lore por cima
     // -----------------------------------------------------------------
+    /** Cria a versão PERMANENTE do item (sem expiração, sem "ITEM EXCLUSIVO", sem tempo restante). */
+    public static ItemStack create(ItemType type) {
+        return create(type, 0L);
+    }
+
+    /**
+     * Cria o item. Se {@code durationMillis > 0} a versão é TEMPORÁRIA (grava o timestamp de
+     * expiração no PDC e mostra "EXPIRA EM"/"ITEM EXCLUSIVO"); caso contrário é PERMANENTE
+     * (apenas o {@code item_type} é gravado — o item nunca expira e a lore não mostra tempo).
+     * As duas versões compartilham o mesmo {@code item_type}, então a habilidade funciona igual.
+     */
     public static ItemStack create(ItemType type, long durationMillis) {
         ItemStack item = tryCreateFromNexo(type);
         if (item == null) {
@@ -97,11 +116,14 @@ public final class PSDKItems {
 
         meta.displayName(mm.deserialize(type.getDisplayName()));
 
-        long expireAt = System.currentTimeMillis() + durationMillis;
+        boolean temporary = durationMillis > 0;
+        long expireAt = temporary ? System.currentTimeMillis() + durationMillis : 0L;
 
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
-        pdc.set(keyItemType,   PersistentDataType.STRING, type.getId());
-        pdc.set(keyExpireTime, PersistentDataType.LONG,   expireAt);
+        pdc.set(keyItemType, PersistentDataType.STRING, type.getId());
+        if (temporary) {
+            pdc.set(keyExpireTime, PersistentDataType.LONG, expireAt);
+        }
 
         if (type == ItemType.TOTEM_INFERNAL) {
             pdc.set(keyTotemUses, PersistentDataType.INTEGER, 3);
@@ -125,6 +147,13 @@ public final class PSDKItems {
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             Enchantment luck = Registry.ENCHANTMENT.get(NamespacedKey.minecraft("luck_of_the_sea"));
             if (luck != null) meta.addEnchant(luck, 1, true);
+        }
+
+        // Itens especiais de habilidade: brilho encantado sem encantamento funcional
+        // (mesma identidade visual da Caixa Eye), sem exibir a linha de encantamentos.
+        if (type == ItemType.TRAP || type == ItemType.JAULA || type == ItemType.TROCA_POSICAO) {
+            meta.setEnchantmentGlintOverride(true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES);
         }
 
         item.setItemMeta(meta);
@@ -172,17 +201,51 @@ public final class PSDKItems {
         }
 
         if (type == ItemType.TRAP) {
-            lore.add(mm.deserialize("<!italic>  <bold><#e22c27>Habilidades:"));
-            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Ao Arremessar cria um 3x3 de teias"));
-            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ As teias desaparecem a cada 7 segundos"));
+            lore.add(mm.deserialize("<!italic>  <bold><#e22c27>Habilidade:"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Arremesse para criar um <#cbd1d7>3x3 <#a4a4a4>de teias"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ As teias desaparecem após <#fcc850>7 segundos"));
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic>  <#cbd1d7>Somente na arena de PvP"));
+            lore.add(mm.deserialize("<!italic>  <#fcc850>Recarga: <#cbd1d7>7 segundos"));
             lore.add(Component.empty());
         }
 
-        long remaining = expireAt - System.currentTimeMillis();
-        lore.add(mm.deserialize("<!italic>  <bold><#cbd1d7>EXPIRA EM:"));
-        lore.add(mm.deserialize("<!italic>  <#cbd1d7>" + formatTime(remaining)));
-        lore.add(Component.empty());
-        lore.add(mm.deserialize("<!italic>  <bold><#e22c27>ITEM EXCLUSIVO"));
+        if (type == ItemType.JAULA) {
+            lore.add(mm.deserialize("<!italic>  <bold><#e22c27>Habilidade:"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Cria uma jaula de vidro vermelho <#cbd1d7>(8x8x8)"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Prende quem estiver dentro dela"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Os presos escapam com <#fcc850>5 <#a4a4a4>tentativas de quebra"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Some sozinha após <#fcc850>5 minutos"));
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic>  <#cbd1d7>Somente na arena de PvP"));
+            lore.add(mm.deserialize("<!italic>  <#fcc850>Recarga: <#cbd1d7>5 minutos"));
+            lore.add(Component.empty());
+        }
+
+        if (type == ItemType.TROCA_POSICAO) {
+            lore.add(mm.deserialize("<!italic>  <bold><#e22c27>Habilidade:"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Lance o ovo em um inimigo para <#cbd1d7>trocar de posição"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Coloca os dois em <#cbd1d7>Combat Log"));
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic>  <#cbd1d7>Somente na arena de PvP"));
+            lore.add(mm.deserialize("<!italic>  <#fcc850>Recarga: <#cbd1d7>5 segundos"));
+            lore.add(Component.empty());
+        }
+
+        // Bloco de expiração APENAS na versão temporária (expireAt > 0). A versão
+        // permanente não mostra "EXPIRA EM" nem "ITEM EXCLUSIVO".
+        if (expireAt > 0) {
+            long remaining = expireAt - System.currentTimeMillis();
+            lore.add(mm.deserialize("<!italic>  <bold><#cbd1d7>EXPIRA EM:"));
+            lore.add(mm.deserialize("<!italic>  <#cbd1d7>" + formatTime(remaining)));
+            lore.add(Component.empty());
+            lore.add(mm.deserialize("<!italic>  <bold><#e22c27>ITEM EXCLUSIVO"));
+        }
+
+        // Remove linhas em branco no final (a versão permanente termina no bloco da habilidade).
+        while (!lore.isEmpty() && lore.get(lore.size() - 1).equals(Component.empty())) {
+            lore.remove(lore.size() - 1);
+        }
 
         return lore;
     }

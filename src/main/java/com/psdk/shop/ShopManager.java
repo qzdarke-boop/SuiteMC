@@ -48,6 +48,28 @@ public class ShopManager {
     public static final List<String> CATEGORIES = List.of(
             "armas", "armaduras", "blocos", "pocoes", "comida", "utilitarios", "misto");
 
+    // ── MISTO: seletor Variados / Itens Especiais ───────────────────────────
+    // Slots dos dois botões do menu intermediário do Misto (centralizados aqui,
+    // não espalhados pelos listeners), no estilo do seletor de Armas.
+    public static final int MISTO_VARIADOS_SLOT  = 11;
+    public static final int MISTO_ESPECIAIS_SLOT = 15;
+
+    /**
+     * Um produto especial da loja (Itens Especiais do Misto). Entrega a versão
+     * PERMANENTE do item real, produzido pela factory {@link com.psdk.pitems.PSDKItems}
+     * (ID interno/PDC/brilho/lore/habilidade corretos). O preço é FINAL — não passa
+     * pelo {@link #PRICE_MULTIPLIER} — para bater exatamente com o valor pedido.
+     */
+    public record SpecialEntry(com.psdk.pitems.PSDKItems.ItemType type, double price, int slot) {}
+
+    // Três itens centralizados na 2ª linha (slots 11/13/15), com um slot vazio entre eles.
+    // Preços centralizados aqui (Troca de Posição = 600, conforme pedido).
+    private final List<SpecialEntry> specialItems = List.of(
+            new SpecialEntry(com.psdk.pitems.PSDKItems.ItemType.TROCA_POSICAO, 600,  11),
+            new SpecialEntry(com.psdk.pitems.PSDKItems.ItemType.TRAP,          600,  13),
+            new SpecialEntry(com.psdk.pitems.PSDKItems.ItemType.JAULA,         8000, 15)
+    );
+
     public ShopManager() {
         // ── ARMADURAS ──────────────────────────────────────────────────────────
         // Layout: cada COLUNA = uma peça de armadura (capacete col0, peitoral col1, calça col2, bota col3)
@@ -151,7 +173,7 @@ public class ShopManager {
                 new ShopEntry(Material.LINGERING_POTION, 240, PotionType.STRENGTH),
                 new ShopEntry(Material.LINGERING_POTION, 230, PotionType.WEAKNESS),
                 // Garrafa de XP
-                new ShopEntry(Material.EXPERIENCE_BOTTLE, 100)
+                new ShopEntry(Material.EXPERIENCE_BOTTLE, 15)   // 30 coins final (×2.0)
         ));
 
         // ── COMIDA ─────────────────────────────────────────────────────────────
@@ -164,8 +186,7 @@ public class ShopManager {
                 new ShopEntry(Material.CAKE,              30),
                 new ShopEntry(Material.PUMPKIN_PIE,       12),
                 new ShopEntry(Material.COOKIE,             3),
-                new ShopEntry(Material.GOLDEN_APPLE,    200),
-                new ShopEntry(Material.ENCHANTED_GOLDEN_APPLE, 1000)
+                new ShopEntry(Material.GOLDEN_APPLE,     125)   // 250 coins final (×2.0)
         ));
 
         // ── UTILITÁRIOS (sub-categorias) ───────────────────────────────────────
@@ -173,9 +194,12 @@ public class ShopManager {
         items.put("utilitarios_picaretas_diamante",  buildPickaxeEntries(Material.DIAMOND_PICKAXE,   1.0));
         items.put("utilitarios_picaretas_netherite", buildPickaxeEntries(Material.NETHERITE_PICKAXE, 1.8));
 
-        // ── MISTO ─────────────────────────────────────────────────────────────
-        items.put("misto", List.of(
-                new ShopEntry(Material.ENDER_PEARL,      80),
+        // ── MISTO › VARIADOS ────────────────────────────────────────────────────
+        // Subcategoria "Variados" do Misto. É EXATAMENTE o antigo menu "misto"
+        // (mesmos produtos/preços/slots); só mudou a chave interna e o acesso, que
+        // agora passa pelo seletor intermediário Misto → Variados / Itens Especiais.
+        items.put("misto_variados", List.of(
+                new ShopEntry(Material.ENDER_PEARL,    62.5), // 125 coins final (×2.0)
                 new ShopEntry(Material.WIND_CHARGE,      60),
                 new ShopEntry(Material.TNT,             150), // explode (dano + kb) mas NÃO quebra blocos
                 new ShopEntry(Material.SHULKER_BOX,     350), // 700 coins com o multiplicador global
@@ -185,13 +209,43 @@ public class ShopManager {
                 new ShopEntry(Material.COBWEB,           20),
                 new ShopEntry(Material.ARROW,             3),
                 new ShopEntry(Material.SPECTRAL_ARROW,    8),
-                new ShopEntry(Material.TOTEM_OF_UNDYING, 800),
+                new ShopEntry(Material.TOTEM_OF_UNDYING, 400), // 800 coins final (×2.0)
                 new ShopEntry(Material.ANVIL,            50),   // 100 coins com o multiplicador global
                 new ShopEntry(Material.FISHING_ROD,      40),   // movido da antiga seção "Outros"
                 new ShopEntry(Material.SPYGLASS,         30),   // movido da antiga seção "Outros"
-                new ShopEntry(Material.ENCHANTED_BOOK, 25000, Map.of(Enchantment.MENDING, 1)),
                 new ShopEntry(Material.POINTED_DRIPSTONE, 30),
                 new ShopEntry(Material.SLIME_BLOCK,       50)
+        ));
+
+        // ── ENCANTAMENTOS ──────────────────────────────────────────────────────
+        // Livros encantados úteis para a arena de PvP. Preços por importância/nível:
+        // encantamentos mais fortes ou mais procurados são mais caros. Só níveis
+        // que fazem sentido — sem poluir o menu com todos os degraus.
+        // Agrupados por uso: espadas, armaduras, arcos, bestas e durabilidade.
+        items.put("encantamentos", List.of(
+                // Espadas
+                new ShopEntry(Material.ENCHANTED_BOOK, 400,  Map.of(Enchantment.SHARPNESS, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 700,  Map.of(Enchantment.SHARPNESS, 5)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 350,  Map.of(Enchantment.FIRE_ASPECT, 2)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 300,  Map.of(Enchantment.KNOCKBACK, 2)),
+                // Armaduras
+                new ShopEntry(Material.ENCHANTED_BOOK, 600,  Map.of(Enchantment.PROTECTION, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 400,  Map.of(Enchantment.PROJECTILE_PROTECTION, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 350,  Map.of(Enchantment.BLAST_PROTECTION, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 400,  Map.of(Enchantment.FEATHER_FALLING, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 350,  Map.of(Enchantment.THORNS, 3)),
+                // Arcos
+                new ShopEntry(Material.ENCHANTED_BOOK, 350,  Map.of(Enchantment.POWER, 4)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 550,  Map.of(Enchantment.POWER, 5)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 300,  Map.of(Enchantment.PUNCH, 2)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 300,  Map.of(Enchantment.FLAME, 1)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 500,  Map.of(Enchantment.INFINITY, 1)),
+                // Bestas
+                new ShopEntry(Material.ENCHANTED_BOOK, 350,  Map.of(Enchantment.QUICK_CHARGE, 3)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 300,  Map.of(Enchantment.PIERCING, 4)),
+                // Durabilidade
+                new ShopEntry(Material.ENCHANTED_BOOK, 300,   Map.of(Enchantment.UNBREAKING, 3)),
+                new ShopEntry(Material.ENCHANTED_BOOK, 15000, Map.of(Enchantment.MENDING, 1)) // 30.000 coins final (×2.0)
         ));
     }
 
@@ -438,6 +492,31 @@ public class ShopManager {
         return list.get(index);
     }
 
+    // ── Itens Especiais (Misto → Itens Especiais) ───────────────────────────
+
+    /** Lista imutável dos produtos especiais (Troca de Posição, Cadeia, Jaula). */
+    public List<SpecialEntry> getSpecialItems() { return specialItems; }
+
+    /** Produto especial posicionado em {@code slot}, ou null se o slot não tiver produto. */
+    public SpecialEntry getSpecialBySlot(int slot) {
+        for (SpecialEntry e : specialItems) if (e.slot() == slot) return e;
+        return null;
+    }
+
+    /** Produto especial pelo índice na lista, ou null se fora do intervalo. */
+    public SpecialEntry getSpecial(int index) {
+        if (index < 0 || index >= specialItems.size()) return null;
+        return specialItems.get(index);
+    }
+
+    /** Índice de um produto especial pelo slot do menu, ou -1 se não houver. */
+    public int getSpecialIndexBySlot(int slot) {
+        for (int i = 0; i < specialItems.size(); i++) {
+            if (specialItems.get(i).slot() == slot) return i;
+        }
+        return -1;
+    }
+
     public Material getIcon(String category) {
         return switch (category) {
             case "armas"                  -> Material.DIAMOND_SWORD;
@@ -463,6 +542,9 @@ public class ShopManager {
             case "utilitarios_pas_netherite"      -> Material.NETHERITE_SHOVEL;
             case "utilitarios_outros"             -> Material.SHEARS;
             case "misto"                  -> Material.FIRE_CHARGE;
+            case "misto_variados"         -> Material.FIRE_CHARGE;
+            case "misto_especiais"        -> Material.NETHER_STAR;
+            case "encantamentos"          -> Material.ENCHANTED_BOOK;
             default                       -> Material.STONE;
         };
     }

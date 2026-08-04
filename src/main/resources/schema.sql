@@ -85,10 +85,13 @@ CREATE TABLE IF NOT EXISTS boss_arena_blocks (
 );
 
 CREATE TABLE IF NOT EXISTS player_economy (
-    uuid   TEXT PRIMARY KEY NOT NULL,
-    name   TEXT NOT NULL DEFAULT '',
-    tokens REAL NOT NULL DEFAULT 0,
-    coins  REAL NOT NULL DEFAULT 0
+    uuid         TEXT PRIMARY KEY NOT NULL,
+    name         TEXT NOT NULL DEFAULT '',
+    tokens       REAL NOT NULL DEFAULT 0,
+    coins        REAL NOT NULL DEFAULT 0,
+    -- Total de coins CONQUISTADOS por gameplay (mineração, kills, Boss, eventos...).
+    -- Base do Top Coins. NÃO é alterado por /pay nem /eco (só o saldo 'coins' muda).
+    coins_earned REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS thepit_kit_loot (
@@ -342,6 +345,42 @@ CREATE TABLE IF NOT EXISTS top_boards (
     interaction_uuid   TEXT DEFAULT '',
     period             TEXT DEFAULT 'weekly',
     page               INTEGER DEFAULT 0
+);
+
+-- Blocos temporários das Jaulas (item especial). Guarda o estado ORIGINAL de cada
+-- bloco substituído por vidro vermelho, para restauração em reload/crash/desligamento.
+-- Uma queda do servidor não pode deixar vidros abandonados no mapa.
+CREATE TABLE IF NOT EXISTS cage_blocks (
+    cage_id    TEXT NOT NULL,
+    world      TEXT NOT NULL,
+    x          INTEGER NOT NULL,
+    y          INTEGER NOT NULL,
+    z          INTEGER NOT NULL,
+    block_data TEXT NOT NULL,
+    PRIMARY KEY (world, x, y, z)
+);
+
+-- Cooldowns de habilidades/itens especiais (Ender Pearl, Jaula, Troque de Posição, TNT...).
+-- Persistido para que relogar NÃO burle o cooldown. Guarda o instante de expiração
+-- (epoch ms). Entradas expiradas são descartadas ao carregar.
+CREATE TABLE IF NOT EXISTS ability_cooldowns (
+    uuid      TEXT NOT NULL,
+    ability   TEXT NOT NULL,
+    expire_at INTEGER NOT NULL,
+    PRIMARY KEY (uuid, ability)
+);
+
+-- Localização de reconexão do Skill Pit: onde o jogador estava ao sair SEM Combat Log.
+-- Usada para restaurar a posição exata na arena de PvP (ou mandar ao spawn se área segura).
+CREATE TABLE IF NOT EXISTS pit_reconnect (
+    uuid   TEXT PRIMARY KEY NOT NULL,
+    world  TEXT NOT NULL,
+    x      REAL NOT NULL,
+    y      REAL NOT NULL,
+    z      REAL NOT NULL,
+    yaw    REAL NOT NULL,
+    pitch  REAL NOT NULL,
+    in_pvp INTEGER NOT NULL DEFAULT 0
 );
 
 -- Sessões de restore de inventário (uma por boot/crash; várias podem coexistir).
