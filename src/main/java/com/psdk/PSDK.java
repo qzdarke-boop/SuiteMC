@@ -1,13 +1,8 @@
 package com.psdk;
 
 // database
-import com.psdk.chat.*;
 import com.psdk.database.DatabaseManager;
-// vip
-import com.psdk.vip.VipManager;
-import com.psdk.vip.commands.*;
-import com.psdk.vip.listeners.ProxyMessageListener;
-import com.psdk.vip.util.ProxyMessenger;
+
 // economy
 import com.psdk.economy.EconomyManager;
 import com.psdk.economy.CoinsCommand;
@@ -98,9 +93,6 @@ import com.psdk.social.birthday.BirthdayManager;
 import com.psdk.social.birthday.BirthdayCommand;
 // chat
 // settings
-import com.psdk.settings.SettingsManager;
-import com.psdk.settings.SettingsCommand;
-import com.psdk.settings.SettingsGUIListener;
 // clan
 import com.psdk.clan.ClanManager;
 import com.psdk.clan.ClanCommand;
@@ -173,9 +165,6 @@ public final class PSDK extends JavaPlugin {
     private com.psdk.social.DiscordNpcManager discordNpcManager;
     private AfkManager afkManager;
     private ShopGUIListener shopGUIListener;
-    private ChatManager chatManager;
-    private SpyCommand spyCommand;
-    private SettingsManager settingsManager;
     private ClanManager clanManager;
     private ClanChatInputListener clanChatInputListener;
     private ColorManager colorManager;
@@ -183,7 +172,6 @@ public final class PSDK extends JavaPlugin {
     private com.psdk.clan.ClanTopQueryService clanTopQueryService;
     private ColorPacketManager colorPacketManager;
     private StaffManager staffManager;
-    private VipManager vipManager;
     private LootChestManager lootChestManager;
     private LixeiroManager lixeiroManager;
     private com.psdk.boss.BossManager bossManager;
@@ -205,12 +193,8 @@ public final class PSDK extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
+        saveDefaultConfig();
 
-        try {
-            vipManager = new VipManager(this);
-        } catch (Exception e) {
-            getLogger().warning("VipManager não carregado (LuckPerms ausente?): " + e.getMessage());
-        }
 
         databaseManager = new DatabaseManager(this);
         if (!databaseManager.initialize()) {
@@ -273,10 +257,6 @@ public final class PSDK extends JavaPlugin {
         abilityCooldownManager = new com.psdk.pitems.AbilityCooldownManager(this);
         // Restauração de posição na reconexão (arena de PvP sem Combat Log).
         reconnectManager = new com.psdk.thepit.ReconnectManager(this);
-
-        chatManager = new ChatManager();
-        spyCommand = new SpyCommand();
-        settingsManager = new SettingsManager(this);
         clanManager = new ClanManager(this);
         clanChatInputListener = new ClanChatInputListener(this);
         colorManager = new ColorManager(this);
@@ -311,8 +291,6 @@ public final class PSDK extends JavaPlugin {
         registerCommands();
         registerListeners();
         startTasks();
-        registerVip();
-        registerSpeakBridge();
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new CratesExpansion(this).register();
@@ -338,7 +316,7 @@ public final class PSDK extends JavaPlugin {
         if (playerDataManager != null) playerDataManager.saveAllPlayers();
         com.psdk.ec.EnderChestGUIListener.saveAllOpen();
 
-        if (vipManager != null) vipManager.shutdown();
+
         if (bossManager != null) bossManager.despawn();
         if (discordNpcManager != null) discordNpcManager.despawn();
         if (adminAbuseManager != null) adminAbuseManager.stop();
@@ -378,17 +356,6 @@ public final class PSDK extends JavaPlugin {
         registerCmd("afk", new AfkCommand(this));
         registerCmd("setafk", new SetAfkCommand(this));
         registerCmd("setdeath", new SetDeathCommand(this));
-        registerCmd("tell", new TellCommand(spyCommand));
-        registerCmd("reply", new TellCommand(spyCommand));
-        registerCmd("say", new SayCommand(this));
-        registerCmd("saytoggle", new SayToggleCommand(this));
-        registerCmd("chatclear", new ChatClearCommand(this));
-        registerCmd("lastmsg", new LastMsgCommand(this));
-        registerCmd("lockchat", new LockCommand(this));
-        registerCmd("openchat", new OpenCommand(this));
-        registerCmd("spy", spyCommand);
-        registerCmd("anunciar", new AnnounceCommand(this));
-        registerCmd("settings", new SettingsCommand(this));
         registerCmd("clan", new ClanCommand(this));
         registerCmd("c",    new ClanChatCommand(this));
         registerCmd("a",    new AllyChatCommand(this));
@@ -476,9 +443,7 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(shopGUIListener, this);
         getServer().getPluginManager().registerEvents(new com.psdk.shop.SafeTntListener(this), this);
 
-        getServer().getPluginManager().registerEvents(new ChatListener(this), this);
-        getServer().getPluginManager().registerEvents(new JoinLeaveListener(this), this);
-        getServer().getPluginManager().registerEvents(new SettingsGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.social.CelebrationChatListener(this), this);
         getServer().getPluginManager().registerEvents(new ClanGUIListener(this), this);
         getServer().getPluginManager().registerEvents(new ClanFriendlyFireListener(this), this);
         getServer().getPluginManager().registerEvents(clanChatInputListener, this);
@@ -521,14 +486,6 @@ public final class PSDK extends JavaPlugin {
         topBoardManager.loadAll();
         topBoardManager.spawnAll();
 
-        // Mensagens automáticas (Discord + lembrete de /report). Cancelada no onDisable
-        // pelo próprio Bukkit — sem duplicação após reload.
-        if (com.psdk.chat.AnnouncementManager.ENABLED) {
-            new com.psdk.chat.AnnouncementManager(this).runTaskTimer(this,
-                    com.psdk.chat.AnnouncementManager.INTERVAL_TICKS,
-                    com.psdk.chat.AnnouncementManager.INTERVAL_TICKS);
-        }
-
         startPlayerAutosave();
     }
 
@@ -563,35 +520,7 @@ public final class PSDK extends JavaPlugin {
         }.runTaskTimer(this, INTERVAL_TICKS, INTERVAL_TICKS);
     }
 
-    private void registerVip() {
-        if (vipManager == null) return;
 
-        getServer().getMessenger().registerOutgoingPluginChannel(this, ProxyMessenger.CHANNEL_ANNOUNCE);
-
-        SetVipCommand setVipCmd = new SetVipCommand(this);
-        ProxyMessageListener proxyListener = new ProxyMessageListener(this, setVipCmd);
-        getServer().getMessenger().registerIncomingPluginChannel(this, ProxyMessenger.CHANNEL_ANNOUNCE, proxyListener);
-        getServer().getMessenger().registerIncomingPluginChannel(this, ProxyMessenger.CHANNEL_COMMAND, proxyListener);
-
-        registerCmd("setvip",    setVipCmd);
-        registerCmd("removevip", new RemoveVipCommand(this));
-        registerCmd("viptime",   new VipTimeCommand(this));
-        registerCmd("gg",        new GGCommand(this));
-
-        getLogger().info("VipManager (FrostyAnnounce) carregado.");
-    }
-
-    /**
-     * Registra o canal de plugin-message do /speak (proxy VelocityCore).
-     * O /speak e' registrado na proxy; aqui so respondemos ao pedido de
-     * formatacao, mantendo a mesma aparencia do /say (ver {@link com.psdk.chat.SpeakBridge}).
-     */
-    private void registerSpeakBridge() {
-        getServer().getMessenger().registerOutgoingPluginChannel(this, com.psdk.chat.SpeakBridge.CHANNEL);
-        getServer().getMessenger().registerIncomingPluginChannel(this, com.psdk.chat.SpeakBridge.CHANNEL,
-                new com.psdk.chat.SpeakBridge(this));
-        getLogger().info("Ponte do /speak registrada (canal " + com.psdk.chat.SpeakBridge.CHANNEL + ").");
-    }
 
     private void setupEconomy() {
         if (getServer().getPluginManager().getPlugin("Vault") == null) return;
@@ -603,7 +532,6 @@ public final class PSDK extends JavaPlugin {
     }
 
     public static PSDK getInstance() { return instance; }
-    public VipManager getVipManager() { return vipManager; }
     public DatabaseManager getDatabaseManager() { return databaseManager; }
     public EconomyManager getEconomyManager() { return economyManager; }
     public com.psdk.thepit.LaunchResetListener getLaunchResetListener() { return launchResetListener; }
@@ -628,8 +556,6 @@ public final class PSDK extends JavaPlugin {
     public com.psdk.social.DiscordNpcManager getDiscordNpcManager() { return discordNpcManager; }
     public AfkManager getAfkManager() { return afkManager; }
     public ShopGUIListener getShopGUIListener() { return shopGUIListener; }
-    public ChatManager getChatManager() { return chatManager; }
-    public SettingsManager getSettingsManager() { return settingsManager; }
     public ClanManager getClanManager() { return clanManager; }
     public ClanChatInputListener getClanChatInputListener() { return clanChatInputListener; }
     public ColorManager getColorManager() { return colorManager; }

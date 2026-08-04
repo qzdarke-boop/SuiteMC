@@ -343,7 +343,7 @@ public class LootChestManager {
         regionSound(ground, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.2f);
         regionSound(ground, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.8f, 1.0f);
 
-        w.spawnParticle(Particle.FLASH, c, 6, 0.3, 0.1, 0.3, 0);
+        w.spawnParticle(Particle.FLASH, c, 6, 0.3, 0.1, 0.3, 0, Color.WHITE);
         w.spawnParticle(Particle.SONIC_BOOM, c, 1, 0, 0, 0, 0);          // anel de choque cinematográfico
         w.spawnParticle(Particle.EXPLOSION_EMITTER, c, 5, 0.8, 0.3, 0.8, 0);
         w.spawnParticle(Particle.EXPLOSION, c, 24, 1.2, 0.4, 1.2, 0);
@@ -773,7 +773,7 @@ public class LootChestManager {
 
                 if (t++ >= dur) {
                     Location top = at.clone();
-                    w.spawnParticle(Particle.FLASH, top, 1, 0, 0, 0, 0);
+                    w.spawnParticle(Particle.FLASH, top, 1, 0, 0, 0, 0, Color.WHITE);
                     w.spawnParticle(Particle.FIREWORK, top, 60, 0.6, 0.6, 0.6, 0.3);
                     w.spawnParticle(Particle.DUST, top, 60, 0.7, 0.7, 0.7, 0.0, rdust);
                     w.spawnParticle(Particle.EXPLOSION, top, 4, 0.3, 0.3, 0.3, 0);

@@ -46,6 +46,7 @@ public class ClanExpansion extends PlaceholderExpansion {
 
         return switch (key) {
             case "tag" -> clan.getTag();
+            case "formatted" -> com.psdk.util.ClanText.formatClanTag(clan.getColorHex(), clan.getTag()) + " ";
             case "name" -> clan.getName();
             case "role" -> resolveRole(clan, player);
             case "members" -> String.valueOf(clan.getMembers().size());

@@ -539,7 +539,7 @@ public class AdminAbuseManager implements Listener {
         if (w == null) return;
         titleAll("<#ff2222><bold>☢ NUKE ☢</bold>", "<white>abaixem-se!", 100, 1500, 600);
         playToAll("minecraft:entity.wither.spawn", 1f, 0.6f);
-        w.spawnParticle(Particle.FLASH, center.clone().add(0, 1, 0), 4, 0.5, 0.5, 0.5, 0);
+        w.spawnParticle(Particle.FLASH, center.clone().add(0, 1, 0), 4, 0.5, 0.5, 0.5, 0, Color.WHITE);
 
         // barragem de explosões + cogumelo de fumaça subindo
         ThreadLocalRandom rng = ThreadLocalRandom.current();

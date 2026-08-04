@@ -73,96 +73,6 @@ public final class VipConfig {
     }
 
     // ================================================================
-    //  ANÚNCIOS
-    //  Estilos: "full" / "title-only" / "chat-only" / "compact"
-    // ================================================================
-
-    public record Announcement(
-        String style,
-        String title, String subtitle,
-        int titleFadeIn, int titleStay, int titleFadeOut,
-        String sound,
-        List<String> text
-    ) {}
-
-    public static final Map<String, Announcement> ANNOUNCEMENTS = new LinkedHashMap<>();
-
-    static {
-        ANNOUNCEMENTS.put("VIP", new Announcement(
-            "full",
-            "%suffix%%player%",
-            "<white>tornou-se <font:nexo:default>%prefix%</font> !",
-            10, 70, 20,
-            "entity.lightning_bolt.thunder;1.0;1.0",
-            List.of(
-                "",
-                "  <#cbd1d7>O jogador %suffix%%player%</gradient>",
-                " <#cbd1d7>adquiriu o produto <reset><font:nexo:default>%prefix%</font> !",
-                "",
-                "<gray>▸ <white>Mande <#F5F528>GG <#cbd1d7>para parabenizar o jogador!",
-                "",
-                "<#cbd1d7>Adquira também em: <#F5F528>loja.suitemc.club",
-                "<#F5F528>Cupom <bold>SUITE</bold> com 70% DE DESCONTO!",
-                ""
-            )
-        ));
-
-        ANNOUNCEMENTS.put("STAFF", new Announcement(
-            "full",
-            "%suffix%%player%",
-            "Foi promovido Para <font:nexo:default>%prefix%</font> !",
-            10, 70, 20,
-            "entity.lightning_bolt.thunder;1.0;1.0",
-            List.of(
-                "",
-                "<#cbd1d7>O jogador <reset>%suffix%%player%</gradient> <#cbd1d7>foi promovido!",
-                "",
-                "<#cbd1d7>Desejem boa sorte ao novo <reset><font:nexo:default>%prefix%</font>!",
-                "<gray>▸ <#cbd1d7>Mande <#F5F528>GG <#cbd1d7>para comemorar!",
-                "",
-                "<#cbd1d7>Quer ser da Staff? Aplique-se em:",
-                " <#F5F528>aplicar.suitemc.club",
-                ""
-            )
-        ));
-
-        ANNOUNCEMENTS.put("ADICIONAIS", new Announcement(
-            "full",
-            "%suffix%%player%",
-            "<white>tornou-se <font:nexo:default>%prefix%</font> !",
-            10, 70, 20,
-            "entity.lightning_bolt.thunder;1.0;1.0",
-            List.of(
-                "",
-                "<white>O jogador %suffix%%player%</gradient> <white>se tornou <font:nexo:default>%prefix%</font> !",
-                "",
-                "<gray>▸ <white>Mande <#F5F528>GG <white>para comemorar!",
-                "",
-                "<white>Quer ser Promotor? Aplique-se em:",
-                " <#F5F528>discord.gg/suitemc",
-                ""
-            )
-        ));
-
-        ANNOUNCEMENTS.put("PARCERIA", new Announcement(
-            "full",
-            "%suffix%%player%",
-            "<white>Um novo <reset><font:nexo:default>%prefix%</font> se juntou à rede!",
-            10, 70, 20,
-            "entity.lightning_bolt.thunder;1.0;1.0",
-            List.of(
-                "",
-                "<white>O jogador <aqua>%player% <white>se tornou <font:nexo:default>%prefix%</font> !",
-                "",
-                "<gray>▸ <white>Mande <#F5F528>GG <white>para comemorar!",
-                "",
-                "<white>Quer ser um deles também? Acesse:",
-                "<#F5F528>discord.gg/suitemc"
-            )
-        ));
-    }
-
-    // ================================================================
     //  VIPTIME
     // ================================================================
 
@@ -224,9 +134,4 @@ public final class VipConfig {
     public static final String MSG_PLAYER_NOT_FOUND = "<red>O jogador %player% não foi encontrado.";
     public static final String MSG_REMOVE_VIP       = "<white>O cargo <font:nexo:default>%prefix%</font> <white>foi removido de <#7B68EE>%player% !";
 
-    // ================================================================
-    //  PROXY
-    // ================================================================
-
-    public static final boolean PROXY_ENABLED = true;
 }
