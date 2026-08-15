@@ -1,0 +1,629 @@
+﻿ADMINABUSE-MENU:
+  TITLE: "<#ff4e2d><bold>⚡ ADMIN ABUSE ⚡"
+  SIZE: 45
+  PLACEHOLDER: true
+  START-SHOW-BUTTON:
+    NAME: "<!italic><#ff4e2d><bold>⚡ INICIAR O SHOW"
+    MATERIAL: NETHER_STAR
+    SLOT: 10
+    LORE:
+      - "<!italic><#a4a4a4>Fade preto + música + você"
+      - "<!italic><#a4a4a4>recebe o <#fcc850>ARSENAL DO CAOS<#a4a4a4>!"
+  START-SHOW-ACTIVE-BUTTON:
+    NAME: "<!italic><#a4a4a4><bold>⚡ SHOW EM ANDAMENTO"
+    MATERIAL: NETHER_STAR
+    SLOT: 10
+    LORE:
+      - "<!italic><#a4a4a4>Host atual: <#fcc850>{host}"
+      - "<!italic><#a4a4a4>Use Encerrar pra parar."
+  MINING-2X-ON:
+    NAME: "<!italic><#10fc46><bold>⛏ MINING 2X <#10fc46>[LIGADO]"
+    MATERIAL: GOLDEN_PICKAXE
+    SLOT: 11
+    LORE:
+      - "<!italic><#a4a4a4>Todo minério vale <#10fc46>DOBRO<#a4a4a4> de coins."
+      - "<!italic><#a4a4a4>Clique pra desligar."
+  MINING-2X-OFF:
+    NAME: "<!italic><#10fc46><bold>⛏ MINING 2X <#e22c27>[DESLIGADO]"
+    MATERIAL: GOLDEN_PICKAXE
+    SLOT: 11
+    LORE:
+      - "<!italic><#a4a4a4>Todo minério vale <#10fc46>DOBRO<#a4a4a4> de coins."
+      - "<!italic><#a4a4a4>Clique pra ligar."
+  CHEST-ALL:
+    NAME: "<!italic><#fc9d1a><bold>☄ CHUVA DE BAÚS"
+    MATERIAL: CHEST
+    SLOT: 12
+    LORE:
+      - "<!italic><#a4a4a4>Spawna baús de TODAS as raridades"
+      - "<!italic><#a4a4a4>caindo pelo mapa AGORA."
+  CHUVA-COINS:
+    NAME: "<!italic><#ffe14e><bold>💰 CHUVA DE COINS"
+    MATERIAL: SUNFLOWER
+    SLOT: 13
+    LORE:
+      - "<!italic><#a4a4a4>TODO MUNDO online ganha"
+      - "<!italic><#ffe14e>+250 coins<#a4a4a4> na hora."
+  FESTA-FOGOS:
+    NAME: "<!italic><#ff5af0><bold>🎆 FESTA DE FOGOS"
+    MATERIAL: FIREWORK_ROCKET
+    SLOT: 14
+    LORE:
+      - "<!italic><#a4a4a4>Fogos em todo mundo +"
+      - "<!italic><#71f3ec>SUPER PULO<#a4a4a4> por 15 segundos."
+  ARSENAL:
+    NAME: "<!italic><#71f3ec><bold>☄ RECEBER ARSENAL"
+    MATERIAL: SNOWBALL
+    SLOT: 15
+    LORE:
+      - "<!italic><#a4a4a4>Repõe os itens-poder na sua mão."
+      - "<!italic><#a4a4a4>(precisa do show ativo)"
+  STOP:
+    NAME: "<!italic><#e22c27><bold>✖ ENCERRAR TUDO"
+    MATERIAL: BARRIER
+    SLOT: 34
+    LORE:
+      - "<!italic><#a4a4a4>Para música, eventos, bossbars"
+      - "<!italic><#a4a4a4>e recolhe o arsenal."
+  BRAZIL:
+    NAME: "<!italic><#009C3B><bold>🇧🇷 BRAZIL EVENT"
+    MATERIAL: JUKEBOX
+    SLOT: 16
+    LORE:
+      - "<!italic><#a4a4a4>Fade preto em todos os jogadores"
+      - "<!italic><#FFDF00>para você colocar a música!"
+  SHUFFLE:
+    NAME: "<!italic><#b85afc><bold>🔀 EMBARALHAR JOGADORES"
+    MATERIAL: ENDER_EYE
+    SLOT: 19
+    LORE:
+      - "<!italic><#a4a4a4>TODO MUNDO troca de lugar"
+      - "<!italic><#a4a4a4>com alguém aleatório. Caos puro."
+  ROCKET:
+    NAME: "<!italic><#71f3ec><bold>🚀 FOGUETE COLETIVO"
+    MATERIAL: FIREWORK_STAR
+    SLOT: 20
+    LORE:
+      - "<!italic><#a4a4a4>Lança TODO MUNDO pro céu"
+      - "<!italic><#a4a4a4>(com queda leve, ninguém morre)."
+  TURBO:
+    NAME: "<!italic><#71f3ec><bold>💨 MODO TURBO"
+    MATERIAL: SUGAR
+    SLOT: 21
+    LORE:
+      - "<!italic><#a4a4a4>Velocidade + haste + super pulo"
+      - "<!italic><#a4a4a4>pra todo mundo por 30 segundos."
+  ZOMBIE:
+    NAME: "<!italic><#5b8731><bold>🧟 INVASÃO ZUMBI"
+    MATERIAL: ZOMBIE_HEAD
+    SLOT: 22
+    LORE:
+      - "<!italic><#a4a4a4>Zumbis bebês perseguem todo mundo"
+      - "<!italic><#a4a4a4>(mordida ZERO, só o desespero)."
+  RANDOM-SIZE:
+    NAME: "<!italic><#ff5af0><bold>🤏 TAMANHO ALEATÓRIO"
+    MATERIAL: TURTLE_EGG
+    SLOT: 23
+    LORE:
+      - "<!italic><#a4a4a4>Cada jogador vira formiga OU"
+      - "<!italic><#a4a4a4>gigante por 30 segundos. Caos."
+  LOTTERY:
+    NAME: "<!italic><#ffe14e><bold>🎰 SORTEIO RELÂMPAGO"
+    MATERIAL: GOLD_INGOT
+    SLOT: 24
+    LORE:
+      - "<!italic><#a4a4a4>Roleta com suspense: um sortudo"
+      - "<!italic><#a4a4a4>aleatório leva <#ffe14e>500 coins<#a4a4a4>."
+  POTATO:
+    NAME: "<!italic><#ff8b2d><bold>💣 BATATA QUENTE"
+    MATERIAL: BAKED_POTATO
+    SLOT: 25
+    LORE:
+      - "<!italic><#a4a4a4>Um sorteado vira a bomba: brilha,"
+      - "<!italic><#a4a4a4>10s de tic-tac e... 💥 (sem dano)."
+  RAINBOW:
+    NAME: "<!italic><#b85afc><bold>🌈 RASTRO ARCO-ÍRIS"
+    MATERIAL: AMETHYST_SHARD
+    SLOT: 28
+    LORE:
+      - "<!italic><#a4a4a4>Todo mundo deixa um rastro"
+      - "<!italic><#a4a4a4>colorido por 60 segundos."
+  STORM:
+    NAME: "<!italic><#ffe14e><bold>⚡ TEMPESTADE ELÉTRICA"
+    MATERIAL: LIGHTNING_ROD
+    SLOT: 29
+    LORE:
+      - "<!italic><#a4a4a4>20s de raios (visuais) caindo"
+      - "<!italic><#a4a4a4>perto de todo mundo. Drama puro."
+  INVSEE-MENU:
+    TITLE: "<dark_gray>InvSee <gray>— <#fcc850>{player}"
+    TITLE_OFFLINE: "<dark_gray>InvSee <gray>— <#fcc850>{player} <gray>(offline)"
+    SIZE: 54
+    BOOTS:
+      NAME: "<!italic><#a4a4a4>Botas"
+      MATERIAL: GRAY_STAINED_GLASS_PANE
+      SLOT: 45
+    LEGGINGS:
+      NAME: "<!italic><#a4a4a4>Calças"
+      MATERIAL: GRAY_STAINED_GLASS_PANE
+      SLOT: 47
+    CHEST:
+      NAME: "<!italic><#a4a4a4>Peitoral"
+      MATERIAL: GRAY_STAINED_GLASS_PANE
+      SLOT: 49
+    HELMET:
+      NAME: "<!italic><#a4a4a4>Capacete"
+      MATERIAL: GRAY_STAINED_GLASS_PANE
+      SLOT: 51
+  LASTCMD-MENU:
+    TITLE: "<#3fd0c9><bold>✦ Comandos: {player} ✦"
+    SIZE: 54
+    PREV-PAGE:
+      NAME: "<!italic><#fcc850>Página anterior"
+      MATERIAL: ARROW
+      SLOT: 45
+      LORE:
+        - "<!italic><gray>Ir para a página {page}."
+    NEXT-PAGE:
+      NAME: "<!italic><#fcc850>Próxima página"
+      MATERIAL: ARROW
+      SLOT: 53
+      LORE:
+        - "<!italic><gray>Ir para a página {page}."
+    INFO-BOOK:
+      NAME: "<!italic><#3fd0c9><bold>{player}"
+      MATERIAL: BOOK
+      SLOT: 49
+      LORE:
+        - ""
+        - "<!italic><gray>Total de comandos: <white>{total}"
+        - "<!italic><gray>Página: <white>{page}<gray>/<white>{total_pages}"
+        - ""
+        - "<!italic><dark_gray>Mais recentes primeiro"
+CRATE-EDIT:
+  TITLE: "<#fcc850><bold>Editando: "
+  SIZE: 36
+  FILLER:
+    NAME: "><!italic><#848c94>Bloqueado"
+    MATERIAL: GRAY_STAINED_GLASS_PANE
+
+CRATE-GUI:
+  SIZE: 36
+
+BOUNTY-MENU:
+  TITLE: "<#ff4e2d><bold>🎯 RECOMPENSAS"
+  SIZE: 54
+  PREV-PAGE:
+    NAME: "<#10fc46>Página anterior"
+    MATERIAL: ARROW
+    SLOT: 48
+  NEXT-PAGE:
+    NAME: "<#10fc46>Próxima página"
+    MATERIAL: ARROW
+    SLOT: 50
+    
+BOUNTY-CONFIRM-MENU:
+  TITLE: "<#a4a4a4>Confirmar recompensa?"
+  SIZE: 27
+  HEAD-SLOT: 13
+  CANCEL:
+    NAME: "<#FF5555>Cancelar"
+    MATERIAL: RED_STAINED_GLASS_PANE
+    SLOT: 11
+  CONFIRM:
+    NAME: "<#10fc46>Confirmar"
+    MATERIAL: GREEN_STAINED_GLASS_PANE
+    SLOT: 15
+
+CLAN-CONFIRM-MENU:
+  SIZE: 27
+  TITLE-DISBAND: "<dark_gray>Desfazer o clan?"
+  TITLE-KICK: "<dark_gray>Expulsar {target}?"
+  CANCEL:
+    SLOT: 11
+    MATERIAL: RED_STAINED_GLASS_PANE
+    NAME: "<#FF5555>Cancelar"
+  CONFIRM:
+    SLOT: 15
+    MATERIAL: GREEN_STAINED_GLASS_PANE
+    NAME: "<#10fc46>Confirmar"
+  INFO-DISBAND:
+    SLOT: 13
+    MATERIAL: RED_BANNER
+    NAME: "<#e22c27>Desfazer o clan"
+    LORE:
+      - "<#848c94>O clan <white>[{tag}] {name}"
+      - "<#848c94>será apagado permanentemente,"
+      - "<#848c94>incluindo baú, tesouro e mercado."
+      - ""
+      - "<#e22c27>Esta ação não pode ser desfeita!"
+  INFO-KICK:
+    SLOT: 13
+    MATERIAL: IRON_SWORD
+    NAME: "<#e22c27>Expulsar membro"
+    LORE:
+      - "<#848c94>Expulsar <white>{target}<#848c94> do clan"
+      - "<#848c94><white>[{tag}]<#848c94>?"
+
+TUTORIAL-MENU:
+  TITLE: "<!italic><#a4a4a4>Locais e sistemas do servidor"
+  SIZE: 36
+  CAIXAS:
+    NAME: "<!italic><#fcc850>Caixas"
+    LORE:
+      - "<!italic><#a4a4a4>Abra caixas e escolha"
+      - "<!italic><#a4a4a4>um item exclusivo de"
+      - "<!italic><#a4a4a4>sua preferência."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/caixas"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "CHEST"
+    SLOT: 11
+  SHOP:
+    NAME: "<!italic><#fcc850>Loja"
+    LORE:
+      - "<!italic><#a4a4a4>Compre armas, armaduras,"
+      - "<!italic><#a4a4a4>blocos e mais usando"
+      - "<!italic><#a4a4a4>seus coins."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/shop"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "GOLD_INGOT"
+    SLOT: 12
+  COINS:
+    NAME: "<!italic><#fcc850>Coins"
+    LORE:
+      - "<!italic><#a4a4a4>Veja seu saldo de coins."
+      - "<!italic><#a4a4a4>Ganhe coins com kills"
+      - "<!italic><#a4a4a4>e mineração."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/coins"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "SUNFLOWER"
+    SLOT: 15
+  COLINA:
+    NAME: "<!italic><#fcc850>Colina"
+    LORE:
+      - "<!italic><#a4a4a4>Domine a colina e ganhe"
+      - "<!italic><#a4a4a4>coins continuamente!"
+      - "<!italic><#a4a4a4>Elimine outros jogadores"
+      - "<!italic><#a4a4a4>para dominar."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/donocolina"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "GOLDEN_APPLE"
+    SLOT: 14
+  STATS:
+    NAME: "<!italic><#fcc850>Rankings"
+    LORE:
+      - "<!italic><#a4a4a4>Veja os tops de kills,"
+      - "<!italic><#a4a4a4>blocos, coins e mais."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/tops"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "BOOK"
+    SLOT: 20
+  AFK:
+    NAME: "<!italic><#B100E2>Farm de Coins AFK"
+    LORE:
+      - "<!italic><#a4a4a4>Fique AFK e farme"
+      - "<!italic><#a4a4a4>Coins para comprar"
+      - "<!italic><#a4a4a4>itens na loja!"
+      - " "
+      - "<!italic><#cbd1d7><bold>Farme fora da área!"
+      - "<!italic><#a4a4a4>Jogadores VIP farmam"
+      - "<!italic><#a4a4a4>aura em qualquer lugar."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/afk"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "CLOCK"
+    SLOT: 21
+  TOKENS:
+    NAME: "<!italic><#10fc46>Tokens 💰"
+    LORE:
+      - "<!italic><#a4a4a4>Veja seu saldo de tokens."
+      - "<!italic><#a4a4a4>Moeda premium usada"
+      - "<!italic><#a4a4a4>para comprar chaves."
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/tokens"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "EMERALD"
+    SLOT: 23
+  SPAWN:
+    NAME: "<!italic><#fcc850>Spawn"
+    LORE:
+      - "<!italic><#a4a4a4>Voltar ao spawn."
+      - "<!italic><#a4a4a4>Espere 3 segundos"
+      - "<!italic><#a4a4a4>sem se mover."
+      - " "
+      - " "
+      - "<!italic><#a4a4a4> ▸ Uso rápido: <#fcc850>/spawn"
+      - " "
+      - "<!italic><#fcc850>Clique para acessar."
+    MATERIAL: "ENDER_PEARL"
+    SLOT: 24
+
+KITS-MENU:
+  TITLE: "<#10fc46><bold>KITS"
+  SIZE: 27
+  BASICOS:
+    NAME: "<!italic><#fcc850>Kits Básicos"
+    LORE:
+      - "<!italic><#848c94>Veja os kits disponíveis"
+      - "<!italic><#848c94>para todos os jogadores!"
+      - ""
+      - "<!italic><#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴄᴇssᴀʀ"
+    MATERIAL: "CHEST"
+    SLOT: 11
+  VIP:
+    NAME: "<!italic><#fcc850>Kits VIP"
+    LORE:
+      - "<!italic><#848c94>Kits exclusivos para"
+      - "<!italic><#848c94>jogadores VIP!"
+      - ""
+      - "<!italic><#10fc46>ᴄʟɪǫᴜᴇ ᴘᴀʀᴀ ᴀᴄᴇssᴀʀ"
+    MATERIAL: "NETHER_STAR"
+    SLOT: 13
+  WEBSITE:
+    SLOT: 15
+
+KITS-BASICOS-MENU:
+  TITLE: "<#a4a4a4>Kits Básicos"
+  SIZE: 27
+  BACK:
+    NAME: "<!italic><#cbd1d7>Voltar"
+    MATERIAL: "ARROW"
+    SLOT: 22
+
+KITS-VIP-MENU:
+  TITLE: "<#a4a4a4>Kits VIP"
+  SIZE: 54
+  BACK:
+    NAME: "<!italic><#cbd1d7>Voltar"
+    MATERIAL: "ARROW"
+    SLOT: 49
+  STORE:
+    SLOT: 53
+
+KITS-WEBSITE-MENU:
+  TITLE: "<#a4a4a4>Kits Website"
+  SIZE: 27
+  COBWEB:
+    NAME: "<!italic><white>Ops! Parece que não tem nada aqui..."
+    LORE:
+      - "<!italic><#848c94>Que tal voltar mais tarde?"
+    MATERIAL: "COBWEB"
+    SLOT: 13
+  BACK:
+    NAME: "<!italic><#cbd1d7>Voltar"
+    MATERIAL: "ARROW"
+    SLOT: 22
+
+KIT-PREVIEW-MENU:
+  TITLE: "<#a4a4a4>Visualizando "
+  SIZE: 27
+  BACK:
+    NAME: "<!italic><#e22c27>Voltar"
+    MATERIAL: "ARROW"
+    SLOT: 22
+
+VIP-KIT-PREVIEW-MENU:
+  SIZE: 54
+  BACK:
+    NAME: "<!italic><#cbd1d7>Voltar"
+    MATERIAL: "ARROW"
+    SLOT: 49
+
+TOPS-MENU:
+  TITLE: "<#fcc850><bold>TOPS"
+  SIZE: 36
+  CLOSE-ITEM:
+    NAME: "<!italic><red>Fechar"
+    LORE: []
+    MATERIAL: BARRIER
+    SLOT: 31
+
+TOPS-DETAIL-MENU:
+  TITLE: "<gray>Top %category% — %period%"
+  SIZE: 27
+  PERIOD-SLOT: 13
+  BACK-ITEM:
+    NAME: "<!italic><#b1fcb6>Voltar"
+    LORE:
+      - "<!italic><#848c94>Voltar às categorias"
+    MATERIAL: ARROW
+    SLOT: 22
+
+CLAN-MENU:
+  SIZE: 54
+  TITLE: "<gradient:#58A6FF:#E6CFFE>[{tag}] {name}</gradient>"
+  BACKGROUND:
+    MATERIAL: BLACK_STAINED_GLASS_PANE
+    NAME: " "
+    SLOTS: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 27, 35, 36, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]
+  SELF:
+    SLOT: 10
+    MATERIAL: PLAYER_HEAD
+    NAME: "<gradient:#FFD250:#FCA503><bold>{player}</gradient>"
+    LORE:
+      - "<#2C3035><st>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</st>"
+      - "<#8B949E>Tag: <white>{tag}"
+      - "<#8B949E>Entrou em: <white>{join_date}"
+      - "<#2C3035><st>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</st>"
+  INFO:
+    SLOT: 11
+    MATERIAL: WHITE_BANNER
+    NAME: "<gradient:#FFD250:#FCA503>Informações</gradient>"
+    LORE:
+      - "<#8B949E>Nome: <white>{name}"
+      - "<#8B949E>Tag: <white>{tag}"
+      - "<#8B949E>Membros: <white>{members}/{limit}"
+      - ""
+      - "<#10FC46>ᴠᴇʀ ᴅᴇᴛᴀʟʜᴇs"
+  MEMBERS:
+    SLOT: 12
+    MATERIAL: CHEST_MINECART
+    NAME: "<gradient:#10FC46:#3DFF8A>Membros</gradient>"
+    LORE:
+      - "<#8B949E>Gerencie membros e solicitações"
+      - "<#8B949E>de entrada do clan."
+      - ""
+      - "<#10FC46>ᴀʙʀɪʀ ᴍᴇᴍʙʀᴏs"
+  PRIVACY-PUBLIC:
+    SLOT: 37
+    MATERIAL: SPRUCE_FENCE_GATE
+    NAME: "<gradient:#10FC46:#3DFF8A>Público</gradient>"
+    LORE:
+      - "{is_leader_only}<#8B949E>Jogadores podem entrar sem convite?"
+      - "{is_leader_only}"
+      - "{is_leader_only}<#8B949E>Status: <white>Público"
+      - "{is_leader_only}"
+      - "{is_leader_only}<#10FC46>ᴛᴏʀɴᴀʀ ᴘʀɪᴠᴀᴅᴏ"
+      - "{is_member_only}<#8B949E>Apenas o líder pode alterar."
+  PRIVACY-PRIVATE:
+    SLOT: 37
+    MATERIAL: OAK_FENCE_GATE
+    NAME: "<gradient:#FF6B6B:#E22C27>Privado</gradient>"
+    LORE:
+      - "{is_leader_only}<#8B949E>Jogadores podem entrar sem convite?"
+      - "{is_leader_only}"
+      - "{is_leader_only}<#8B949E>Status: <white>Privado"
+      - "{is_leader_only}"
+      - "{is_leader_only}<#10FC46>ᴛᴏʀɴᴀʀ ᴘúʙʟɪᴄᴏ"
+      - "{is_member_only}<#8B949E>Apenas o líder pode alterar."
+  COLOR:
+    SLOT: 43
+    MATERIAL: WHITE_DYE
+    NAME: "<gradient:#E6CFFE:#C9A0FF>Cor do Clan</gradient>"
+    LORE:
+      - "<#8B949E>Personalize a tag do clan."
+      - ""
+      - "<#8B949E>Cor atual: {color_box}"
+      - ""
+      - "{is_leader_only}<#10FC46>ᴀʟᴛᴇʀᴀʀ ᴄᴏʀ"
+      - "{is_member_only}<#8B949E>Apenas o líder pode alterar."
+  RELATIONS:
+    SLOT: 15
+    MATERIAL: BLUE_BANNER
+    NAME: "<gradient:#76BCFF:#4D9FFF>Relações</gradient>"
+    LORE:
+      - "<#8B949E>Aliados, rivais e pedidos de aliança."
+      - ""
+      - "<#58A6FF>◈ Aliados: <white>{allies}"
+      - "<#FF6B6B>◈ Rivais: <white>{rivals}"
+      - ""
+      - "<#10FC46>ᴀʙʀɪʀ ʀᴇʟᴀçõᴇs"
+  PERMISSIONS:
+    SLOT: 16
+    MATERIAL: COMMAND_BLOCK
+    NAME: "<gradient:#FFA500:#FFCC66>Permissões</gradient>"
+    LORE:
+      - "<#8B949E>Controle o que cada membro pode fazer."
+      - ""
+      - "{is_leader_only}<#10FC46>ɢᴇʀᴇɴᴄɪᴀʀ"
+      - "{is_member_only}<#8B949E>Apenas o líder pode alterar."
+  CHEST:
+    SLOT: 28
+    MATERIAL: CHEST
+    NAME: "<gradient:#AF83FF:#D4B3FF>Baú do Clan</gradient>"
+    LORE:
+      - "<#8B949E>Itens compartilhados entre membros."
+      - ""
+      - "<#10FC46>ᴀʙʀɪʀ ʙᴀú"
+  MARKET:
+    SLOT: 29
+    MATERIAL: ENCHANTED_GOLDEN_APPLE
+    NAME: "<gradient:#FFD250:#FFE566>Mercado</gradient>"
+    LORE:
+      - "<#8B949E>Compre e venda entre membros."
+      - ""
+      - "<#10FC46>ᴀᴄᴇssᴀʀ ᴍᴇʀᴄᴀᴅᴏ"
+  PVP-ON:
+    SLOT: 30
+    MATERIAL: FIRE_CHARGE
+    NAME: "<gradient:#FF6B6B:#FF9999>PvP Interno [ON]</gradient>"
+    LORE:
+      - "<#8B949E>Membros podem se atacar?"
+      - ""
+      - "<#8B949E>Status: <white>Ativo"
+      - ""
+      - "<#10FC46>ᴅᴇsᴀᴛɪᴠᴀʀ"
+  PVP-OFF:
+    SLOT: 30
+    MATERIAL: FLINT_AND_STEEL
+    NAME: "<gradient:#8B949E:#B0B8C0>PvP Interno [OFF]</gradient>"
+    LORE:
+      - "<#8B949E>Membros podem se atacar?"
+      - ""
+      - "<#8B949E>Status: <white>Inativo"
+      - ""
+      - "<#10FC46>ᴀᴛɪᴠᴀʀ"
+  INVITES:
+    SLOT: 38
+    MATERIAL: MAP
+    NAME: "<gradient:#76BCFF:#A8D4FF>Convites</gradient>"
+    LORE:
+      - "<#8B949E>Convites de outros clans."
+      - ""
+      - "<#10FC46>ᴠᴇʀ ᴄᴏɴᴠɪᴛᴇs"
+  TOPS:
+    SLOT: 42
+    MATERIAL: EMERALD
+    NAME: "<gradient:#008DFF:#4DB8FF>Tops</gradient>"
+    LORE:
+      - "<#8B949E>Ranking de clans do servidor."
+      - ""
+      - "<#10FC46>ᴠᴇʀ ʀᴀɴᴋɪɴɢ"
+  HISTORY:
+    SLOT: 39
+    MATERIAL: WRITABLE_BOOK
+    NAME: "<gradient:#CBD1D7:#FFFFFF>Histórico</gradient>"
+    LORE:
+      - "<#8B949E>Últimas ações do clan."
+      - ""
+      - "<#10FC46>ᴠᴇʀ ʟᴏɢs"
+  ROLES:
+    SLOT: 40
+    MATERIAL: NAME_TAG
+    NAME: "<gradient:#FCC850:#FFE08A>Cargos</gradient>"
+    LORE:
+      - "<#8B949E>Cargos personalizados e permissões."
+      - ""
+      - "{is_leader_only}<#10FC46>ɢᴇʀᴇɴᴄɪᴀʀ ᴄᴀʀɢᴏs"
+      - "{is_member_only}<#8B949E>Apenas o líder pode gerenciar."
+  TREASURY:
+    SLOT: 33
+    MATERIAL: RECOVERY_COMPASS
+    NAME: "<gradient:#FC782C:#FFAA66>Tesouro</gradient>"
+    LORE:
+      - "<#8B949E>Dinheiro compartilhado do clan."
+      - ""
+      - "<#8B949E>Saldo: <white>{treasury} coins"
+      - ""
+      - "<#10FC46>ᴀʙʀɪʀ ᴛᴇsᴏᴜʀᴏ"
+  DISBAND:
+    SLOT: 34
+    MATERIAL: RED_DYE
+    NAME: "<gradient:#EF2E2E:#FF6B6B>Desfazer Clan</gradient>"
+    LORE:
+      - ""
+      - "<#FF6B6B>⚠ Apaga o clan permanentemente!"
+      - ""
+      - "<#10FC46>ᴄᴏɴꜰɪʀᴍᴀʀ"
+  LEAVE:
+    SLOT: 34
+    MATERIAL: RED_DYE
+    NAME: "<gradient:#EF2E2E:#FF6B6B>Sair do Clan</gradient>"
+    LORE:
+      - ""
+      - "<#8B949E>Você sairá do clan."
+      - ""
+      - "<#10FC46>ᴄᴏɴꜰɪʀᴍᴀʀ"
+

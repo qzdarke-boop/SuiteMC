@@ -1,6 +1,7 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
+import com.psdk.util.MenuInventoryGuard;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -20,14 +21,15 @@ public class TutorialGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof TutorialGUI)) return;
-        event.setCancelled(true);
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         if (event.getClickedInventory() != event.getInventory()) return;
 
         int slot = event.getSlot();
-        if (!TutorialGUI.isClickable(slot)) return;
+        TutorialGUI gui = (TutorialGUI) event.getInventory().getHolder();
+        if (!gui.isClickable(slot)) return;
 
-        String cmd = TutorialGUI.getCommand(slot);
+        String cmd = gui.getCommand(slot);
         if (cmd == null) return;
 
         player.closeInventory();
@@ -36,7 +38,8 @@ public class TutorialGUIListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof TutorialGUI) {
+        if (event.getInventory().getHolder() instanceof TutorialGUI
+                && MenuInventoryGuard.shouldCancelDrag(event)) {
             event.setCancelled(true);
         }
     }

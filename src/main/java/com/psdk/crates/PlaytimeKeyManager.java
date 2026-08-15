@@ -81,8 +81,9 @@ public class PlaytimeKeyManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        UUID uuid = event.getPlayer().getUniqueId();
-        flushPlayer(uuid);
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        flushPlayer(uuid, player.getName());
         sessionStart.remove(uuid);
         accumulated.remove(uuid);
         pending.remove(uuid);
@@ -205,11 +206,11 @@ public class PlaytimeKeyManager implements Listener {
             int[] pend = new int[2];
 
             while (rs.next()) {
-                String name = rs.getString("crate_name");
+                String name = rs.getString("CRATE_NAME");
                 int idx = CRATE_RARA.equals(name) ? 0 : CRATE_ESPECIAL.equals(name) ? 1 : -1;
                 if (idx < 0) continue;
                 acc[idx] = rs.getLong("accumulated_ms");
-                pend[idx] = rs.getInt("pending");
+                pend[idx] = rs.getInt("PENDING");
             }
 
             accumulated.put(uuid, acc);
@@ -219,14 +220,14 @@ public class PlaytimeKeyManager implements Listener {
         }
     }
 
-    private void flushPlayer(UUID uuid) {
+    private void flushPlayer(UUID uuid, String playerName) {
         Long start = sessionStart.get(uuid);
         if (start != null) {
             long elapsed = System.currentTimeMillis() - start;
             long[] acc = accumulated.computeIfAbsent(uuid, k -> new long[2]);
             acc[0] += elapsed;
             acc[1] += elapsed;
-            plugin.getTopStatsTracker().addPlaytime(uuid, null, elapsed);
+            plugin.getTopStatsTracker().addPlaytime(uuid, playerName, elapsed);
         }
         saveToDB(uuid);
     }
@@ -265,7 +266,7 @@ public class PlaytimeKeyManager implements Listener {
     /** Salva todos os jogadores online (chamado no onDisable). */
     public void saveAll() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            flushPlayer(player.getUniqueId());
+            flushPlayer(player.getUniqueId(), player.getName());
         }
     }
 }

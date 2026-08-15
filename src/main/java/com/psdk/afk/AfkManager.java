@@ -83,10 +83,11 @@ public class AfkManager {
     }
 
     public int getCoinsPerCycle(Player player) {
-        for (int i = 0; i < TIER_PERMS.length; i++) {
-            if (player.hasPermission(TIER_PERMS[i])) return COIN_TIERS[i];
-        }
-        return COIN_BASE;
+        // O rank VIP do LuckPerms é a única fonte de bônus do AFK.
+        // A task soma VipBonus.getBonusCoins(player) ao valor retornado aqui.
+        // Premium 50+25=75 | Elite 50+50=100 | Eternal 50+75=125 | Suite 50+100=150.
+        // Sem VIP continua com 30 coins/minuto.
+        return VipBonus.getBonusCoins(player) > 0 ? 50 : COIN_BASE;
     }
 
     private void startFarmTask() {
@@ -146,7 +147,7 @@ public class AfkManager {
                 "SELECT value FROM settings WHERE key = 'afk_spawn'")) {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                String[] p = rs.getString("value").split(",");
+                String[] p = rs.getString("VALUE").split(",");
                 if (p.length >= 6) {
                     World w = Bukkit.getWorld(p[0]);
                     if (w != null) {

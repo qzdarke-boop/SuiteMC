@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * Abertura do baú (clique direito na entidade de interação) e gestão da contagem
- * de 5s ao fechar o menu (cancelada ao reabrir).
+ * de 3s ao fechar o menu (cancelada ao reabrir).
  */
 public class LootChestListener implements Listener {
 
@@ -55,6 +55,7 @@ public class LootChestListener implements Listener {
         cooldowns.put(player.getUniqueId(), now);
 
         plugin.getLootChestManager().cancelCountdown(chest);
+        chest.markOpened();
         if (chest.getLoc().getWorld() != null) {
             chest.getLoc().getWorld().playSound(
                     chest.getLoc().clone().add(0.5, 0, 0.5), Sound.BLOCK_CHEST_OPEN, 0.8f, 1.0f);
@@ -65,6 +66,7 @@ public class LootChestListener implements Listener {
     @EventHandler
     public void onOpen(InventoryOpenEvent event) {
         if (event.getInventory().getHolder() instanceof LootChest chest) {
+            chest.markOpened();
             plugin.getLootChestManager().cancelCountdown(chest);
         }
     }

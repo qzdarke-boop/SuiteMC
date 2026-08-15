@@ -63,7 +63,7 @@ public class LootChestManager {
     /** Watchdog: se um baú não terminar de "voar embora" nesse tempo, é removido à força. */
     private static final long LEAVING_TIMEOUT_MS = 8_000L;
     /** Se um baú pousado ficar este tempo sem ninguém abrir, ele voa embora sozinho (libera o local). */
-    private static final long IDLE_TIMEOUT_MS = 5 * 60_000L;
+    private static final long IDLE_TIMEOUT_MS = 4 * 60_000L;
 
     /** Texto explicativo exibido abaixo de todos os baús. */
     private static final String INFO_TEXT =
@@ -103,22 +103,25 @@ public class LootChestManager {
                         continue;
                     }
                     if (!c.isLanded()) {
-                        // Ainda caindo: se demorou muito além da queda normal, a task morreu.
+                        // Ainda caindo: se a animação travou, assenta o baú mesmo assim
+                        // (a arena é enorme — o meteoro pode falhar longe de qualquer player).
                         if (System.currentTimeMillis() - c.getSpawnedAtMs() > FALL_TIMEOUT_MS) {
                             plugin.getLogger().warning("[LootChest] Queda travada em "
                                     + c.getLoc().getBlockX() + "," + c.getLoc().getBlockY() + ","
-                                    + c.getLoc().getBlockZ() + " — limpando meteoro órfão.");
-                            abortFall(c);
+                                    + c.getLoc().getBlockZ() + " — assentando o baú sem a animação.");
+                            finishFallWithoutMeteor(c);
                         }
                         continue;
                     }
                     if (!isChunkLoaded(c.getLoc())) continue;
                     Entity e = Bukkit.getEntity(c.getBlockDisplayUuid());
                     if (e == null || !e.isValid()) { removeChest(c); continue; }
-                    // Baú ocioso: ninguém abriu por muito tempo -> voa embora e libera o local
-                    // pra novos spawns (senão ele ficaria ocupando a coordenada pra sempre).
-                    if (c.getInventory().getViewers().isEmpty()
-                            && System.currentTimeMillis() - c.getSpawnedAtMs() > IDLE_TIMEOUT_MS) {
+                    // Ninguém abriu em 4 min desde o pouso -> voa embora e libera o local.
+                    // Se alguém já abriu, vale só a contagem de 3s ao fechar (não este idle).
+                    if (!c.wasOpened()
+                            && c.getInventory().getViewers().isEmpty()
+                            && c.getLandedAtMs() > 0L
+                            && System.currentTimeMillis() - c.getLandedAtMs() > IDLE_TIMEOUT_MS) {
                         flyAway(c);
                     }
                 }
@@ -150,28 +153,28 @@ public class LootChestManager {
             return false;
         }
 
-        // Sem ninguém no mundo: não adianta soltar meteoro (ninguém veria e a queda
-        // cairia em chunk descarregado, virando display órfão preso no mapa).
-        if (w.getPlayers().isEmpty()) return false;
-
         List<Location> livres = freeCoords(rarity, w);
         if (livres.isEmpty()) return false;
 
         Location ground = livres.get(ThreadLocalRandom.current().nextInt(livres.size()));
 
-        // Pré-carrega o chunk do destino ANTES de iniciar a queda. Em coordenadas
-        // novas/distantes o chunk pode não estar gerado; se a geração acontecer no
-        // meio da animação, o lag estoura o watchdog e o baú nunca assenta.
+        // Pré-carrega e trava o chunk ANTES da queda. A arena é enorme: o baú precisa
+        // nascer mesmo sem ninguém perto pra ver o meteoro. Sem force-load o chunk
+        // descarrega, a entidade some e a queda congelava até alguém chegar.
         ensureChunkLoaded(ground);
-        // Trava o chunk carregado (force-load) enquanto o baú existir. Sem isso, ao
-        // se afastar (arena gigante) o chunk descarrega, as entidades não-persistentes
-        // somem e a queda "congela" até alguém chegar perto de novo.
         addChunkTicket(ground);
 
         LootChest chest = new LootChest(rarity, ground);
         active.add(chest); // reserva o local já no início (evita spawn duplo durante a queda)
 
-        animateMeteor(w, chest);
+        try {
+            animateMeteor(w, chest);
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[LootChest] Animação do meteoro falhou em "
+                    + ground.getBlockX() + "," + ground.getBlockY() + "," + ground.getBlockZ()
+                    + " — assentando o baú mesmo assim. Causa: " + ex);
+            finishFallWithoutMeteor(chest);
+        }
         return true;
     }
 
@@ -267,7 +270,8 @@ public class LootChestManager {
                 if (!(en instanceof BlockDisplay bd) || !bd.isValid()) {
                     if (!isChunkLoaded(chest.getLoc())) return;
                     cancel();
-                    abortFall(chest);
+                    // Meteoro sumiu (chunk/distância) — o baú ainda precisa aparecer.
+                    finishFallWithoutMeteor(chest);
                     return;
                 }
 
@@ -412,7 +416,22 @@ public class LootChestManager {
         }
     }
 
+    /**
+     * A queda do meteoro falhou/travou: remove o display do meteoro (se ainda
+     * existir) e assenta o baú no chão. Assim o loot aparece mesmo sem ninguém
+     * perto pra ver a animação.
+     */
+    private void finishFallWithoutMeteor(LootChest chest) {
+        if (chest == null || chest.isLanded() || chest.isLeaving()) return;
+        World w = chest.getLoc().getWorld();
+        if (w == null) { abortFall(chest); return; }
+        removeEntity(chest.getMeteorUuid(), chest.getLoc());
+        chest.setMeteorUuid(null);
+        settle(w, chest);
+    }
+
     private void settle(World w, LootChest chest) {
+        if (chest.isLanded() || chest.isLeaving()) return;
         Location base = chest.getLoc();
 
         // Garante o chunk carregado antes de spawnar (o baú pode assentar num chunk
@@ -620,7 +639,7 @@ public class LootChestManager {
     private void applyChest(BlockDisplay bd, float yaw, float scaleXZ, float scaleY, float bobY) {
         AxisAngle4f rot = new AxisAngle4f(yaw, 0f, 1f, 0f);
         Vector3f scaledCenter = new Vector3f(scaleXZ / 2f, 0f, scaleXZ / 2f);
-        Vector3f rotated = new Vector3f(scaledCenter);
+        Vector3f rotated = new Vector3f(scaledCenter.x, scaledCenter.y, scaledCenter.z);
         rot.transform(rotated);
         Vector3f translation = new Vector3f(-rotated.x, bobY, -rotated.z);
         bd.setTransformation(new Transformation(
@@ -631,7 +650,7 @@ public class LootChestManager {
     private void applyTumble(BlockDisplay bd, float angle, float scale) {
         AxisAngle4f rot = new AxisAngle4f(angle, 0.358f, 0.894f, 0.268f); // eixo já normalizado
         Vector3f c = new Vector3f(scale / 2f, scale / 2f, scale / 2f);
-        Vector3f rotated = new Vector3f(c);
+        Vector3f rotated = new Vector3f(c.x, c.y, c.z);
         rot.transform(rotated);
         Vector3f translation = new Vector3f(-rotated.x, -rotated.y, -rotated.z);
         bd.setTransformation(new Transformation(
@@ -986,12 +1005,14 @@ public class LootChestManager {
         }
     }
 
-    /** Mensagem global ao spawnar um baú. */
+    /** Mensagem global ao spawnar um baú — uma linha por baú, com X e Z em vermelho. */
     private void announceSpawn(LootChest chest) {
         LootRarity r = chest.getRarity();
+        Location loc = chest.getLoc();
         plugin.getServer().sendMessage(MM.deserialize(
                 "<#848c94>Um<reset> " + r.getHologramText()
-                        + " <#848c94>caiu no mapa! <#848c94>Encontre e saqueie antes que alguém pegue!"));
+                        + " <#848c94>caiu no mapa em <#FF0000>X: " + loc.getBlockX()
+                        + ", Z: " + loc.getBlockZ() + "<#848c94>!"));
     }
 
     private static Location center(Location blockLoc) {

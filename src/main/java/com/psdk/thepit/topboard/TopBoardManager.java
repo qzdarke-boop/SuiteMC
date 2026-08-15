@@ -52,14 +52,14 @@ public class TopBoardManager {
              PreparedStatement ps = conn.prepareStatement("SELECT * FROM top_boards");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                TopBoardType type = TopBoardType.fromId(rs.getString("type"));
+                TopBoardType type = TopBoardType.fromId(rs.getString("TYPE"));
                 if (type == null) continue;
-                World world = Bukkit.getWorld(rs.getString("world"));
+                World world = Bukkit.getWorld(rs.getString("WORLD"));
                 if (world == null) continue;
 
-                Location loc = new Location(world, rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"));
-                TopBoard board = new TopBoard(rs.getString("id"), type, loc);
-                String interactionUuid = rs.getString("interaction_uuid");
+                Location loc = new Location(world, rs.getDouble("X"), rs.getDouble("Y"), rs.getDouble("Z"));
+                TopBoard board = new TopBoard(rs.getString("ID"), type, loc);
+                String interactionUuid = rs.getString("INTERACTION_UUID");
                 if (interactionUuid != null && !interactionUuid.isBlank()) {
                     board.setInteractionUuid(UUID.fromString(interactionUuid));
                 }

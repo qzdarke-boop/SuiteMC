@@ -29,7 +29,7 @@ public class ColorManager {
                         ClanColor color = fromResultSet(rs);
                         colors.put(color.getName(), color);
                     } catch (Exception e) {
-                        plugin.getLogger().log(Level.WARNING, "Erro ao carregar cor de clan: " + rs.getString("name"), e);
+                        plugin.getLogger().log(Level.WARNING, "Erro ao carregar cor de clan: " + rs.getString("NAME"), e);
                     }
                 }
             }
@@ -42,27 +42,27 @@ public class ColorManager {
 
     private ClanColor fromResultSet(ResultSet rs) throws SQLException {
         ClanColor color = new ClanColor();
-        color.setName(rs.getString("name"));
-        color.setColorHex(rs.getString("color_hex"));
-        color.setDisplayName(rs.getString("display_name"));
+        color.setName(rs.getString("NAME"));
+        color.setColorHex(rs.getString("COLOR_HEX"));
+        color.setDisplayName(rs.getString("DISPLAY_NAME"));
 
-        String loreStr = rs.getString("lore");
+        String loreStr = rs.getString("LORE");
         if (loreStr != null && !loreStr.isEmpty()) {
             color.setLore(new ArrayList<>(List.of(loreStr.split("\n"))));
         }
 
-        String matStr = rs.getString("key_material");
+        String matStr = rs.getString("KEY_MATERIAL");
         color.setKeyMaterial(matStr != null ? org.bukkit.Material.matchMaterial(matStr) : org.bukkit.Material.TRIPWIRE_HOOK);
         
-        color.setKeyDisplayName(rs.getString("key_display_name"));
+        color.setKeyDisplayName(rs.getString("KEY_DISPLAY_NAME"));
         
-        String keyLoreStr = rs.getString("key_lore");
+        String keyLoreStr = rs.getString("KEY_LORE");
         if (keyLoreStr != null && !keyLoreStr.isEmpty()) {
             color.setKeyLore(new ArrayList<>(List.of(keyLoreStr.split("\n"))));
         }
 
-        color.setAnimationEnabled(rs.getInt("animation_enabled") == 1);
-        color.setAnimationStyle(rs.getString("animation_style"));
+        color.setAnimationEnabled(rs.getInt("ANIMATION_ENABLED") == 1);
+        color.setAnimationStyle(rs.getString("ANIMATION_STYLE"));
 
         return color;
     }
@@ -150,7 +150,9 @@ public class ColorManager {
     }
 
     public boolean activateColorForClan(int clanId, String colorName) {
-        if (!colors.containsKey(colorName)) return false;
+        // As cores padrão ficam nas listas estáticas do ClanCommand e não na tabela clan_colors.
+        // Antes elas nunca podiam ser ativadas no clan_activated_colors, quebrando o compartilhamento.
+        if (!colors.containsKey(colorName) && ClanColorKeyManager.findCommandColor(colorName) == null) return false;
 
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "INSERT OR REPLACE INTO clan_activated_colors (clan_id, color_name, activated_at) VALUES (?, ?, ?)")) {
@@ -185,7 +187,7 @@ public class ColorManager {
             ps.setInt(1, clanId);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                activated.add(rs.getString("color_name"));
+                activated.add(rs.getString("COLOR_NAME"));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar cores ativadas", e);
@@ -226,7 +228,7 @@ public class ColorManager {
             ps.setString(1, playerUUID.toString());
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                unlocked.add(rs.getString("color_name"));
+                unlocked.add(rs.getString("COLOR_NAME"));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar cores desbloqueadas", e);

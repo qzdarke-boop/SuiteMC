@@ -171,7 +171,7 @@ public class AdminAbuseScheduler {
                 .prepareStatement("SELECT value FROM settings WHERE key = ?")) {
             ps.setString(1, key);
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) return rs.getString("value");
+            if (rs.next()) return rs.getString("VALUE");
         } catch (Exception e) {
             plugin.getLogger().warning("[AdminAbuse] erro ao ler '" + key + "': " + e.getMessage());
         }

@@ -1,6 +1,7 @@
 package com.psdk.shop;
 
 import com.psdk.PSDK;
+import com.psdk.util.MenuInventoryGuard;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -55,7 +56,7 @@ public class ShopGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof ShopGUI)) return;
-        event.setCancelled(true);
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         if (event.getClickedInventory() != event.getInventory()) return;
 
@@ -130,7 +131,7 @@ public class ShopGUIListener implements Listener {
                     return;
                 }
                 if (slot == 50) {
-                    int maxPage = ShopGUI.maxPage(state.category, sm.getItems(state.category).size());
+                    int maxPage = ShopGUI.maxPage(sm, state.category);
                     if (state.page < maxPage) openCategory(player, sm, state.category, state.page + 1);
                     return;
                 }
@@ -175,7 +176,10 @@ public class ShopGUIListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof ShopGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder() instanceof ShopGUI
+                && MenuInventoryGuard.shouldCancelDrag(event)) {
+            event.setCancelled(true);
+        }
     }
 
     private void open(Player player, ShopState state, org.bukkit.inventory.Inventory inv) {
@@ -371,38 +375,14 @@ public class ShopGUIListener implements Listener {
     // ─────────────────────────────────────────────────────────────────────────
 
     private int getItemIndexForSlot(String category, int slot, int page) {
-        if (ShopGUI.isColumnArmor(category)) {
-            int total = plugin.getShopManager().getItems(category).size();
-            int varPerPiece = total / ShopManager.ARMOR_PIECES;
-            return armorIndex(slot, page, varPerPiece);
-        }
-        int[] slots = {
-            10, 11, 12, 13, 14, 15, 16,
-            19, 20, 21, 22, 23, 24, 25,
-            28, 29, 30, 31, 32, 33, 34,
-            37, 38, 39, 40, 41, 42, 43
-        };
-        for (int i = 0; i < slots.length; i++) {
-            if (slots[i] == slot) return (page * 28) + i;
+        java.util.List<ShopManager.ShopEntry> items = plugin.getShopManager().getItems(category);
+        for (int i = 0; i < items.size(); i++) {
+            ShopManager.ShopEntry entry = items.get(i);
+            if (entry.slot() == slot && entry.page() == page) {
+                return i;
+            }
         }
         return -1;
-    }
-
-    /**
-     * Mapeia um slot do layout das armaduras → índice na lista agrupada.
-     * Cada COLUNA é um set: linha 1=capacete, 2=peitoral, 3=calça, 4=bota.
-     * A coluna (offset 1..7) indica a variação; colunas à direita = melhores.
-     */
-    private static int armorIndex(int slot, int page, int varPerPiece) {
-        int guiRow = slot / 9;   // 1=capacete, 2=peitoral, 3=calça, 4=bota
-        int colOffset = slot % 9; // 1..7
-        if (guiRow < 1 || guiRow > ShopManager.ARMOR_PIECES) return -1;
-        if (colOffset < 1 || colOffset > ShopGUI.ARMOR_COLS_PER_PAGE) return -1;
-        int pieceIdx = guiRow - 1;       // 0=capacete .. 3=bota
-        int c = colOffset - 1;           // 0..6
-        int varIdx = page * ShopGUI.ARMOR_COLS_PER_PAGE + c;
-        if (varIdx >= varPerPiece) return -1;
-        return pieceIdx * varPerPiece + varIdx;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

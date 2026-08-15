@@ -59,8 +59,11 @@ public class HologramManager {
                 Entity intEntity = plugin.getServer().getEntity(UUID.fromString(intUUID));
 
                 if ((bdEntity instanceof BlockDisplay || bdEntity instanceof ItemDisplay)
-                        && intEntity instanceof Interaction
+                        && intEntity instanceof Interaction interaction
                         && bdEntity.isValid() && intEntity.isValid()) {
+                    // Algumas builds/reloads recriam a transformação visual com os valores padrão.
+                    // A fonte da verdade agora é a crate no banco: reaplica sempre ao boot.
+                    applySavedTransform(crate, (Display) bdEntity, interaction);
                     return;
                 }
                 if (bdEntity != null) bdEntity.remove();
@@ -130,7 +133,94 @@ public class HologramManager {
 
         crate.setBlockDisplayUUID(displayEntity.getUniqueId().toString());
         crate.setInteractionUUID(interaction.getUniqueId().toString());
+        applySavedTransform(crate, (Display) displayEntity, interaction);
         crateManager.saveCrate(crate);
+    }
+
+    /** Retorna a escala padrão do visual quando a crate ainda não possui uma escala salva. */
+    public float getEffectiveScale(Crate crate) {
+        if (crate.getDisplayScale() > 0.0f) return crate.getDisplayScale();
+        if (crate.getVisual() == Crate.Visual.CUSTOM) return 2.5f;
+        return crate.getVisual() == Crate.Visual.BAU ? 2.0f : 3.0f;
+    }
+
+    /**
+     * Reaplica rotação/escala persistidas às entidades atuais da crate.
+     * Retorna false se o Display/Interaction ainda não estiverem carregados.
+     */
+    public boolean applySavedTransform(Crate crate) {
+        if (crate == null || crate.getLocal() == null || crate.getLocal().getWorld() == null) return false;
+        if (!crate.getLocal().getChunk().isLoaded()) crate.getLocal().getChunk().load();
+        try {
+            Entity d = crate.getBlockDisplayUUID() == null || crate.getBlockDisplayUUID().isBlank()
+                    ? null : plugin.getServer().getEntity(UUID.fromString(crate.getBlockDisplayUUID()));
+            Entity i = crate.getInteractionUUID() == null || crate.getInteractionUUID().isBlank()
+                    ? null : plugin.getServer().getEntity(UUID.fromString(crate.getInteractionUUID()));
+            if (!(d instanceof Display display) || !(i instanceof Interaction interaction)) return false;
+            applyTransform(crate, display, interaction, crate.getRotationY());
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private void applySavedTransform(Crate crate, Display display, Interaction interaction) {
+        applyTransform(crate, display, interaction, crate.getRotationY());
+    }
+
+    /**
+     * Rotaciona mantendo o centro visual X/Z fixo. BlockDisplay usa a origem em um
+     * canto do bloco; sem compensar o pivô ele "orbita" ao redor do canto em vez de
+     * girar parado. A translação abaixo compensa esse pivô em cada frame.
+     */
+    private void applyTransform(Crate crate, Display display, Interaction interaction, float angle) {
+        float scale = Math.max(0.10f, Math.min(10.0f, getEffectiveScale(crate)));
+        Transformation current = display.getTransformation();
+
+        AxisAngle4f targetRotation = new AxisAngle4f(
+                (float) Math.toRadians(angle), 0f, 1f, 0f);
+        AxisAngle4f identityRotation = new AxisAngle4f(0f, 0f, 0f, 1f);
+        Vector3f currentTranslation = current.getTranslation();
+        // Não usa o copy-constructor Vector3f(Vector3f): algumas builds do Paper 1.21.11
+        // expõem uma versão do JOML onde esse descritor não existe em runtime.
+        Vector3f translation = new Vector3f(currentTranslation.x, currentTranslation.y, currentTranslation.z);
+
+        if (display instanceof BlockDisplay && crate.getLocal() != null) {
+            // Migra a âncora horizontal para o centro real da crate sem alterar o Y
+            // (o /caixa mover cima/baixo continua funcionando).
+            Location currentLoc = display.getLocation();
+            double centerX = crate.getLocal().getX() + 0.5;
+            double centerZ = crate.getLocal().getZ() + 0.5;
+            if (Math.abs(currentLoc.getX() - centerX) > 0.0001
+                    || Math.abs(currentLoc.getZ() - centerZ) > 0.0001) {
+                currentLoc.setX(centerX);
+                currentLoc.setZ(centerZ);
+                display.teleport(currentLoc);
+            }
+
+            // Centro local do bloco após escala = (scale/2, scale/2) em X/Z.
+            // Compensamos R * centro para que o centro mundial não se mova ao girar.
+            float half = scale * 0.5f;
+            double rad = Math.toRadians(angle);
+            float cos = (float) Math.cos(rad);
+            float sin = (float) Math.sin(rad);
+            float rotatedX = cos * half + sin * half;
+            float rotatedZ = -sin * half + cos * half;
+            translation.set(-rotatedX, current.getTranslation().y, -rotatedZ);
+        } else {
+            // ItemDisplay já usa uma origem central apropriada para girar no lugar.
+            translation.set(0f, current.getTranslation().y, 0f);
+        }
+
+        display.setTransformation(new Transformation(
+                translation,
+                targetRotation,
+                new Vector3f(scale, scale, scale),
+                identityRotation
+        ));
+
+        interaction.setInteractionWidth(scale);
+        interaction.setInteractionHeight(scale);
     }
 
     public void despawnHologram(Crate crate) {

@@ -1,6 +1,7 @@
 package com.psdk.adminabuse;
 
 import com.psdk.PSDK;
+import com.psdk.util.MenuInventoryGuard;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -23,7 +24,7 @@ public class AdminAbuseGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof AdminAbuseGUI)) return;
-        event.setCancelled(true);
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
 
         Inventory clicked = event.getClickedInventory();
@@ -114,6 +115,9 @@ public class AdminAbuseGUIListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof AdminAbuseGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder() instanceof AdminAbuseGUI
+                && MenuInventoryGuard.shouldCancelDrag(event)) {
+            event.setCancelled(true);
+        }
     }
 }

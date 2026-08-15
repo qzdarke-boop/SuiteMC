@@ -69,7 +69,7 @@ public class MarriageManager {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     remarryAvailableAt.put(
-                            UUID.fromString(rs.getString("player_uuid")),
+                            UUID.fromString(rs.getString("PLAYER_UUID")),
                             rs.getLong("available_at"));
                 }
             }
@@ -137,8 +137,8 @@ public class MarriageManager {
              PreparedStatement ps = conn.prepareStatement("SELECT uuid1, uuid2 FROM marriages");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                UUID u1 = UUID.fromString(rs.getString("uuid1"));
-                UUID u2 = UUID.fromString(rs.getString("uuid2"));
+                UUID u1 = UUID.fromString(rs.getString("UUID1"));
+                UUID u2 = UUID.fromString(rs.getString("UUID2"));
                 marriages.put(u1, u2);
                 marriages.put(u2, u1);
             }

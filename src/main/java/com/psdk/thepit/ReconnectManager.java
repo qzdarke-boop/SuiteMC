@@ -81,9 +81,9 @@ public class ReconnectManager {
                 ps.setString(1, id.toString());
                 ResultSet rs = ps.executeQuery();
                 if (rs.next()) {
-                    saved = new Saved(rs.getString("world"), rs.getDouble("x"), rs.getDouble("y"),
-                            rs.getDouble("z"), rs.getFloat("yaw"), rs.getFloat("pitch"),
-                            rs.getInt("in_pvp") == 1);
+                    saved = new Saved(rs.getString("WORLD"), rs.getDouble("X"), rs.getDouble("Y"),
+                            rs.getDouble("Z"), rs.getFloat("yaw"), rs.getFloat("pitch"),
+                            rs.getInt("IN_PVP") == 1);
                 }
             }
             clear(id);

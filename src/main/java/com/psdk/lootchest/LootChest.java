@@ -46,6 +46,10 @@ public class LootChest implements InventoryHolder {
     private final long spawnedAtMs = System.currentTimeMillis();
     /** True após o impacto/settle (baú já no chão). */
     private boolean landed = false;
+    /** Momento em que o baú pousou — o idle de 4 min conta daqui, não do início da queda. */
+    private long landedAtMs = 0L;
+    /** True depois que alguém abriu o inventário. Aí o idle de 4 min não vale mais (só a contagem de 3s). */
+    private boolean opened = false;
 
     private BukkitTask spinTask;
     private BukkitTask countdownTask;
@@ -96,7 +100,14 @@ public class LootChest implements InventoryHolder {
     public long getSpawnedAtMs() { return spawnedAtMs; }
 
     public boolean isLanded() { return landed; }
-    public void setLanded(boolean landed) { this.landed = landed; }
+    public void setLanded(boolean landed) {
+        this.landed = landed;
+        if (landed && this.landedAtMs == 0L) this.landedAtMs = System.currentTimeMillis();
+    }
+    public long getLandedAtMs() { return landedAtMs; }
+
+    public boolean wasOpened() { return opened; }
+    public void markOpened() { this.opened = true; }
 
     public BukkitTask getSpinTask() { return spinTask; }
     public void setSpinTask(BukkitTask t) { this.spinTask = t; }

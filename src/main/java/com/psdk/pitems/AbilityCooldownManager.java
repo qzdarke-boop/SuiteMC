@@ -207,7 +207,7 @@ public class AbilityCooldownManager {
                 ps.setString(1, id.toString());
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
-                    out.put(rs.getString("ability"), rs.getLong("expire_at"));
+                    out.put(rs.getString("ABILITY"), rs.getLong("expire_at"));
                 }
             }
         } catch (SQLException e) {

@@ -146,7 +146,7 @@ public class CombatInventorySaveManager {
         try (PreparedStatement ps = conn.prepareStatement("PRAGMA table_info(" + table + ")")) {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    if (column.equalsIgnoreCase(rs.getString("name"))) return true;
+                    if (column.equalsIgnoreCase(rs.getString("NAME"))) return true;
                 }
             }
         }
@@ -205,10 +205,10 @@ public class CombatInventorySaveManager {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return Optional.of(new BackupInfo(
-                            rs.getString("session_id"),
-                            rs.getString("name"),
+                            rs.getString("SESSION_ID"),
+                            rs.getString("NAME"),
                             rs.getLong("saved_at"),
-                            rs.getInt("in_combat") == 1));
+                            rs.getInt("IN_COMBAT") == 1));
                 }
             }
         } catch (SQLException e) {
@@ -244,7 +244,8 @@ public class CombatInventorySaveManager {
         for (int i = startIndex; i < end; i++) {
             Player player = players.get(i);
             if (player.isOnline()) {
-                saveSync(player);
+                // Captura o inventário na main thread, mas grava SQLite async.
+                scheduleSave(player);
             }
         }
         if (end < players.size()) {
@@ -376,21 +377,33 @@ public class CombatInventorySaveManager {
     }
 
     private void saveSnapshot(String sessionId, UUID uuid, String name, String data, boolean inCombat) {
-        try (Connection conn = plugin.getDatabaseManager().newConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "INSERT OR REPLACE INTO player_combat_inventory_backups "
-                             + "(session_id, player_uuid, name, inventory_data, saved_at, in_combat) "
-                             + "VALUES (?, ?, ?, ?, ?, ?)")) {
-            ps.setString(1, sessionId);
-            ps.setString(2, uuid.toString());
-            ps.setString(3, name);
-            ps.setString(4, data);
-            ps.setLong(5, System.currentTimeMillis());
-            ps.setInt(6, inCombat ? 1 : 0);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "[CombatSave] Erro ao salvar backup de " + name, e);
+        SQLException last = null;
+        for (int attempt = 1; attempt <= 6; attempt++) {
+            try (Connection conn = plugin.getDatabaseManager().newConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "INSERT OR REPLACE INTO player_combat_inventory_backups "
+                                 + "(session_id, player_uuid, name, inventory_data, saved_at, in_combat) "
+                                 + "VALUES (?, ?, ?, ?, ?, ?)")) {
+                ps.setString(1, sessionId);
+                ps.setString(2, uuid.toString());
+                ps.setString(3, name);
+                ps.setString(4, data);
+                ps.setLong(5, System.currentTimeMillis());
+                ps.setInt(6, inCombat ? 1 : 0);
+                ps.executeUpdate();
+                return;
+            } catch (SQLException e) {
+                last = e;
+                String msg = e.getMessage();
+                boolean busy = e.getErrorCode() == 5 || e.getErrorCode() == 6
+                        || (msg != null && (msg.contains("SQLITE_BUSY") || msg.contains("SQLITE_LOCKED")
+                        || msg.toLowerCase(java.util.Locale.ROOT).contains("database is locked")));
+                if (!busy || attempt == 6) break;
+                try { Thread.sleep(75L * attempt); }
+                catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
+            }
         }
+        plugin.getLogger().log(Level.SEVERE, "[CombatSave] Erro ao salvar backup de " + name, last);
     }
 
     private PendingBackup loadLatestRestorableSnapshot(UUID uuid) {
@@ -406,7 +419,7 @@ public class CombatInventorySaveManager {
             ps.setLong(3, minSavedAt);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new PendingBackup(rs.getString("session_id"), rs.getString("inventory_data"));
+                    return new PendingBackup(rs.getString("SESSION_ID"), rs.getString("INVENTORY_DATA"));
                 }
             }
         } catch (SQLException e) {
@@ -423,7 +436,7 @@ public class CombatInventorySaveManager {
                     "SELECT DISTINCT session_id FROM player_combat_inventory_backups WHERE saved_at < ?")) {
                 ps.setLong(1, cutoff);
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) affected.add(rs.getString("session_id"));
+                    while (rs.next()) affected.add(rs.getString("SESSION_ID"));
                 }
             }
             try (PreparedStatement ps = conn.prepareStatement(
@@ -473,7 +486,7 @@ public class CombatInventorySaveManager {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    sessions.add(rs.getString("session_id"));
+                    sessions.add(rs.getString("SESSION_ID"));
                 }
             }
         } catch (SQLException e) {
@@ -592,7 +605,7 @@ public class CombatInventorySaveManager {
             ps.setString(1, SETTING_CLEAN_SHUTDOWN);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return "1".equals(rs.getString("value"));
+                    return "1".equals(rs.getString("VALUE"));
                 }
             }
         } catch (SQLException e) {

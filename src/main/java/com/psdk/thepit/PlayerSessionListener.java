@@ -129,14 +129,14 @@ public class PlayerSessionListener implements Listener {
     public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
 
-        Location deathSpawn = plugin.getDeathSpawnLocation();
-        if (deathSpawn != null) {
-            event.setRespawnLocation(deathSpawn);
+        Location spawnLoc = plugin.getSpawnLocation();
+        if (spawnLoc != null) {
+            event.setRespawnLocation(spawnLoc);
+            // Evita ficar caindo do vazio se a arena não tiver carregada/bedrock quebrado
+            player.setFallDistance(0f);
         } else {
-            Location spawn = plugin.getSpawnLocation();
-            if (spawn != null) {
-                event.setRespawnLocation(spawn);
-            }
+            // Fallback de seguranca absoluto
+            event.setRespawnLocation(player.getWorld().getSpawnLocation());
         }
 
         new BukkitRunnable() {

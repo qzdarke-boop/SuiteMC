@@ -253,7 +253,7 @@ public class BossManager implements Listener {
                 "SELECT value FROM settings WHERE key = ?")) {
             ps.setString(1, key);
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) return Integer.parseInt(rs.getString("value").trim());
+            if (rs.next()) return Integer.parseInt(rs.getString("VALUE").trim());
         } catch (Exception e) {
             plugin.getLogger().warning("[Boss] erro ao carregar " + key + ": " + e.getMessage());
         }
@@ -266,7 +266,7 @@ public class BossManager implements Listener {
             ps.setString(1, key);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                String[] p = rs.getString("value").split(",");
+                String[] p = rs.getString("VALUE").split(",");
                 if (p.length >= 6) {
                     World w = plugin.getServer().getWorld(p[0]);
                     if (w != null) return new Location(w,

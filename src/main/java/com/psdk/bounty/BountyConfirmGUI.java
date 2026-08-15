@@ -1,8 +1,5 @@
 package com.psdk.bounty;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
@@ -14,12 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** GUI de confirmação ao adicionar recompensa (cabeça do alvo + confirmar/cancelar). */
+/** GUI de confirmação sem Adventure direto. */
 public class BountyConfirmGUI implements InventoryHolder {
 
-    private static final MiniMessage mm = MiniMessage.miniMessage();
-    public static final Component TITLE = mm.deserialize("<#a4a4a4>Confirmar recompensa?");
-
+    public static final String TITLE = "§7Confirmar recompensa?";
     static final int CANCEL_SLOT = 11;
     static final int HEAD_SLOT = 13;
     static final int CONFIRM_SLOT = 15;
@@ -40,9 +35,9 @@ public class BountyConfirmGUI implements InventoryHolder {
     }
 
     private void build() {
-        inventory.setItem(CANCEL_SLOT, pane(Material.RED_STAINED_GLASS_PANE, "<#FF5555>Cancelar"));
+        inventory.setItem(CANCEL_SLOT, pane(Material.RED_STAINED_GLASS_PANE, BountyText.color("#FF5555", "Cancelar")));
         inventory.setItem(HEAD_SLOT, buildHead());
-        inventory.setItem(CONFIRM_SLOT, pane(Material.GREEN_STAINED_GLASS_PANE, "<#10fc46>Confirmar"));
+        inventory.setItem(CONFIRM_SLOT, pane(Material.GREEN_STAINED_GLASS_PANE, BountyText.color("#10fc46", "Confirmar")));
     }
 
     private ItemStack buildHead() {
@@ -51,18 +46,18 @@ public class BountyConfirmGUI implements InventoryHolder {
         if (meta == null) return head;
 
         double novo = currentBounty + amountToAdd;
-        List<Component> lore = new ArrayList<>();
-        lore.add(line("<#a4a4a4>Dynamic"));
-        lore.add(Component.empty());
-        lore.add(line("<#efa600>Recompensa atual:"));
-        lore.add(line("<#10fc46>" + BountyManager.fmt(currentBounty)));
-        lore.add(Component.empty());
-        lore.add(line("<#efa600>Você vai adicionar:"));
-        lore.add(line("<#10fc46>" + BountyManager.fmt(amountToAdd)));
-        lore.add(Component.empty());
-        lore.add(line("<#efa600>Nova recompensa:"));
-        lore.add(line("<#10fc46>" + BountyManager.fmt(novo)));
-        meta.lore(lore);
+        List<String> lore = new ArrayList<>();
+        lore.add(BountyText.color("#a4a4a4", targetName));
+        lore.add("");
+        lore.add(BountyText.color("#efa600", "Recompensa atual:"));
+        lore.add(BountyText.color("#10fc46", BountyManager.fmt(currentBounty)));
+        lore.add("");
+        lore.add(BountyText.color("#efa600", "Você vai adicionar:"));
+        lore.add(BountyText.color("#10fc46", BountyManager.fmt(amountToAdd)));
+        lore.add("");
+        lore.add(BountyText.color("#efa600", "Nova recompensa:"));
+        lore.add(BountyText.color("#10fc46", BountyManager.fmt(novo)));
+        meta.setLore(lore);
         head.setItemMeta(meta);
         return head;
     }
@@ -71,14 +66,10 @@ public class BountyConfirmGUI implements InventoryHolder {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(line(name));
+            meta.setDisplayName(name);
             item.setItemMeta(meta);
         }
         return item;
-    }
-
-    private static Component line(String mini) {
-        return mm.deserialize(mini).decoration(TextDecoration.ITALIC, false);
     }
 
     public UUID getTarget() { return target; }

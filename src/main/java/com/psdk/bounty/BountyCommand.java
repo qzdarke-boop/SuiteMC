@@ -1,7 +1,6 @@
 package com.psdk.bounty;
 
 import com.psdk.PSDK;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -13,15 +12,10 @@ import org.bukkit.entity.Player;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * {@code /bounty} abre a GUI de recompensas (maior → menor).
- * {@code /bounty add <jogador> <quantia>} abre a confirmação para colocar recompensa.
- */
+/** /bounty e /bounty add sem dependência direta de Adventure/MiniMessage. */
 public class BountyCommand implements CommandExecutor, TabCompleter {
 
-    private static final MiniMessage mm = MiniMessage.miniMessage();
     private static final double MIN_AMOUNT = 1;
-
     private final PSDK plugin;
 
     public BountyCommand(PSDK plugin) {
@@ -31,7 +25,7 @@ public class BountyCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores podem usar este comando."));
+            sender.sendMessage(BountyText.color("#FF0000", "Apenas jogadores podem usar este comando."));
             return true;
         }
 
@@ -45,52 +39,54 @@ public class BountyCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        player.sendMessage(mm.deserialize("<#fcc850>Uso: <#a4a4a4>/bounty <#fcc850>ou <#a4a4a4>/bounty add <jogador> <quantia>"));
+        player.sendMessage(BountyText.color("#fcc850", "Uso: ") + BountyText.color("#a4a4a4", "/bounty ")
+                + BountyText.color("#fcc850", "ou ") + BountyText.color("#a4a4a4", "/bounty add <jogador> <quantia>"));
         return true;
     }
 
     private void openList(Player player) {
-        BountyGUI gui = new BountyGUI(plugin.getBountyManager().getSortedDescending(), 0);
+        BountyGUI gui = new BountyGUI(plugin.getBountyManager().getSortedDescending(), 0, BountyGUI.SortMode.RECENT);
         player.openInventory(gui.getInventory());
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
     }
 
     private void handleAdd(Player player, String[] args) {
         if (args.length < 3) {
-            player.sendMessage(mm.deserialize("<#fcc850>Uso: /bounty add <jogador> <quantia>"));
+            player.sendMessage(BountyText.color("#fcc850", "Uso: /bounty add <jogador> <quantia>"));
             return;
         }
 
         String targetName = args[1];
-
         double amount;
         try {
             amount = Double.parseDouble(args[2].replace(",", "."));
         } catch (NumberFormatException e) {
-            player.sendMessage(mm.deserialize("<#FF0000>Quantia inválida!"));
+            player.sendMessage(BountyText.color("#FF0000", "Quantia inválida!"));
             return;
         }
+
         if (!Double.isFinite(amount) || amount < MIN_AMOUNT) {
-            player.sendMessage(mm.deserialize("<#FF0000>A quantia mínima de recompensa é <#fcc850>"
-                    + BountyManager.fmt(MIN_AMOUNT) + "<#FF0000>!"));
+            player.sendMessage(BountyText.color("#FF0000", "A quantia mínima de recompensa é ")
+                    + BountyText.color("#fcc850", BountyManager.fmt(MIN_AMOUNT)) + BountyText.color("#FF0000", "!"));
             return;
         }
 
         BountyManager.ResolvedPlayer target = plugin.getBountyManager().resolveByName(targetName);
         if (target == null) {
-            player.sendMessage(mm.deserialize("<#FF0000>Jogador não encontrado."));
+            player.sendMessage(BountyText.color("#FF0000", "Jogador não encontrado."));
             return;
         }
 
         if (target.uuid().equals(player.getUniqueId())) {
-            player.sendMessage(mm.deserialize("<#FF0000>É impossível colocar uma recompensa em você mesmo, cê?"));
+            player.sendMessage(BountyText.color("#FF0000", "É impossível colocar uma recompensa em você mesmo."));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
 
         if (!plugin.getEconomyManager().hasCoins(player.getUniqueId(), amount)) {
-            player.sendMessage(mm.deserialize("<#FF0000>Você não tem <#fcc850>" + BountyManager.fmt(amount)
-                    + " <#FF0000>em coins para essa recompensa!"));
+            player.sendMessage(BountyText.color("#FF0000", "Você não tem ")
+                    + BountyText.color("#fcc850", BountyManager.fmt(amount))
+                    + BountyText.color("#FF0000", " em coins para essa recompensa!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }

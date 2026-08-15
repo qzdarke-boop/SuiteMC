@@ -1,0 +1,46 @@
+# O corpo das death-messages (ícone, jogador, killer e texto) é vermelho.
+# O %luckperms_prefix% mantém exatamente as cores/estilos definidos no LuckPerms.
+# A formatação do prefixo é isolada e nunca vaza para o nick ou para a mensagem.
+SETTINGS:
+  RADIUS: true
+  CHUNKS: 5
+
+MESSAGES:
+  ENABLED: true
+  PREFIX: "☠ "
+  BLOCK-EXPLOSION: "%luckperms_prefix% {player} ꜰᴏɪ ᴇxᴘʟᴏᴅɪᴅᴏ ᴇᴍ ᴘᴇᴅᴀᴄᴏѕ"
+  CONTACT: "%luckperms_prefix% {player} ꜰᴏɪ ᴇѕᴘᴇᴛᴀᴅᴏ ᴀᴛᴇ ᴀ ᴍᴏʀᴛᴇ"
+  DROWNING:
+    NORMAL: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ ᴀꜰᴏɢᴀᴅᴏ"
+    PVP: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ ᴀꜰᴏɢᴀᴅᴏ ᴀᴏ ᴛᴇɴᴛᴀʀ ꜰᴜɢɪʀ ᴅᴇ {killer}"
+  ENTITY-ATTACK: "%luckperms_prefix% {player} ꜰᴏɪ ᴍᴏʀᴛᴏ ᴘᴏʀ {killer}"
+  FALL:
+    NORMAL: "%luckperms_prefix% {player} ʙᴀᴛᴇᴜ ɴᴏ ᴄʜᴀᴏ ᴄᴏᴍ ᴍᴜɪᴛᴀ ꜰᴏʀᴄᴀ"
+    PVP: "%luckperms_prefix% {player} ꜰᴏɪ ᴊᴏɢᴀᴅᴏ ᴘᴀʀᴀ ᴀ ᴍᴏʀᴛᴇ ᴘᴏʀ {killer}"
+  FALLING-BLOCK: "%luckperms_prefix% {player} ꜰᴏɪ ᴇѕᴍᴀɢᴀᴅᴏ ᴘᴏʀ ᴜᴍ ʙʟᴏᴄᴏ"
+  FIRE:
+    NORMAL: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ ᴇᴍ ᴄʜᴀᴍᴀѕ"
+    PVP: "%luckperms_prefix% {player} ᴇɴᴛʀᴏᴜ ɴᴏ ꜰᴏɢᴏ ᴇɴǫᴜᴀɴᴛᴏ ʟᴜᴛᴀᴠᴀ ᴄᴏᴍ {killer}"
+  FIRE-TICK:
+    NORMAL: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ ǫᴜᴇɪᴍᴀᴅᴏ"
+    PVP: "%luckperms_prefix% {player} ꜰᴏɪ ᴛᴏѕᴛᴀᴅᴏ ᴇɴǫᴜᴀɴᴛᴏ ʟᴜᴛᴀᴠᴀ ᴄᴏᴍ {killer}"
+  LAVA:
+    NORMAL: "%luckperms_prefix% {player} ᴛᴇɴᴛᴏᴜ ɴᴀᴅᴀʀ ɴᴀ ʟᴀᴠᴀ"
+    PVP: "%luckperms_prefix% {player} ᴛᴇɴᴛᴏᴜ ɴᴀᴅᴀʀ ɴᴀ ʟᴀᴠᴀ ᴀᴏ ꜰᴜɢɪʀ ᴅᴇ {killer}"
+  LIGHTNING: "%luckperms_prefix% {player} ꜰᴏɪ ᴀᴛɪɴɢɪᴅᴏ ᴘᴏʀ ᴜᴍ ʀᴀɪᴏ"
+  POISON: "%luckperms_prefix% {player} ꜰᴏɪ ᴇɴᴠᴇɴᴇɴᴀᴅᴏ"
+  PROJECTILE:
+    NORMAL: "%luckperms_prefix% {player} ʟᴇᴠᴏᴜ ᴜᴍ ᴛɪʀᴏ"
+    PVP: "%luckperms_prefix% {player} ʟᴇᴠᴏᴜ ᴜᴍ ᴛɪʀᴏ ᴅᴇ {killer}"
+  STARVATION: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ ᴅᴇ ꜰᴏᴍᴇ"
+  SUFFOCATION: "%luckperms_prefix% {player} ѕᴜꜰᴏᴄᴏᴜ ᴇᴍ ᴜᴍᴀ ᴘᴀʀᴇᴅᴇ"
+  SUICIDE: "%luckperms_prefix% {player} ᴛɪʀᴏᴜ ᴀ ᴘʀᴏᴘʀɪᴀ ᴠɪᴅᴀ"
+  THORNS: "%luckperms_prefix% {player} ѕᴇ ᴍᴀᴛᴏᴜ ᴀᴏ ᴛᴇɴᴛᴀʀ ᴍᴀᴛᴀʀ ᴀʟɢᴜᴇᴍ"
+  VOID:
+    NORMAL: "%luckperms_prefix% {player} ᴄᴀɪᴜ ꜰᴏʀᴀ ᴅᴏ ᴍᴜɴᴅᴏ"
+    PVP: "%luckperms_prefix% {player} ꜰᴏɪ ᴊᴏɢᴀᴅᴏ ɴᴏ ᴠᴏɪᴅ ᴘᴏʀ {killer}"
+  WITHER: "%luckperms_prefix% {player} ᴀᴅᴏᴇᴄᴇᴜ ᴀᴛᴇ ᴀ ᴍᴏʀᴛᴇ"
+  ENTITY-EXPLOSION:
+    NORMAL: "%luckperms_prefix% {player} ꜰᴏɪ ᴇxᴘʟᴏᴅɪᴅᴏ"
+    PVP: "%luckperms_prefix% {player} ꜰᴏɪ ᴇxᴘʟᴏᴅɪᴅᴏ ᴘᴏʀ {killer}"
+  DEFAULT: "%luckperms_prefix% {player} ᴍᴏʀʀᴇᴜ"

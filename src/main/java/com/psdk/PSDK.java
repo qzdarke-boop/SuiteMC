@@ -7,7 +7,8 @@ import com.psdk.database.DatabaseManager;
 import com.psdk.economy.EconomyManager;
 import com.psdk.economy.CoinsCommand;
 import com.psdk.economy.TokensCommand;
-import com.psdk.economy.EcoCommand;
+import com.psdk.economy.CoinManagerCommand;
+import com.psdk.economy.TokenManagerCommand;
 // crates
 import com.psdk.crates.CrateManager;
 import com.psdk.crates.KeyManager;
@@ -19,7 +20,7 @@ import com.psdk.crates.HologramInteractListener;
 import com.psdk.crates.KeyActivateListener;
 import com.psdk.crates.CaixaCommand;
 import com.psdk.crates.CaixasCommand;
-import com.psdk.crates.SetCratesCommand;
+import com.psdk.crates.SetCrateCommand;
 import com.psdk.crates.CratesExpansion;
 // thepit
 import com.psdk.thepit.ArenaManager;
@@ -28,6 +29,7 @@ import com.psdk.thepit.LevelManager;
 import com.psdk.thepit.KitManager;
 import com.psdk.thepit.KitLootManager;
 import com.psdk.thepit.CombatManager;
+import com.psdk.thepit.DeathMessageManager;
 import com.psdk.thepit.CombatInventorySaveManager;
 import com.psdk.thepit.ArenaWandListener;
 import com.psdk.thepit.BlockMineListener;
@@ -38,7 +40,6 @@ import com.psdk.thepit.PlayerSessionListener;
 import com.psdk.thepit.ArenaCommand;
 import com.psdk.thepit.KillsCommand;
 import com.psdk.thepit.SetSpawnCommand;
-import com.psdk.thepit.SetDeathCommand;
 import com.psdk.thepit.SpawnCommand;
 import com.psdk.thepit.StatsCommand;
 import com.psdk.thepit.ThePitCommand;
@@ -58,8 +59,8 @@ import com.psdk.shop.ShopCommand;
 // colina
 import com.psdk.colina.ColinaManager;
 import com.psdk.colina.DonoColinaCommand;
-import com.psdk.colina.RemoverColinaCommand;
-import com.psdk.colina.SetarColinaCommand;
+import com.psdk.colina.RemoveColinaCommand;
+import com.psdk.colina.SetColinaCommand;
 // afk
 import com.psdk.afk.AfkManager;
 import com.psdk.afk.AfkCommand;
@@ -79,10 +80,9 @@ import com.psdk.lixeiro.LixeiroCommand;
 // util
 import com.psdk.util.WandUtils;
 import com.psdk.util.EnderChestCommand;
-import com.psdk.util.EcSeeCommand;
 import com.psdk.util.RedstoneDisableListener;
 // social
-import com.psdk.social.SociasCommand;
+import com.psdk.social.SociaisCommand;
 import com.psdk.social.DiscordCommand;
 import com.psdk.social.marriage.MarriageManager;
 import com.psdk.social.marriage.MarriageCommand;
@@ -108,11 +108,6 @@ import com.psdk.clan.ColorPacketManager;
 import com.psdk.clan.ClanAdminCommand;
 import com.psdk.clan.ClanColorActivateListener;
 // staff
-import com.psdk.staff.StaffManager;
-import com.psdk.staff.StaffCommand;
-import com.psdk.staff.StaffCommandLogListener;
-import com.psdk.staff.StaffHudCommand;
-import com.psdk.staff.NetworkTrafficMonitor;
 // tops
 import com.psdk.thepit.BlockStatsListener;
 import com.psdk.thepit.ResetKillsCommand;
@@ -155,6 +150,7 @@ public final class PSDK extends JavaPlugin {
     private ArenaManager arenaManager;
     private KitManager kitManager;
     private CombatManager combatManager;
+    private DeathMessageManager deathMessageManager;
     private CombatInventorySaveManager combatInventorySaveManager;
     private RegionManager regionManager;
     private com.psdk.cage.CageManager cageManager;
@@ -171,7 +167,6 @@ public final class PSDK extends JavaPlugin {
     private ClanColorManager clanColorManager;
     private com.psdk.clan.ClanTopQueryService clanTopQueryService;
     private ColorPacketManager colorPacketManager;
-    private StaffManager staffManager;
     private LootChestManager lootChestManager;
     private LixeiroManager lixeiroManager;
     private com.psdk.boss.BossManager bossManager;
@@ -186,15 +181,19 @@ public final class PSDK extends JavaPlugin {
     private TopStatsTracker topStatsTracker;
     private TopQueryService topQueryService;
     private TopBoardManager topBoardManager;
+    private com.psdk.config.ConfigManager configManager;
     private Location cratesSpawn;
     private Location spawnLocation;
-    private Location deathSpawnLocation;
 
     @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
 
+        PSDKItems.init();
+
+        configManager = new com.psdk.config.ConfigManager(this);
+        configManager.carregarConfigs();
 
         databaseManager = new DatabaseManager(this);
         if (!databaseManager.initialize()) {
@@ -212,7 +211,6 @@ public final class PSDK extends JavaPlugin {
         setupEconomy();
 
         WandUtils.init(this);
-        PSDKItems.init();
 
         crateManager = new CrateManager(this);
         crateManager.loadAll();
@@ -229,6 +227,7 @@ public final class PSDK extends JavaPlugin {
         arenaManager = new ArenaManager(this);
         kitManager = new KitManager(this);
         combatManager = new CombatManager(this);
+        deathMessageManager = new DeathMessageManager(this);
         combatInventorySaveManager = new CombatInventorySaveManager(this);
         regionManager = new RegionManager(this);
         shopManager = new ShopManager();
@@ -241,7 +240,6 @@ public final class PSDK extends JavaPlugin {
         arenaManager.loadArena();
         loadCratesSpawn();
         loadSpawnLocation();
-        loadDeathSpawnLocation();
 
         // Jaula (item especial): recupera blocos deixados por crash/reload antes de operar.
         cageManager = new com.psdk.cage.CageManager(this);
@@ -263,7 +261,6 @@ public final class PSDK extends JavaPlugin {
         colorManager.loadAll();
         clanColorManager = new ClanColorManager();
         colorPacketManager = new ColorPacketManager(this);
-        staffManager = new StaffManager(this);
 
         lootChestManager = new LootChestManager(this);
         lixeiroManager = new LixeiroManager(this);
@@ -282,12 +279,7 @@ public final class PSDK extends JavaPlugin {
         getLogger().info("[Clan] GUI completa — Relações, Tesouro, Tops, Cargos e Logs (v"
                 + getDescription().getVersion() + ")");
 
-        // HUD de staff (TPS/MSPT/CPU/Heap/Net/Online/Ping).
-        NetworkTrafficMonitor netMonitor = new NetworkTrafficMonitor(this);
-        getServer().getPluginManager().registerEvents(netMonitor, this);
-        netMonitor.injectOnline();
-        registerCmd("staffhud", new StaffHudCommand(this, netMonitor));
-
+        // Registro de comandos e eventos
         registerCommands();
         registerListeners();
         startTasks();
@@ -332,14 +324,17 @@ public final class PSDK extends JavaPlugin {
     }
 
     private void registerCommands() {
+        registerCmd("psdk",   new PSDKCommand(this));
         registerCmd("caixa",  new CaixaCommand(this));
         registerCmd("arena",  new ArenaCommand(this));
         registerCmd("thepit", new ThePitCommand(this));
         registerCmd("spawn",  new SpawnCommand(this));
         registerCmd("setspawn", new SetSpawnCommand(this));
+        registerCmd("setcrate", new SetCrateCommand(this));
         registerCmd("tokens",  new TokensCommand(this));
         registerCmd("coins",  new CoinsCommand(this));
-        registerCmd("eco",    new EcoCommand(this));
+        registerCmd("coinmanager", new CoinManagerCommand(this));
+        registerCmd("tokenmanager", new TokenManagerCommand(this));
         registerCmd("pay",    new com.psdk.economy.PayCommand(this));
         registerCmd("bounty",  new com.psdk.bounty.BountyCommand(this));
         registerCmd("stats",  new StatsCommand(this));
@@ -347,31 +342,21 @@ public final class PSDK extends JavaPlugin {
         registerCmd("regiao", new RegionCommand(this));
         registerCmd("pitem",  new PItemCommand(this));
         registerCmd("shop",   new ShopCommand(this));
-        registerCmd("setarcolina", new SetarColinaCommand(this));
-        registerCmd("removercolina", new RemoverColinaCommand(this));
+        registerCmd("setcolina", new SetColinaCommand(this));
+        registerCmd("removecolina", new RemoveColinaCommand(this));
         registerCmd("donocolina", new DonoColinaCommand(this));
         registerCmd("caixas", new CaixasCommand(this));
-        registerCmd("setcrates", new SetCratesCommand(this));
         registerCmd("tutorial", new TutorialCommand(this));
         registerCmd("afk", new AfkCommand(this));
         registerCmd("setafk", new SetAfkCommand(this));
-        registerCmd("setdeath", new SetDeathCommand(this));
         registerCmd("clan", new ClanCommand(this));
         registerCmd("c",    new ClanChatCommand(this));
         registerCmd("a",    new AllyChatCommand(this));
         registerCmd("ally", new AllyCommand(this));
         registerCmd("clanAdmin", new ClanAdminCommand(this));
-        registerCmd("staff", new StaffCommand(this));
-        registerCmd("sc", new com.psdk.staff.StaffChatCommand());
         registerCmd("ec", new EnderChestCommand(this));
         registerCmd("kit", new com.psdk.kits.KitCommand());
-        com.psdk.util.EcSeeCommand ecSee = new com.psdk.util.EcSeeCommand(this);
-        registerCmd("ecsee", ecSee);
-        getServer().getPluginManager().registerEvents(ecSee, this);   // listener que salva a EC editada (online/offline)
-        com.psdk.staff.InvSeeCommand invSee = new com.psdk.staff.InvSeeCommand(this);
-        registerCmd("invsee", invSee);
-        getServer().getPluginManager().registerEvents(new com.psdk.staff.InvSeeListener(this), this);
-        registerCmd("socias", new SociasCommand());
+        registerCmd("sociais", new SociaisCommand());
         registerCmd("discord", new DiscordCommand());
         registerCmd("spawnnpcdiscord", new com.psdk.social.SpawnNpcDiscordCommand(this));
         registerCmd("live", new com.psdk.social.LiveCommand(this));
@@ -415,6 +400,7 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new CrateBlockListener(this), this);
         getServer().getPluginManager().registerEvents(new HologramInteractListener(this), this);
         getServer().getPluginManager().registerEvents(new CrateGUIListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.psdk.crates.CrateEditGUIListener(this), this);
         getServer().getPluginManager().registerEvents(playtimeKeyManager, this);
 
         getServer().getPluginManager().registerEvents(new PlayerSessionListener(this), this);
@@ -448,9 +434,6 @@ public final class PSDK extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ClanFriendlyFireListener(this), this);
         getServer().getPluginManager().registerEvents(clanChatInputListener, this);
         getServer().getPluginManager().registerEvents(new ClanColorActivateListener(this), this);
-        getServer().getPluginManager().registerEvents(new StaffCommandLogListener(this), this);
-        getServer().getPluginManager().registerEvents(new com.psdk.staff.LastCmdGUIListener(this), this); // paginação do /staff lastcmd
-        getServer().getPluginManager().registerEvents(new com.psdk.staff.PromoterRestrictionListener(this), this);   // trava abuso do cargo promoter
 
         // Redstone desativada globalmente.
         getServer().getPluginManager().registerEvents(new RedstoneDisableListener(), this);
@@ -532,6 +515,7 @@ public final class PSDK extends JavaPlugin {
     }
 
     public static PSDK getInstance() { return instance; }
+    public com.psdk.config.ConfigManager getConfigManager() { return configManager; }
     public DatabaseManager getDatabaseManager() { return databaseManager; }
     public EconomyManager getEconomyManager() { return economyManager; }
     public com.psdk.thepit.LaunchResetListener getLaunchResetListener() { return launchResetListener; }
@@ -546,6 +530,7 @@ public final class PSDK extends JavaPlugin {
     public KitManager getKitManager() { return kitManager; }
     public KitLootManager getKitLootManager() { return kitLootManager; }
     public CombatManager getCombatManager() { return combatManager; }
+    public DeathMessageManager getDeathMessageManager() { return deathMessageManager; }
     public CombatInventorySaveManager getCombatInventorySaveManager() { return combatInventorySaveManager; }
     public RegionManager getRegionManager() { return regionManager; }
     public com.psdk.cage.CageManager getCageManager() { return cageManager; }
@@ -563,7 +548,6 @@ public final class PSDK extends JavaPlugin {
     public ClanColorManager getClanColorManager() { return clanColorManager; }
     public com.psdk.clan.ClanTopQueryService getClanTopQueryService() { return clanTopQueryService; }
     public ColorPacketManager getColorPacketManager() { return colorPacketManager; }
-    public StaffManager getStaffManager() { return staffManager; }
     public LootChestManager getLootChestManager() { return lootChestManager; }
     public LixeiroManager getLixeiroManager() { return lixeiroManager; }
     public com.psdk.boss.BossManager getBossManager() { return bossManager; }
@@ -581,7 +565,6 @@ public final class PSDK extends JavaPlugin {
 
     public Location getCratesSpawn() { return cratesSpawn; }
     public Location getSpawnLocation() { return spawnLocation; }
-    public Location getDeathSpawnLocation() { return deathSpawnLocation; }
 
     /**
      * True se o mundo pertence ao Skill Pit — derivado das âncoras oficiais do projeto
@@ -592,7 +575,6 @@ public final class PSDK extends JavaPlugin {
     public boolean isSkillPitWorld(org.bukkit.World world) {
         if (world == null) return false;
         if (matchesWorld(world, spawnLocation)) return true;
-        if (matchesWorld(world, deathSpawnLocation)) return true;
         if (matchesWorld(world, cratesSpawn)) return true;
         if (arenaManager != null && world.equals(arenaManager.getCachedWorld())) return true;
         if (bossManager != null) {
@@ -615,18 +597,6 @@ public final class PSDK extends JavaPlugin {
             ps.executeUpdate();
         } catch (SQLException e) {
             getLogger().log(Level.WARNING, "Erro ao salvar spawn location", e);
-        }
-    }
-
-    public void setDeathSpawnLocation(Location loc) {
-        this.deathSpawnLocation = loc;
-        try (PreparedStatement ps = databaseManager.getConnection().prepareStatement(
-                "INSERT OR REPLACE INTO settings (key, value) VALUES ('death_spawn_location', ?)")) {
-            ps.setString(1, loc.getWorld().getName() + "," + loc.getX() + "," + loc.getY() + "," +
-                    loc.getZ() + "," + loc.getYaw() + "," + loc.getPitch());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            getLogger().log(Level.WARNING, "Erro ao salvar death spawn location", e);
         }
     }
 
@@ -682,23 +652,6 @@ public final class PSDK extends JavaPlugin {
         }
     }
 
-    private void loadDeathSpawnLocation() {
-        try (PreparedStatement ps = databaseManager.getConnection().prepareStatement(
-                "SELECT value FROM settings WHERE key = 'death_spawn_location'")) {
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                String[] p = rs.getString("value").split(",");
-                if (p.length >= 6) {
-                    World w = Bukkit.getWorld(p[0]);
-                    if (w != null) {
-                        deathSpawnLocation = new Location(w,
-                                Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
-                                Float.parseFloat(p[4]), Float.parseFloat(p[5]));
-                    }
-                }
-            }
-        } catch (SQLException e) {
-            getLogger().log(Level.WARNING, "Erro ao carregar death spawn location", e);
-        }
-    }
+
 }
+

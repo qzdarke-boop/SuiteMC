@@ -16,7 +16,7 @@ public class KitPreviewGUI {
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
     public static final String TITLE_PREFIX = "Visualizando ";
-    public static final int    SLOT_BACK    = 22;
+    public static final int    SLOT_BACK    = 18;
     public static final int    START_SLOT   = 12;
 
     public static Inventory build(Kit kit) {
@@ -32,9 +32,10 @@ public class KitPreviewGUI {
             inv.setItem(slot, items.get(i).clone());
         }
 
-        ItemStack back = new ItemStack(Material.ARROW);
+        ItemStack back = new ItemStack(Material.RED_STAINED_GLASS_PANE);
         ItemMeta meta = back.getItemMeta();
-        meta.displayName(MM.deserialize("<!italic><#e22c27>Voltar"));
+        meta.displayName(MM.deserialize("<!italic><#ff0000>ᴠᴏʟᴛᴀʀ"));
+        meta.lore(List.of(MM.deserialize("<!italic><gray>Clique para voltar")));
         back.setItemMeta(meta);
         inv.setItem(SLOT_BACK, back);
         return inv;

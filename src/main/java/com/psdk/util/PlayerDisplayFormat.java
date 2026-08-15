@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -46,8 +47,13 @@ public final class PlayerDisplayFormat {
 
     /** Nick completo formatado. {@code uuid} pode ser null (usa só o nome, sem cor). */
     public static Component displayName(UUID uuid, String fallbackName) {
-        String name = (fallbackName == null || fallbackName.isBlank()) ? "Desconhecido" : fallbackName;
+        String name = validName(fallbackName) ? fallbackName : "Desconhecido";
         if (uuid == null) return plain(name);
+
+        if (!validName(name)) {
+            String knownName = Bukkit.getOfflinePlayer(uuid).getName();
+            if (validName(knownName)) name = knownName;
+        }
 
         Cached cached = CACHE.get(uuid);
         if (cached != null && System.currentTimeMillis() - cached.at() < TTL_MS) {
@@ -116,7 +122,7 @@ public final class PlayerDisplayFormat {
         suffix = replaceNameTokens(suffix, name);
 
         String raw = prefix + suffix;
-        if (!raw.contains(name)) {
+        if (!raw.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))) {
             raw = prefix + name + suffix;
         }
         return deserialize(raw);
@@ -166,6 +172,10 @@ public final class PlayerDisplayFormat {
 
     private static String orEmpty(String s) {
         return s != null ? s : "";
+    }
+
+    private static boolean validName(String name) {
+        return name != null && !name.isBlank() && !"Desconhecido".equalsIgnoreCase(name.trim());
     }
 
     // ── LuckPerms / cache ───────────────────────────────────────────────────

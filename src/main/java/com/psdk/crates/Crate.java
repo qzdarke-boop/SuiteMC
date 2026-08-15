@@ -29,6 +29,10 @@ public class Crate {
     private String interactionUUID;
     private String nexoKeyId;
     private double precoToken = 100.0;
+    /** Rotação Y persistida do Display, em graus. */
+    private float rotationY = 0.0f;
+    /** Escala uniforme persistida. Valor <= 0 usa o padrão do visual. */
+    private float displayScale = -1.0f;
 
     public Crate(String nome) {
         this.nome = nome;
@@ -130,4 +134,14 @@ public class Crate {
 
     public double getPrecoToken() { return precoToken; }
     public void setPrecoToken(double precoToken) { this.precoToken = Math.max(1, precoToken); }
+
+    public float getRotationY() { return rotationY; }
+    public void setRotationY(float rotationY) {
+        float normalized = rotationY % 360.0f;
+        if (normalized < 0) normalized += 360.0f;
+        this.rotationY = normalized;
+    }
+
+    public float getDisplayScale() { return displayScale; }
+    public void setDisplayScale(float displayScale) { this.displayScale = displayScale; }
 }

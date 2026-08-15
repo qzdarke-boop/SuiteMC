@@ -289,10 +289,11 @@ public enum VipKit {
                     splash(42, PotionType.STRENGTH)
             ));
 
-    private final String displayName;
+    private String displayName;
     private final String configKey;
-    private final long cooldownMs;
+    private long cooldownMs;
     private final Map<Integer, KitSlot> slots;
+    private Map<Integer, ItemStack> cachedItems = null;
 
     VipKit(String displayName, String configKey, long cooldownMs, Map<Integer, KitSlot> slots) {
         this.displayName = displayName;
@@ -307,13 +308,52 @@ public enum VipKit {
     public long getCooldownMs()  { return cooldownMs; }
 
     public Map<Integer, ItemStack> resolveSlotItems(PSDK plugin) {
-        ClanColorKeyManager keyManager = new ClanColorKeyManager(plugin);
-        Map<Integer, ItemStack> result = new LinkedHashMap<>();
-        for (var entry : slots.entrySet()) {
-            result.put(entry.getKey(), entry.getValue().resolve(keyManager));
+        if (cachedItems != null) return Collections.unmodifiableMap(cachedItems);
+
+        org.bukkit.configuration.file.FileConfiguration config = plugin.getConfigManager().getVipKits();
+        String path = "VIP_KITS." + this.name();
+        boolean save = false;
+
+        if (!config.contains(path + ".COOLDOWN_MS")) { config.set(path + ".COOLDOWN_MS", this.cooldownMs); save = true; }
+        if (!config.contains(path + ".DISPLAY_NAME")) { config.set(path + ".DISPLAY_NAME", this.displayName); save = true; }
+
+        this.cooldownMs = config.getLong(path + ".COOLDOWN_MS", this.cooldownMs);
+        this.displayName = config.getString(path + ".DISPLAY_NAME", this.displayName);
+
+        if (!config.contains(path + ".ITEMS")) {
+            ClanColorKeyManager keyManager = new ClanColorKeyManager(plugin);
+            Map<Integer, ItemStack> result = new LinkedHashMap<>();
+            for (var entry : slots.entrySet()) {
+                result.put(entry.getKey(), entry.getValue().resolve(keyManager));
+            }
+            applySwordSharpnessToAxeAndShield(result);
+
+            config.createSection(path + ".ITEMS");
+            for (Map.Entry<Integer, ItemStack> entry : result.entrySet()) {
+                config.set(path + ".ITEMS." + entry.getKey(), entry.getValue());
+            }
+            save = true;
+            cachedItems = result;
+        } else {
+            Map<Integer, ItemStack> result = new LinkedHashMap<>();
+            org.bukkit.configuration.ConfigurationSection section = config.getConfigurationSection(path + ".ITEMS");
+            if (section != null) {
+                for (String key : section.getKeys(false)) {
+                    try {
+                        int slot = Integer.parseInt(key);
+                        ItemStack is = section.getItemStack(key);
+                        if (is != null) result.put(slot, is);
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            cachedItems = result;
         }
-        applySwordSharpnessToAxeAndShield(result);
-        return Collections.unmodifiableMap(result);
+
+        if (save) {
+            try { config.save(new java.io.File(plugin.getDataFolder(), "vip-kits.yml")); } catch (Exception ignored) {}
+        }
+
+        return Collections.unmodifiableMap(cachedItems);
     }
 
     private static void applySwordSharpnessToAxeAndShield(Map<Integer, ItemStack> items) {

@@ -1,0 +1,15 @@
+﻿# ============================================================
+#  COLINA  —  edite os textos aqui à mão
+#  Recarregue sem reiniciar: basta restartar o plugin ou usar /reload
+#
+#  Placeholders:
+#    {player}  = nome do jogador que domina
+#    {dono}    = nome atual do dono (pode ser "Sem Dono" ou "Disputa!")
+#    {coins}   = quantidade de coins ganha por ciclo
+#    {x} {y} {z} = coordenadas onde a colina foi setada
+#  Cores em MiniMessage:  <#RRGGBB>, <bold>, <gradient:#aaa:#bbb>...
+# ============================================================
+
+# Coins dados ao dono solitário a cada ciclo de checagem (5 s)
+COINS-POR-CICLO: 50
+

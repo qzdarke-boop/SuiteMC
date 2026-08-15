@@ -40,10 +40,10 @@ public final class SuiteStore {
     public static final int DISCOUNT_PERCENT = 20;
     /** Fuso horário do servidor — define quando o cupom "vira" à meia-noite. */
     public static final ZoneId TIMEZONE = ZoneId.of("America/Sao_Paulo");
-    /** Som (só para quem clica) ao usar a cabeça. Discreto e coerente com os menus. */
-    private static final Sound CLICK_SOUND = Sound.ENTITY_EXPERIENCE_ORB_PICKUP;
-    private static final float CLICK_VOLUME = 0.7f;
-    private static final float CLICK_PITCH  = 1.4f;
+    /** Som (só para quem clica) ao usar a cabeça. */
+    private static final Sound CLICK_SOUND = Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP;
+    private static final float CLICK_VOLUME = 1.0f;
+    private static final float CLICK_PITCH  = 1.0f;
 
     /** Textura Base64 da cabeça da Loja da Suite (mesma em todos os menus). */
     private static final String HEAD_TEXTURE =
@@ -114,19 +114,31 @@ public final class SuiteStore {
 
     /**
      * Envia a mensagem da Loja no chat (site clicável + cupom do dia + desconto) e toca o
-     * som SÓ para quem clicou. Segue o padrão visual das outras mensagens do Skill Pit.
+     * som SÓ para quem clicou. Lê do mensagens.yml se possível.
      */
-    public static void sendStoreMessage(Player player) {
+    public static void sendStoreMessage(com.psdk.PSDK plugin, Player player) {
         if (player == null) return;
         String coupon = getCurrentDailyCoupon();
-        player.sendMessage(MM.deserialize(""));
-        player.sendMessage(MM.deserialize("   <#e22c27><bold>Loja da Suite!"));
-        player.sendMessage(MM.deserialize(
-                "<#cbd1d7>Acesse <#F5F528><hover:show_text:'<white>Clique para abrir a <#F5F528><bold>loja</bold>!'>"
-                        + "<click:open_url:'https://" + STORE_URL + "'>" + STORE_URL + "</click></hover> "
-                        + "<#cbd1d7>e use o cupom <#F5F528><bold>" + coupon + "</bold> "
-                        + "<#cbd1d7>para <#10fc46>" + DISCOUNT_PERCENT + "% de desconto<#cbd1d7>!"));
-        player.sendMessage(MM.deserialize(""));
+        org.bukkit.configuration.file.FileConfiguration msgConfig = plugin.getConfigManager().getMensagens();
+        if (msgConfig != null && msgConfig.contains("Mensagens.Loja_Suite")) {
+            for (String line : msgConfig.getStringList("Mensagens.Loja_Suite")) {
+                String replaced = line
+                        .replace("{cupom}", coupon)
+                        .replace("{desconto}", String.valueOf(DISCOUNT_PERCENT))
+                        .replace("{loja_url}", STORE_URL);
+                player.sendMessage(MM.deserialize(replaced));
+            }
+        } else {
+            // Fallback
+            player.sendMessage(MM.deserialize(""));
+            player.sendMessage(MM.deserialize("   <#e22c27><bold>Loja da Suite!"));
+            player.sendMessage(MM.deserialize(
+                    "<#cbd1d7>Acesse <#F5F528><hover:show_text:'<white>Clique para abrir a <#F5F528><bold>loja</bold>!'>"
+                            + "<click:open_url:'https://" + STORE_URL + "'>" + STORE_URL + "</click></hover> "
+                            + "<#cbd1d7>e use o cupom <#F5F528><bold>" + coupon + "</bold> "
+                            + "<#cbd1d7>para <#10fc46>" + DISCOUNT_PERCENT + "% de desconto<#cbd1d7>!"));
+            player.sendMessage(MM.deserialize(""));
+        }
         player.playSound(player.getLocation(), CLICK_SOUND, CLICK_VOLUME, CLICK_PITCH);
     }
 }

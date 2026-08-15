@@ -15,7 +15,7 @@ public class VipKitPreviewGUI {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
-    public static final int SLOT_BACK = 49;
+    public static final int SLOT_BACK = 45;
 
     public static Inventory build(PSDK plugin, VipKit kit) {
         Component title = MM.deserialize("<#a4a4a4>" + kit.getDisplayName());
@@ -27,9 +27,10 @@ public class VipKitPreviewGUI {
             inv.setItem(entry.getKey(), entry.getValue().clone());
         }
 
-        ItemStack back = new ItemStack(Material.ARROW);
+        ItemStack back = new ItemStack(Material.RED_STAINED_GLASS_PANE);
         ItemMeta meta = back.getItemMeta();
-        meta.displayName(MM.deserialize("<!italic><#cbd1d7>Voltar"));
+        meta.displayName(MM.deserialize("<!italic><#ff0000>ᴠᴏʟᴛᴀʀ"));
+        meta.lore(java.util.List.of(MM.deserialize("<!italic><gray>Clique para voltar")));
         back.setItemMeta(meta);
         inv.setItem(SLOT_BACK, back);
         return inv;

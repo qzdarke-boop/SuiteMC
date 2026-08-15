@@ -105,11 +105,11 @@ public class TopQueryService {
             ps.setInt(1, MAX_RANK);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    String name = rs.getString("name");
-                    list.add(new TopEntry(parseUuid(rs.getString("uuid")),
-                            name != null ? name : "Desconhecido", rs.getDouble("v"),
-                            blankIfNull(rs.getString("clan_tag")),
-                            blankIfNull(rs.getString("clan_color"))));
+                    String name = rs.getString("NAME");
+                    list.add(new TopEntry(parseUuid(rs.getString("UUID")),
+                            isValidName(name) ? name : "Desconhecido", rs.getDouble("V"),
+                            blankIfNull(rs.getString("CLAN_TAG")),
+                            blankIfNull(rs.getString("CLAN_COLOR"))));
                 }
             }
         } catch (SQLException e) {
@@ -147,12 +147,25 @@ public class TopQueryService {
     }
 
     private String buildTopSql(String table, String column) {
-        return "SELECT t.uuid, t.name, t." + column + " AS v, " +
+        String resolvedName = "COALESCE("
+                + "NULLIF(CASE WHEN LOWER(TRIM(t.name)) = 'desconhecido' THEN '' ELSE TRIM(t.name) END, ''), "
+                + "(SELECT NULLIF(CASE WHEN LOWER(TRIM(pd.name)) = 'desconhecido' THEN '' ELSE TRIM(pd.name) END, '') "
+                + "FROM player_data pd WHERE pd.uuid = t.uuid LIMIT 1), "
+                + "(SELECT NULLIF(CASE WHEN LOWER(TRIM(pe.name)) = 'desconhecido' THEN '' ELSE TRIM(pe.name) END, '') "
+                + "FROM player_economy pe WHERE pe.uuid = t.uuid LIMIT 1), "
+                + "(SELECT NULLIF(CASE WHEN LOWER(TRIM(pps.name)) = 'desconhecido' THEN '' ELSE TRIM(pps.name) END, '') "
+                + "FROM player_period_stats pps WHERE pps.uuid = t.uuid LIMIT 1), "
+                + "'Desconhecido')";
+        return "SELECT t.uuid, " + resolvedName + " AS name, MAX(t." + column + ") AS v, " +
                 "(SELECT c.tag FROM clan_members cm JOIN clans c ON c.id = cm.clan_id " +
                 "WHERE cm.player_uuid = t.uuid LIMIT 1) AS clan_tag, " +
                 "(SELECT c.color FROM clan_members cm JOIN clans c ON c.id = cm.clan_id " +
                 "WHERE cm.player_uuid = t.uuid LIMIT 1) AS clan_color " +
-                "FROM " + table + " t ORDER BY t." + column + " DESC LIMIT ?";
+                "FROM " + table + " t GROUP BY t.name ORDER BY v DESC LIMIT ?";
+    }
+
+    private static boolean isValidName(String name) {
+        return name != null && !name.isBlank() && !"Desconhecido".equalsIgnoreCase(name.trim());
     }
 
     private static UUID parseUuid(String raw) {

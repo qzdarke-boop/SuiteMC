@@ -37,7 +37,7 @@ public class EnderChestGUIListener implements Listener {
      * o estado já persistido — fechando a brecha de dupe por reabrir rápido (tirar item e
      * dar /ec de novo lia a EC antiga, ainda com o item).
      */
-    public static void open(PSDK plugin, Player player) {
+    public static void open(PSDK plugin, Player player, Block block) {
         UUID id = player.getUniqueId();
         player.closeInventory(); // dispara save + libera trava da EC atual
         // Anti-concorrência: se um staff (ou outra sessão) está editando esta EC agora,
@@ -48,9 +48,12 @@ public class EnderChestGUIListener implements Listener {
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
             return;
         }
-        EnderChestGUI gui = new EnderChestGUI(player, plugin);
+        EnderChestGUI gui = new EnderChestGUI(player, plugin, block);
         player.openInventory(gui.getInventory());
         player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.7f, 1.0f);
+        if (block != null && block.getState() instanceof org.bukkit.block.EnderChest enderChestState) {
+            enderChestState.open();
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -129,6 +132,6 @@ public class EnderChestGUIListener implements Listener {
         }
 
         event.setCancelled(true); // impede o enderchest vanilla de abrir
-        open(plugin, player);
+        open(plugin, player, block);
     }
 }

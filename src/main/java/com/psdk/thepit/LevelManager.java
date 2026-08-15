@@ -11,7 +11,7 @@ public class LevelManager {
 
     private static final MiniMessage mm = MiniMessage.miniMessage();
 
-    public static final int KILL_COINS_REWARD = 75;
+    public static final int KILL_COINS_REWARD = 35;
     public static final int LEVEL_REWARD_BASE = 25;
     public static final int LEVEL_REWARD_STEP = 25;
     public static final int MAX_LEVEL = 100;
@@ -73,7 +73,9 @@ public class LevelManager {
 
         EconomyManager eco = plugin.getEconomyManager();
         int vipBonus = VipBonus.getBonusCoins(killer);
-        int totalKillReward = KILL_COINS_REWARD + vipBonus;
+        // Sem VIP: 35. VIPs usam os totais anunciados:
+        // Premium 100 | Elite 125 | Eternal 150 | Suite 175.
+        int totalKillReward = KILL_COINS_REWARD + (vipBonus > 0 ? 40 + vipBonus : 0);
         eco.addCoins(killer.getUniqueId(), killer.getName(), totalKillReward);
 
         killer.sendMessage(mm.deserialize("<#fcc850>+" + totalKillReward + " coins"));

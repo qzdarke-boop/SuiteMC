@@ -1,6 +1,7 @@
 package com.psdk.kits;
 
 import com.psdk.PSDK;
+import com.psdk.util.MenuInventoryGuard;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -24,25 +25,30 @@ public class KitsGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof KitsInventoryHolder holder)) return;
-
-        event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getClickedInventory() != event.getInventory()) return;
-        if (event.getCurrentItem() == null) return;
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
 
-        switch (holder.getType()) {
-            case MAIN -> handleMainMenu(event, player);
-            case BASICOS -> handleBasicosMenu(event, player);
-            case VIP -> handleVipMenu(event, player);
-            case WEBSITE -> handleWebsiteMenu(event, player);
-            case BASIC_PREVIEW -> handlePreviewMenu(event, player);
-            case VIP_PREVIEW -> handleVipPreviewMenu(event, player);
+        Inventory clicked = event.getClickedInventory();
+        if (clicked == null) return;
+
+        if (clicked.equals(event.getInventory())) {
+            if (event.getCurrentItem() == null) return;
+
+            switch (holder.getType()) {
+                case MAIN -> handleMainMenu(event, player);
+                case BASICOS -> handleBasicosMenu(event, player);
+                case VIP -> handleVipMenu(event, player);
+                case WEBSITE -> handleWebsiteMenu(event, player);
+                case BASIC_PREVIEW -> handlePreviewMenu(event, player);
+                case VIP_PREVIEW -> handleVipPreviewMenu(event, player);
+            }
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof KitsInventoryHolder) {
+        if (event.getInventory().getHolder() instanceof KitsInventoryHolder
+                && MenuInventoryGuard.shouldCancelDrag(event)) {
             event.setCancelled(true);
         }
     }
@@ -68,7 +74,7 @@ public class KitsGUIListener implements Listener {
             openNextTick(player, KitsVipGUI.build(player.getUniqueId(), cooldowns()));
         } else if (slot == KitsGUI.SLOT_WEBSITE) {
             // Cabeça da Loja da Suite: envia o site + cupom do dia no chat (menu segue aberto).
-            com.psdk.social.SuiteStore.sendStoreMessage(player);
+            com.psdk.social.SuiteStore.sendStoreMessage(plugin, player);
         }
     }
 
@@ -114,7 +120,7 @@ public class KitsGUIListener implements Listener {
 
         if (slot == KitsVipGUI.SLOT_STORE) {
             // Cabeça da Loja da Suite: mesma função da cabeça do menu principal.
-            com.psdk.social.SuiteStore.sendStoreMessage(player);
+            com.psdk.social.SuiteStore.sendStoreMessage(plugin, player);
             return;
         }
 

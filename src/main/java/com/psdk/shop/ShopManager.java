@@ -25,28 +25,28 @@ public class ShopManager {
      * entregue (usado pelas Lanças) — mantendo item exibido == item entregue.
      */
     public record ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments,
-                            PotionType potion, String displayName, List<PotionEffect> customEffects) {
+                            PotionType potion, String displayName, List<PotionEffect> customEffects, int page, int slot) {
         public ShopEntry {
             // Aplica o multiplicador global e arredonda para múltiplos de 5.
             price = Math.max(5, Math.round((price * PRICE_MULTIPLIER) / 5.0) * 5.0);
             if (customEffects == null) customEffects = List.of();
         }
         public ShopEntry(Material material, double price) {
-            this(material, price, Map.of(), null, null, List.of());
+            this(material, price, Map.of(), null, null, List.of(), 0, 0);
         }
         public ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments) {
-            this(material, price, enchantments, null, null, List.of());
+            this(material, price, enchantments, null, null, List.of(), 0, 0);
         }
         public ShopEntry(Material material, double price, PotionType potion) {
-            this(material, price, Map.of(), potion, null, List.of());
+            this(material, price, Map.of(), potion, null, List.of(), 0, 0);
         }
         /** Oferta com nome customizado (Lanças): material + encantamentos + nome MiniMessage. */
         public ShopEntry(Material material, double price, Map<Enchantment, Integer> enchantments, String displayName) {
-            this(material, price, enchantments, null, displayName, List.of());
+            this(material, price, enchantments, null, displayName, List.of(), 0, 0);
         }
         /** Poção com cor-base + efeitos customizados (ex.: Velocidade II + Força II) e nome próprio. */
         public ShopEntry(Material material, double price, PotionType potion, String displayName, List<PotionEffect> customEffects) {
-            this(material, price, Map.of(), potion, displayName, customEffects);
+            this(material, price, Map.of(), potion, displayName, customEffects, 0, 0);
         }
     }
 
@@ -99,7 +99,138 @@ public class ShopManager {
     );
 
     public ShopManager() {
-        // ── ARMADURAS ──────────────────────────────────────────────────────────
+        org.bukkit.configuration.file.FileConfiguration config = com.psdk.PSDK.getInstance().getConfigManager().getShop();
+        if (!config.contains("CATEGORIAS")) {
+            populateDefaults();
+            saveToConfig(config);
+            loadFromConfig(config); // Recarrega para puxar as páginas e slots calculados pro RAM
+        } else {
+            loadFromConfig(config);
+        }
+    }
+
+    private void loadFromConfig(org.bukkit.configuration.file.FileConfiguration config) {
+        items.clear();
+        org.bukkit.configuration.ConfigurationSection cats = config.getConfigurationSection("CATEGORIAS");
+        if (cats != null) {
+            for (String catName : cats.getKeys(false)) {
+                List<ShopEntry> list = new ArrayList<>();
+                org.bukkit.configuration.ConfigurationSection catSec = cats.getConfigurationSection(catName);
+                if (catSec != null) {
+                    for (String itemKey : catSec.getKeys(false)) {
+                        org.bukkit.configuration.ConfigurationSection itemSec = catSec.getConfigurationSection(itemKey);
+                        if (itemSec == null) continue;
+                        
+                        Material material = Material.matchMaterial(itemSec.getString("MATERIAL", "STONE"));
+                        if (material == null) material = Material.STONE;
+                        
+                        double price = itemSec.getDouble("PRECO");
+                        String displayName = itemSec.getString("DISPLAYNAME", null);
+                        
+                        PotionType potion = null;
+                        if (itemSec.contains("POTION")) {
+                            try {
+                                potion = PotionType.valueOf(itemSec.getString("POTION"));
+                            } catch (Exception ignored) {}
+                        }
+                        
+                        Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
+                        if (itemSec.contains("ENCHANTMENTS")) {
+                            org.bukkit.configuration.ConfigurationSection enchSec = itemSec.getConfigurationSection("ENCHANTMENTS");
+                            for (String enchName : enchSec.getKeys(false)) {
+                                Enchantment ench = org.bukkit.Registry.ENCHANTMENT.get(org.bukkit.NamespacedKey.minecraft(enchName.toLowerCase()));
+                                if (ench != null) enchantments.put(ench, enchSec.getInt(enchName));
+                            }
+                        }
+                        
+                        List<PotionEffect> customEffects = new ArrayList<>();
+                        if (itemSec.contains("CUSTOMEFFECTS")) {
+                            for (Map<?, ?> effMap : itemSec.getMapList("CUSTOMEFFECTS")) {
+                                try {
+                                    PotionEffectType type = org.bukkit.Registry.POTION_EFFECT_TYPE.get(org.bukkit.NamespacedKey.minecraft(effMap.get("TYPE").toString().toLowerCase()));
+                                    if (type != null) {
+                                        customEffects.add(new PotionEffect(type, 
+                                            Integer.parseInt(effMap.get("DURATION").toString()), 
+                                            Integer.parseInt(effMap.get("AMPLIFIER").toString())));
+                                    }
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                        int page = itemSec.getInt("PAGE", 1) - 1; // YAML = 1-indexed, internally 0-indexed
+                        int slot = itemSec.getInt("SLOT", 0);
+                        
+                        list.add(new ShopEntry(material, price / PRICE_MULTIPLIER, enchantments, potion, displayName, customEffects, page, slot));
+                    }
+                }
+                items.put(catName.toLowerCase(), list);
+            }
+        }
+    }
+
+    private void saveToConfig(org.bukkit.configuration.file.FileConfiguration config) {
+        int[] STANDARD_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+        };
+        int[] ARMOR_PIECE_ROW_BASE = {10, 19, 28, 37};
+
+        for (Map.Entry<String, List<ShopEntry>> cat : items.entrySet()) {
+            String category = cat.getKey();
+            List<ShopEntry> entries = cat.getValue();
+            boolean isArmor = category.startsWith("armaduras_");
+            
+            for (int i = 0; i < entries.size(); i++) {
+                ShopEntry entry = entries.get(i);
+                int page = 0;
+                int slot = 0;
+                
+                if (isArmor) {
+                    int varPerPiece = entries.size() / 4;
+                    int pieceIdx = i / varPerPiece;
+                    int varIdx = i % varPerPiece;
+                    
+                    page = (varIdx / 7);
+                    int col = varIdx % 7;
+                    slot = ARMOR_PIECE_ROW_BASE[pieceIdx] + col;
+                } else {
+                    page = (i / 28);
+                    slot = STANDARD_SLOTS[i % 28];
+                }
+
+                String path = "CATEGORIAS." + category.toUpperCase() + ".ITEM_" + i;
+                config.set(path + ".MATERIAL", entry.material().name().toUpperCase());
+                config.set(path + ".PRECO", entry.price());
+                config.set(path + ".PAGE", page + 1);
+                config.set(path + ".SLOT", slot);
+                
+                if (entry.displayName() != null) config.set(path + ".DISPLAYNAME", entry.displayName());
+                if (entry.potion() != null) config.set(path + ".POTION", entry.potion().name().toUpperCase());
+                
+                if (!entry.enchantments().isEmpty()) {
+                    for (Map.Entry<Enchantment, Integer> ench : entry.enchantments().entrySet()) {
+                        config.set(path + ".ENCHANTMENTS." + ench.getKey().getKey().getKey().toUpperCase(), ench.getValue());
+                    }
+                }
+                
+                if (!entry.customEffects().isEmpty()) {
+                    List<Map<String, Object>> effectsList = new ArrayList<>();
+                    for (PotionEffect effect : entry.customEffects()) {
+                        Map<String, Object> effMap = new LinkedHashMap<>();
+                        effMap.put("TYPE", effect.getType().getKey().getKey().toUpperCase());
+                        effMap.put("DURATION", effect.getDuration());
+                        effMap.put("AMPLIFIER", effect.getAmplifier());
+                        effectsList.add(effMap);
+                    }
+                    config.set(path + ".CUSTOMEFFECTS", effectsList);
+                }
+            }
+        }
+        com.psdk.PSDK.getInstance().getConfigManager().saveShop();
+    }
+
+    private void populateDefaults() {
         // Layout: cada COLUNA = uma peça de armadura (capacete col0, peitoral col1, calça col2, bota col3)
         // Linha = nível de encantamento (Proteção 1-4, Inquebrável 1-3)
         // buildColumnArmor() produz entradas na ordem: col0_row0, col1_row0, col2_row0, col3_row0, col0_row1, ...
@@ -519,15 +650,13 @@ public class ShopManager {
         return Math.round(raw / 5.0) * 5;
     }
 
-    /** Peça × encantamento primário 1–4 × Inquebrável 1–3. */
     private static List<ShopEntry> pieceMatrix(Material mat, Enchantment primary,
                                                double base, double primaryStep, double unbStep, double mul) {
         List<ShopEntry> out = new ArrayList<>();
         for (int p = 1; p <= 4; p++) {
             for (int u = 1; u <= 3; u++) {
                 double raw = (base + (p - 1) * primaryStep + u * unbStep) * mul;
-                long price = Math.round(raw / 5.0) * 5;
-                out.add(new ShopEntry(mat, price, ench(primary, p, Enchantment.UNBREAKING, u)));
+                out.add(new ShopEntry(mat, raw, ench(primary, p, Enchantment.UNBREAKING, u)));
             }
         }
         return out;

@@ -241,26 +241,13 @@ public class ShopGUI implements InventoryHolder {
     //  Ex: armaduras_diamante[0]=capacete_var0 → slot10, [1]=peitoral_var0 → slot11, etc.
     // ─────────────────────────────────────────────────────────────────────────
 
-    // Layout das armaduras: cada COLUNA é um SET inteiro lido de cima pra baixo
-    // (capacete, peitoral, calça, bota). As colunas ao lado são as outras variações,
-    // do pior (esquerda) ao melhor (direita).
-    public static final int ARMOR_COLS_PER_PAGE = 7;
-    // Slot mais à esquerda de cada LINHA de peça: capacete, peitoral, calça, bota.
-    private static final int[] ARMOR_PIECE_ROW_BASE = {10, 19, 28, 37};
-
-    /** Categorias de armadura usam o layout em colunas (1 coluna = 1 set). */
-    public static boolean isColumnArmor(String category) {
-        return category != null && category.startsWith("armaduras_");
-    }
-
     /** Última página da categoria (0-based). */
-    public static int maxPage(String category, int totalEntries) {
-        if (totalEntries <= 0) return 0;
-        if (isColumnArmor(category)) {
-            int varPerPiece = totalEntries / ShopManager.ARMOR_PIECES;
-            return Math.max(0, (varPerPiece - 1) / ARMOR_COLS_PER_PAGE);
+    public static int maxPage(ShopManager sm, String category) {
+        int max = 0;
+        for (ShopManager.ShopEntry entry : sm.getItems(category)) {
+            if (entry.page() > max) max = entry.page();
         }
-        return Math.max(0, (totalEntries - 1) / 28);
+        return max;
     }
 
     public static Inventory buildCategory(ShopManager sm, String category, int page) {
@@ -269,37 +256,14 @@ public class ShopGUI implements InventoryHolder {
         holder.inventory = inv;
 
         List<ShopManager.ShopEntry> entries = sm.getItems(category);
-        boolean hasNext;
+        boolean hasNext = false;
 
-        if (isColumnArmor(category)) {
-            int varPerPiece = entries.size() / ShopManager.ARMOR_PIECES;
-            int base = page * ARMOR_COLS_PER_PAGE; // 1ª variação (coluna) desta página
-            for (int c = 0; c < ARMOR_COLS_PER_PAGE; c++) {
-                int varIdx = base + c;
-                if (varIdx >= varPerPiece) continue;
-                // Empilha o set inteiro na coluna c: capacete, peitoral, calça, bota.
-                for (int pieceIdx = 0; pieceIdx < ShopManager.ARMOR_PIECES; pieceIdx++) {
-                    int entryIdx = pieceIdx * varPerPiece + varIdx;
-                    if (entryIdx >= entries.size()) continue;
-                    int slot = ARMOR_PIECE_ROW_BASE[pieceIdx] + c;
-                    inv.setItem(slot, createDisplay(entries.get(entryIdx)));
-                }
+        for (ShopManager.ShopEntry entry : entries) {
+            if (entry.page() == page) {
+                inv.setItem(entry.slot(), createDisplay(entry));
+            } else if (entry.page() > page) {
+                hasNext = true;
             }
-            hasNext = (page + 1) * ARMOR_COLS_PER_PAGE < varPerPiece;
-        } else {
-            int perPage = 28;
-            int start   = page * perPage;
-            int end     = Math.min(start + perPage, entries.size());
-            int[] slots = {
-                10, 11, 12, 13, 14, 15, 16,
-                19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34,
-                37, 38, 39, 40, 41, 42, 43
-            };
-            for (int i = start; i < end; i++) {
-                inv.setItem(slots[i - start], createDisplay(entries.get(i)));
-            }
-            hasNext = end < entries.size();
         }
 
         // Botão Voltar

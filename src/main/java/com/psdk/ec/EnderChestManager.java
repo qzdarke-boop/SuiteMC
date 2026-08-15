@@ -54,9 +54,9 @@ public class EnderChestManager {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    int slot = rs.getInt("slot");
+                    int slot = rs.getInt("SLOT");
                     if (slot >= 0 && slot < SLOTS)
-                        items[slot] = ItemSerializer.fromBase64(rs.getString("item_data"));
+                        items[slot] = ItemSerializer.fromBase64(rs.getString("ITEM_DATA"));
                 }
             }
         } catch (Exception e) {

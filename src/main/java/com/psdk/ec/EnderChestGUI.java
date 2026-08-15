@@ -12,10 +12,12 @@ public class EnderChestGUI implements InventoryHolder {
     private final Player player;
     private final Inventory inventory;
     private final PSDK plugin;
+    private final org.bukkit.block.Block openedBlock;
 
-    public EnderChestGUI(Player player, PSDK plugin) {
+    public EnderChestGUI(Player player, PSDK plugin, org.bukkit.block.Block openedBlock) {
         this.player = player;
         this.plugin = plugin;
+        this.openedBlock = openedBlock;
         this.inventory = Bukkit.createInventory(this, 54, net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
                 .deserialize("<#9b59b6>Ender Chest"));
         load();
@@ -61,6 +63,9 @@ public class EnderChestGUI implements InventoryHolder {
             contents[i] = inventory.getItem(i);
         }
         boolean ok = plugin.getEnderChestManager().save(player.getUniqueId(), contents);
+        if (openedBlock != null && openedBlock.getState() instanceof org.bukkit.block.EnderChest enderChestState) {
+            enderChestState.close();
+        }
         if (!isVanillaEmpty()) player.getEnderChest().clear();
 
         // ANTI-DUPE/ANTI-PERDA EM CRASH: a EC vive no banco e é salva na hora, mas a

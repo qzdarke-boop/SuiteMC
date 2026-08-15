@@ -20,7 +20,7 @@ public class KitsVipGUI {
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
     public static final String TITLE     = "<#a4a4a4>Kits VIP";
-    public static final int    SLOT_BACK = 49;
+    public static final int    SLOT_BACK = 45;
     /** Cabeça da Loja da Suite: canto inferior DIREITO (slot mais baixo/à direita livre). */
     public static final int    SLOT_STORE = 53;
 
@@ -152,9 +152,10 @@ public class KitsVipGUI {
     }
 
     private static ItemStack backButton() {
-        ItemStack item = new ItemStack(Material.ARROW);
+        ItemStack item = new ItemStack(Material.RED_STAINED_GLASS_PANE);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(MM.deserialize("<!italic><#cbd1d7>Voltar"));
+        meta.displayName(MM.deserialize("<!italic><#ff0000>ᴠᴏʟᴛᴀʀ"));
+        meta.lore(List.of(MM.deserialize("<!italic><gray>Clique para voltar")));
         item.setItemMeta(meta);
         return item;
     }

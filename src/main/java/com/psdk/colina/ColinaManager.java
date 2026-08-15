@@ -31,6 +31,32 @@ public class ColinaManager implements org.bukkit.event.Listener {
 
     public ColinaManager(PSDK plugin) {
         this.plugin = plugin;
+        
+        org.bukkit.configuration.file.FileConfiguration config = plugin.getConfigManager().getColina();
+        boolean save = false;
+        if (!config.contains("RECOMPENSA_COINS")) { config.set("RECOMPENSA_COINS", 50); save = true; }
+        if (!config.contains("INTERVALO_PAGAMENTO_TICKS")) { config.set("INTERVALO_PAGAMENTO_TICKS", 100); save = true; }
+        if (!config.contains("INTERVALO_BROADCAST_TICKS")) { config.set("INTERVALO_BROADCAST_TICKS", 1200); save = true; }
+        if (!config.contains("MENSAGENS.BROADCAST_DOMINANDO")) { 
+            config.set("MENSAGENS.BROADCAST_DOMINANDO", "\n  <#cbd1d7>O jogador <reset>{dono} <#cbd1d7>está dominando a colina!\n  <#cbd1d7>Vá até a colina e <#FF0000>elimine <#cbd1d7>ele!\n"); 
+            save = true; 
+        }
+        if (!config.contains("MENSAGENS.BROADCAST_DISPUTA")) { 
+            config.set("MENSAGENS.BROADCAST_DISPUTA", "\n  <#cbd1d7>Há uma <#FF0000><bold>disputa</bold> <#cbd1d7>na colina!\n  <#cbd1d7>Batalhe e ganhe a disputa! <#FF0000>Elimine<#cbd1d7> outros jogadores para ganhar coins!\n"); 
+            save = true; 
+        }
+        if (!config.contains("MENSAGENS.REWARD_ACTIONBAR")) { 
+            config.set("MENSAGENS.REWARD_ACTIONBAR", "<#fcc850><bold>+</bold>{coins} coins <#a4a4a4>(Dono da Colina!)"); 
+            save = true; 
+        }
+        if (!config.contains("MENSAGENS.REWARD_DISPUTA")) { 
+            config.set("MENSAGENS.REWARD_DISPUTA", "<#FF0000>Disputa na colina! <#a4a4a4>Elimine os outros para ganhar coins!"); 
+            save = true; 
+        }
+        if (save) {
+            try { config.save(new java.io.File(plugin.getDataFolder(), "colina.yml")); } catch (Exception ignored) {}
+        }
+
         this.colinas = new Colina[]{ new Colina("1"), new Colina("2") };
         for (Colina c : colinas) {
             c.load();
@@ -147,11 +173,11 @@ public class ColinaManager implements org.bukkit.event.Listener {
                 ps.setString(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        world = rs.getString("world");
-                        x = rs.getDouble("x");
-                        y = rs.getDouble("y");
-                        z = rs.getDouble("z");
-                        dono = rs.getString("dono");
+                        world = rs.getString("WORLD");
+                        x = rs.getDouble("X");
+                        y = rs.getDouble("Y");
+                        z = rs.getDouble("Z");
+                        dono = rs.getString("DONO");
                         active = world != null && !world.isEmpty();
                         if (active) plugin.getLogger().info("Colina " + id + " carregada em " + world + " " + x + ", " + y + ", " + z);
                     }
@@ -164,7 +190,7 @@ public class ColinaManager implements org.bukkit.event.Listener {
                     .prepareStatement("SELECT value FROM settings WHERE key = ?")) {
                 ps.setString(1, "colina_radius_" + id);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) radius = Double.parseDouble(rs.getString("value"));
+                    if (rs.next()) radius = Double.parseDouble(rs.getString("VALUE"));
                 }
             } catch (Exception ignored) { /* sem raio salvo -> usa o padrão */ }
         }
@@ -219,11 +245,11 @@ public class ColinaManager implements org.bukkit.event.Listener {
 
         private boolean isInside(Location loc) {
             if (!active || loc.getWorld() == null) return false;
-            if (!loc.getWorld().getName().equals(world)) return false;
+            if (!loc.getWorld().getName().equalsIgnoreCase(world)) return false;
             double lx = loc.getX(), ly = loc.getY(), lz = loc.getZ();
             double dx = lx - x, dz = lz - z;
             return (dx * dx + dz * dz) <= (radius * radius)
-                    && ly >= y && ly <= (y + HEIGHT);
+                    && ly >= (y - 5.0) && ly <= (y + 10.0);
         }
 
         private void startTasks() {
@@ -246,14 +272,18 @@ public class ColinaManager implements org.bukkit.event.Listener {
                 }
             }.runTaskTimer(plugin, 2L, 2L));
 
-            // Pagamento do dono (ciclo lento): 50 coins a cada 5s.
+            org.bukkit.configuration.file.FileConfiguration config = plugin.getConfigManager().getColina();
+            long rewardTicks = config.getLong("INTERVALO_PAGAMENTO_TICKS", 100L);
+            long broadcastTicks = config.getLong("INTERVALO_BROADCAST_TICKS", 1200L);
+
+            // Pagamento do dono (ciclo lido do YAML)
             tasks.add(new BukkitRunnable() {
                 @Override
                 public void run() {
                     if (!active) { cancel(); return; }
                     safe(Colina.this::rewardCycle);
                 }
-            }.runTaskTimer(plugin, 100L, 100L));
+            }.runTaskTimer(plugin, rewardTicks, rewardTicks));
 
             tasks.add(new BukkitRunnable() {
                 @Override
@@ -261,7 +291,7 @@ public class ColinaManager implements org.bukkit.event.Listener {
                     if (!active) { cancel(); return; }
                     safe(Colina.this::broadcastStatus);
                 }
-            }.runTaskTimer(plugin, 1200L, 1200L));
+            }.runTaskTimer(plugin, broadcastTicks, broadcastTicks));
 
             tasks.add(new BukkitRunnable() {
                 @Override
@@ -286,13 +316,23 @@ public class ColinaManager implements org.bukkit.event.Listener {
             long now = System.currentTimeMillis();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.isDead() || p.getHealth() <= 0) continue;                         // morto/morrendo NÃO conta
+                
+                boolean inArea = isInside(p.getLocation());
+                
                 if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR
-                        || p.getGameMode() == org.bukkit.GameMode.CREATIVE) continue;   // staff/spec NÃO dominam
+                        || p.getGameMode() == org.bukkit.GameMode.CREATIVE) {
+                    if (inArea) {
+                        p.sendActionBar(mm.deserialize("<#FF0000>Você não pode dominar a colina no modo Criativo/Espectador!"));
+                    }
+                    continue;   // staff/spec NÃO dominam
+                }
+                
                 Long died = lastDeath.get(p.getUniqueId());
                 if (died != null && now - died < DEATH_GRACE_MS) continue;              // morreu há <3s -> perde a colina
                 Long joined = lastJoin.get(p.getUniqueId());
                 if (joined != null && now - joined < JOIN_GRACE_MS) continue;           // acabou de ENTRAR -> não conta por 5s
-                if (isInside(p.getLocation())) inside.add(p);
+                
+                if (inArea) inside.add(p);
             }
             return inside;
         }
@@ -305,22 +345,26 @@ public class ColinaManager implements org.bukkit.event.Listener {
             else dono = "Sem Dono";
         }
 
-        /** Ciclo lento: paga 50 + bônus VIP coins ao dono e manda os avisos de disputa. */
+        /** Ciclo lento: paga base_coins + bônus VIP coins ao dono e manda os avisos de disputa. */
         private void rewardCycle() {
             List<Player> inside = computeInside();
+            org.bukkit.configuration.file.FileConfiguration config = plugin.getConfigManager().getColina();
+            
             if (inside.size() == 1) {
                 Player owner = inside.getFirst();
-                // Fonte da verdade: quem está GANHANDO coins é o dono no placeholder/holograma.
                 dono = owner.getName();
-                int reward = 50 + VipBonus.getBonusCoins(owner);
+                int baseReward = config.getInt("RECOMPENSA_COINS", 50);
+                int reward = baseReward + VipBonus.getBonusCoins(owner);
                 plugin.getEconomyManager().addCoins(owner.getUniqueId(), owner.getName(), reward);
-                owner.sendActionBar(mm.deserialize(
-                        "<#fcc850><bold>+</bold>" + reward + " coins <#a4a4a4>(Dono da Colina!)"));
+                String msg = config.getString("MENSAGENS.REWARD_ACTIONBAR", "").replace("{coins}", String.valueOf(reward));
+                if (!msg.isEmpty()) owner.sendActionBar(mm.deserialize(msg));
             } else if (inside.size() > 1) {
                 dono = "Disputa!";
-                for (Player p : inside) {
-                    p.sendMessage(mm.deserialize(
-                            "<#FF0000>Disputa na colina! <#a4a4a4>Elimine os outros para ganhar coins!"));
+                String msg = config.getString("MENSAGENS.REWARD_DISPUTA", "");
+                if (!msg.isEmpty()) {
+                    for (Player p : inside) {
+                        p.sendMessage(mm.deserialize(msg));
+                    }
                 }
             } else {
                 dono = "Sem Dono";
@@ -329,14 +373,15 @@ public class ColinaManager implements org.bukkit.event.Listener {
 
         private void broadcastStatus() {
             if (dono.equals("Sem Dono")) return;
+            org.bukkit.configuration.file.FileConfiguration config = plugin.getConfigManager().getColina();
 
             if (!dono.equals("Disputa!")) {
                 String tag = resolveTag(dono);
-                plugin.getServer().sendMessage(mm.deserialize(
-                        "\n  <#cbd1d7>O jogador <reset>" + tag + " <#cbd1d7>está dominando a colina!\n  <#cbd1d7>Vá até a colina e <#FF0000>elimine <#cbd1d7>ele!\n"));
+                String msg = config.getString("MENSAGENS.BROADCAST_DOMINANDO", "").replace("{dono}", tag);
+                if (!msg.isEmpty()) plugin.getServer().sendMessage(mm.deserialize(msg));
             } else {
-                plugin.getServer().sendMessage(mm.deserialize(
-                        "\n  <#cbd1d7>Há uma <#FF0000><bold>disputa</bold> <#cbd1d7>na colina!\n  <#cbd1d7>Batalhe e ganhe a disputa! <#FF0000>Elimine<#cbd1d7> outros jogadores para ganhar coins!\n"));
+                String msg = config.getString("MENSAGENS.BROADCAST_DISPUTA", "");
+                if (!msg.isEmpty()) plugin.getServer().sendMessage(mm.deserialize(msg));
             }
         }
 

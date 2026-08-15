@@ -3,6 +3,7 @@ package com.psdk.crates;
 import com.psdk.PSDK;
 import com.psdk.economy.EconomyManager;
 import com.psdk.util.MessageFormatter;
+import com.psdk.util.MenuInventoryGuard;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -32,18 +33,20 @@ public class CrateGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof CrateGUI gui)) return;
-        event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
 
         Inventory clicked = event.getClickedInventory();
-        if (clicked == null || !clicked.equals(event.getInventory())) return;
+        if (clicked == null) return;
 
-        int slot = event.getSlot();
-        Crate crate = gui.getCrate();
+        if (clicked.equals(event.getInventory())) {
+            int slot = event.getSlot();
+            Crate crate = gui.getCrate();
 
-        if (gui.isStoreSlot(slot))  { com.psdk.social.SuiteStore.sendStoreMessage(player); return; }
-        if (gui.isBuySlot(slot))    { handleBuy(player, gui, crate, slot); return; }
-        if (gui.isRewardSlot(slot)) { handleClaim(player, gui, crate, slot); }
+            if (gui.isStoreSlot(slot))  { com.psdk.social.SuiteStore.sendStoreMessage(plugin, player); return; }
+            if (gui.isBuySlot(slot))    { handleBuy(player, gui, crate, slot); return; }
+            if (gui.isRewardSlot(slot)) { handleClaim(player, gui, crate, slot); }
+        }
     }
 
     private void handleBuy(Player player, CrateGUI gui, Crate crate, int slot) {
@@ -97,10 +100,8 @@ public class CrateGUIListener implements Listener {
 
         CrateManager cm = plugin.getCrateManager();
 
-        if (crate.getTipo() == Crate.Tipo.EXCLUSIVA && crate.getLimiteGlobal() > 0) {
-            crate.setLimiteGlobal(Math.max(0, crate.getLimiteGlobal() - quantidade));
-            cm.updateLimiteGlobal(crate);
-        }
+        // O limite global da exclusiva representa ITENS coletados. Comprar/receber
+        // chaves não reduz o estoque; ele só desce quando uma recompensa é resgatada.
 
         player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.4f);
 
@@ -143,6 +144,12 @@ public class CrateGUIListener implements Listener {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
             return;
         }
+        if (crate.getTipo() == Crate.Tipo.EXCLUSIVA && crate.isEsgotada()) {
+            player.sendMessage(mm.deserialize("<#FF0000>Essa caixa exclusiva está esgotada!"));
+            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
+            gui.refreshDynamic(player, saldo, plugin.getEconomyManager().getTokens(player.getUniqueId()));
+            return;
+        }
         if (player.getInventory().firstEmpty() == -1) {
             player.sendMessage(mm.deserialize("<#FF0000>Seu inventário está cheio!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
@@ -151,6 +158,17 @@ public class CrateGUIListener implements Listener {
 
         if (!cm.consumeSaldo(player.getUniqueId(), crate.getNome())) {
             player.sendMessage(mm.deserialize("<#FF0000>Você não tem chaves suficientes para coletar os itens dessa caixa!"));
+            return;
+        }
+
+        // Em exclusiva, cada recompensa realmente coletada consome 1 do estoque global.
+        // Se outra coleta esgotou o estoque no mesmo instante, devolvemos a chave.
+        if (crate.getTipo() == Crate.Tipo.EXCLUSIVA && !cm.consumeLimiteGlobal(crate)) {
+            cm.addSaldo(player.getUniqueId(), crate.getNome(), 1);
+            player.sendMessage(mm.deserialize("<#FF0000>Essa caixa exclusiva está esgotada! Sua chave foi devolvida."));
+            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.5f, 0.8f);
+            int saldoDevolvido = cm.getSaldo(player.getUniqueId(), crate.getNome());
+            gui.refreshDynamic(player, saldoDevolvido, plugin.getEconomyManager().getTokens(player.getUniqueId()));
             return;
         }
 
@@ -182,7 +200,8 @@ public class CrateGUIListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof CrateGUI) {
+        if (event.getInventory().getHolder() instanceof CrateGUI
+                && MenuInventoryGuard.shouldCancelDrag(event)) {
             event.setCancelled(true);
         }
     }

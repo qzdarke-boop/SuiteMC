@@ -1,0 +1,19 @@
+﻿# ============================================================
+#  PSDK — Kits VIP
+#  Edite aqui os kits VIP, o menu e as mensagens.
+#  Texto usa MiniMessage.
+# ============================================================
+
+# ── Menu ─────────────────────────────────────────────────────
+MENU:
+  TITLE: "Kits VIP"
+  SLOT-BACK: 49
+  BACK:
+    MATERIAL: ARROW
+    NAME: "<!italic><#cbd1d7>Voltar"
+    LORE:
+      - "<!italic><#848c94>Voltar ao menu de kits."
+
+# ── Mensagens ────────────────────────────────────────────────
+KITS: {}
+

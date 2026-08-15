@@ -1,0 +1,16 @@
+﻿# ============================================================
+#  LIXEIRO  —  edite os textos e tempos aqui à mão
+#  Recarregue sem reiniciar com:  /lixeiro reload
+#
+#  Placeholders:
+#    {tempo} = quanto falta pro lixeiro passar (ex.: "5m", "30s")
+#    {qtd}   = quantos itens foram removidos
+#  Cores em MiniMessage:  <#RRGGBB>, <bold>, <gradient:#aaa:#bbb>...
+# ============================================================
+
+# De quanto em quanto tempo o lixeiro passa, em segundos (300 = 5 minutos)
+INTERVALO-SEGUNDOS: 240
+
+# Em quais segundos restantes mandar o aviso no chat
+AVISOS: [60, 30, 10, 5, 3, 2, 1]
+

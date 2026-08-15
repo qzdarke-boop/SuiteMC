@@ -13,6 +13,7 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Transformation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,9 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
             case "setpreco"     -> cmdSetPreco(sender, args);
             case "setup"        -> cmdSetup(sender, args);
             case "mover"        -> cmdMover(sender, args);
+            case "edit"         -> cmdEdit(sender, args);
+            case "rotate"       -> cmdRotate(sender, args);
+            case "scale"        -> cmdScale(sender, args);
             default -> { sendUsage(sender); yield true; }
         };
     }
@@ -76,6 +80,9 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setup <rara|especial> <#a4a4a4>- preenche itens padrão"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> <cima|baixo> [blocos] <#a4a4a4>- ajusta altura do holograma"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> aqui <#a4a4a4>- realoca a caixa para o bloco que você está olhando"));
+        s.sendMessage(mm.deserialize("<#fcc850>/caixa edit <nome> <#a4a4a4>- abre GUI de edição dos itens"));
+        s.sendMessage(mm.deserialize("<#fcc850>/caixa rotate <nome> <angulo> <#a4a4a4>- rotaciona o holograma (salva após restart)"));
+        s.sendMessage(mm.deserialize("<#fcc850>/caixa scale <nome> <escala> <#a4a4a4>- altera a escala (0.1-10, salva após restart)"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa listar"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa info <nome>"));
     }
@@ -657,15 +664,103 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private boolean cmdEdit(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Apenas jogadores."));
+            return true;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa edit <nome>"));
+            return true;
+        }
+        String nome = args[1].toLowerCase();
+        Crate crate = plugin.getCrateManager().getCrate(nome);
+        if (crate == null) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Caixa não encontrada!"));
+            return true;
+        }
+        new CrateEditGUI(crate).open(player);
+        return true;
+    }
+
+    private boolean cmdRotate(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa rotate <nome> <angulo>"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>Exemplo: /caixa rotate eye 45"));
+            return true;
+        }
+        String nome = args[1].toLowerCase();
+        Crate crate = plugin.getCrateManager().getCrate(nome);
+        if (crate == null) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Caixa não encontrada!"));
+            return true;
+        }
+        float angle;
+        try { angle = Float.parseFloat(args[2]); }
+        catch (NumberFormatException e) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Ângulo inválido!"));
+            return true;
+        }
+        if (!Float.isFinite(angle)) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Ângulo inválido!"));
+            return true;
+        }
+
+        crate.setRotationY(angle);
+        plugin.getCrateManager().saveCrate(crate); // persiste ANTES de mexer na entidade
+        if (!plugin.getHologramManager().applySavedTransform(crate)) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Transformação salva, mas o holograma não está carregado agora. Ela será aplicada no próximo spawn/restart."));
+            return true;
+        }
+        sender.sendMessage(mm.deserialize("<#10fc46>Holograma de <#fcc850>" + nome
+                + " <#10fc46>rotacionado para <#fcc850>" + String.format("%.2f", crate.getRotationY())
+                + "°<#10fc46> e salvo."));
+        return true;
+    }
+
+    private boolean cmdScale(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa scale <nome> <escala>"));
+            sender.sendMessage(mm.deserialize("<#a4a4a4>Exemplo: /caixa scale eye 2.5"));
+            return true;
+        }
+        String nome = args[1].toLowerCase();
+        Crate crate = plugin.getCrateManager().getCrate(nome);
+        if (crate == null) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Caixa não encontrada!"));
+            return true;
+        }
+        float scale;
+        try { scale = Float.parseFloat(args[2].replace(',', '.')); }
+        catch (NumberFormatException e) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Escala inválida!"));
+            return true;
+        }
+        if (!Float.isFinite(scale) || scale < 0.10f || scale > 10.0f) {
+            sender.sendMessage(mm.deserialize("<#FF0000>A escala deve ficar entre 0.1 e 10."));
+            return true;
+        }
+
+        crate.setDisplayScale(scale);
+        plugin.getCrateManager().saveCrate(crate); // fonte da verdade para o próximo restart
+        if (!plugin.getHologramManager().applySavedTransform(crate)) {
+            sender.sendMessage(mm.deserialize("<#FF0000>Escala salva, mas o holograma não está carregado agora. Ela será aplicada no próximo spawn/restart."));
+            return true;
+        }
+        sender.sendMessage(mm.deserialize("<#10fc46>Escala de <#fcc850>" + nome
+                + " <#10fc46>alterada para <#fcc850>" + String.format("%.2f", scale) + "<#10fc46> e salva."));
+        return true;
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("psdk.caixa")) return List.of();
         if (args.length == 1)
             return filter(List.of("criar", "deletar", "item", "removeitem", "givechave", "resetsaldo",
-                    "resetlimite", "setlimite", "settipo", "setcor", "setkeynexo", "setpreco", "setup", "mover", "listar", "info"), args[0]);
+                    "resetlimite", "setlimite", "settipo", "setcor", "setkeynexo", "setpreco", "setup", "mover", "edit", "rotate", "scale", "listar", "info"), args[0]);
         if (args.length == 2) {
             return switch (args[0].toLowerCase()) {
-                case "deletar", "item", "removeitem", "resetlimite", "setlimite", "settipo", "setcor", "setkeynexo", "setpreco", "mover", "info" ->
+                case "deletar", "item", "removeitem", "resetlimite", "setlimite", "settipo", "setcor", "setkeynexo", "setpreco", "mover", "edit", "rotate", "scale", "info" ->
                         filter(new ArrayList<>(plugin.getCrateManager().getCratesMap().keySet()), args[1]);
                 case "setup" -> filter(List.of("rara", "especial"), args[1]);
                 case "givechave", "resetsaldo" ->
@@ -684,6 +779,8 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
                 case "criar" -> filter(List.of("normal", "exclusiva"), args[2]);
                 case "settipo" -> filter(List.of("normal", "exclusiva"), args[2]);
                 case "mover" -> filter(List.of("cima", "baixo", "aqui"), args[2]);
+                case "rotate" -> filter(List.of("0", "45", "90", "180", "270"), args[2]);
+                case "scale" -> filter(List.of("0.5", "1", "1.5", "2", "2.5", "3"), args[2]);
                 case "item" -> filter(slotSuggestions(args[1], true), args[2]);
                 case "removeitem" -> filter(slotSuggestions(args[1], false), args[2]);
                 default -> List.of();

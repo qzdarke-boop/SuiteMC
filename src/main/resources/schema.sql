@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS crates (
     key_lore              TEXT DEFAULT '',
     key_nbt_key           TEXT DEFAULT '',
     nexo_key_id           TEXT DEFAULT '',
-    preco_token           REAL DEFAULT 100
+    preco_token           REAL DEFAULT 100,
+    rotation_y            REAL NOT NULL DEFAULT 0,
+    display_scale         REAL NOT NULL DEFAULT -1
 );
 
 CREATE TABLE IF NOT EXISTS crate_items (
@@ -320,7 +322,8 @@ CREATE TABLE IF NOT EXISTS playtime_key_rewards (
 CREATE TABLE IF NOT EXISTS bounties (
     target_uuid TEXT PRIMARY KEY NOT NULL,
     target_name TEXT NOT NULL,
-    amount      REAL NOT NULL DEFAULT 0
+    amount      REAL NOT NULL DEFAULT 0,
+    updated_at  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS player_period_stats (

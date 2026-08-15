@@ -10,6 +10,18 @@ import java.util.logging.Level;
 
 public class ClanManager {
 
+    /**
+     * Limite MÁXIMO de alianças por clan. Fixo em 2.
+     *
+     * <p>Clãs que já têm MAIS aliados que isso (do sistema antigo sem limite) NÃO
+     * são alterados — mantêm todas as alianças atuais. Mas nenhuma NOVA aliança é
+     * formada enquanto qualquer um dos dois clans envolvidos estiver com 2 ou mais
+     * aliados: só volta a ser possível depois que ele desfizer aliadas até ficar
+     * abaixo de 2. A trava vive no ponto único {@link #addAlly(int, int)}, então
+     * TODAS as vias (pedido/aceite, aceite mútuo, etc.) respeitam o limite.
+     */
+    public static final int MAX_ALLIES = 2;
+
     private final PSDK plugin;
     private final Map<UUID, Clan> playerClanCache = new ConcurrentHashMap<>();
     // Cache negativo: jogadores que já sabemos NÃO ter clan (evita query repetida).
@@ -57,9 +69,9 @@ public class ClanManager {
         try (Statement s = conn.createStatement();
              ResultSet pragma = s.executeQuery("PRAGMA table_info(clan_chest)")) {
             while (pragma.next()) {
-                if ("page".equals(pragma.getString("name"))) {
+                if ("page".equals(pragma.getString("NAME"))) {
                     hasPage = true;
-                    pageIsPK = pragma.getInt("pk") > 0;
+                    pageIsPK = pragma.getInt("PK") > 0;
                 }
             }
         }
@@ -321,8 +333,31 @@ public class ClanManager {
         }
     }
 
+    /** Quantidade de aliados atuais de um clan. */
+    public int countAllies(int clanId) {
+        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
+                "SELECT COUNT(*) FROM clan_allies WHERE clan_id = ?")) {
+            ps.setInt(1, clanId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao contar aliados", e);
+            return 0;
+        }
+    }
+
+    /** True se o clan JÁ atingiu (ou passou) o limite de {@link #MAX_ALLIES} alianças. */
+    public boolean isAllyLimitReached(int clanId) {
+        return countAllies(clanId) >= MAX_ALLIES;
+    }
+
     public boolean addAlly(int clanId, int allyClanId) {
         if (clanId == allyClanId) return false;
+        // Trava de limite (ponto único): nenhuma via forma aliança se QUALQUER um dos
+        // dois clans já estiver no máximo. Clãs acima do limite (legado) só não ganham
+        // NOVAS alianças — as existentes ficam intactas.
+        if (isAllyLimitReached(clanId) || isAllyLimitReached(allyClanId)) return false;
         // Transação: aliar remove rivalidade mútua no mesmo commit (nunca ficam os dois).
         Connection conn;
         try {
@@ -490,7 +525,7 @@ public class ClanManager {
                 "SELECT coins FROM clan_treasury WHERE clan_id = ?")) {
             ps.setInt(1, clanId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getDouble("coins");
+                if (rs.next()) return rs.getDouble("COINS");
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao ler tesouro do clan", e);
@@ -629,8 +664,8 @@ public class ClanManager {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 pending.add(new ClanMember(
-                        UUID.fromString(rs.getString("player_uuid")),
-                        rs.getString("player_name"),
+                        UUID.fromString(rs.getString("PLAYER_UUID")),
+                        rs.getString("PLAYER_NAME"),
                         "pendente",
                         rs.getLong("requested_at")));
             }
@@ -675,6 +710,7 @@ public class ClanManager {
         }
         denyRequest(clanId, player);
         invalidateCache();
+        transferUnlockedColorsToClan(player, clanId);
         return true;
     }
 
@@ -741,6 +777,7 @@ public class ClanManager {
         }
 
         invalidateCache();
+        transferUnlockedColorsToClan(player, clanId);
         return true;
     }
 
@@ -781,18 +818,7 @@ public class ClanManager {
         removeInvite(player, tag);
         invalidateCache();
 
-        // Transferir cores que o player desbloqueou para o novo clan
-        try {
-            ColorManager colorMgr = plugin.getColorManager();
-            java.util.List<String> playerColors = colorMgr.getUnlockedColors(player);
-            for (String colorName : playerColors) {
-                if (!colorMgr.hasColorActivated(clan.getId(), colorName)) {
-                    colorMgr.activateColorForClan(clan.getId(), colorName);
-                }
-            }
-        } catch (Exception e) {
-            plugin.getLogger().log(Level.WARNING, "Erro ao transferir cores para novo clan", e);
-        }
+        transferUnlockedColorsToClan(player, clan.getId());
 
         return true;
     }
@@ -822,43 +848,59 @@ public class ClanManager {
             return false;
         }
 
-        // Remover as cores que este player desbloqueou para este clan
-        // e resetar a cor ativa do clan para o padrao caso a cor atual tenha sido desbloqueada por ele
+        // Remove do clan somente cores que NÃO continuam disponíveis através de outro membro.
+        // Isso evita perder a cor ativa quando duas pessoas possuíam a mesma chave/cor.
         try {
             ColorManager colorMgr = plugin.getColorManager();
             java.util.List<String> playerColors = colorMgr.getUnlockedColors(player);
+            Clan clan = getClanById(clanId);
+            String currentColorHex = clan != null ? clan.getColorHex() : null;
+            boolean activeColorRemoved = false;
 
-            if (!playerColors.isEmpty()) {
-                // Descobrir qual e a cor ativa atual do clan (pelo objeto em cache)
-                Clan clan = getClanById(clanId);
-                String currentColorHex = clan != null ? clan.getColorHex() : null;
-
-                boolean activeColorRemoved = false;
-
-                for (String colorName : playerColors) {
-                    // Remover esta cor do clan
-                    colorMgr.deactivateColorForClan(clanId, colorName);
-
-                    // Verificar se a cor ativa do clan era uma das removidas
-                    if (!activeColorRemoved && currentColorHex != null) {
-                        ClanColor color = colorMgr.getColor(colorName);
-                        if (color != null && currentColorHex.equals(color.getColorHex())) {
-                            activeColorRemoved = true;
-                        }
+            for (String colorName : playerColors) {
+                boolean anotherMemberOwns = false;
+                for (ClanMember member : getMembers(clanId)) {
+                    if (colorMgr.hasColorUnlocked(member.uuid(), colorName)) {
+                        anotherMemberOwns = true;
+                        break;
                     }
                 }
+                if (anotherMemberOwns) continue;
 
-                // Se a cor ativa foi removida, resetar para o padrao
-                if (activeColorRemoved) {
-                    setClanColor(clanId, "#FFFFFF");
-                    if (clan != null) clan.setColorHex("#FFFFFF");
-                }
+                colorMgr.deactivateColorForClan(clanId, colorName);
+                String identity = colorIdentity(colorMgr, colorName);
+                if (!activeColorRemoved && currentColorHex != null && identity != null
+                        && currentColorHex.equals(identity)) activeColorRemoved = true;
+            }
+
+            if (activeColorRemoved) {
+                setClanColor(clanId, "#FFFFFF");
+                if (clan != null) clan.setColorHex("#FFFFFF");
             }
         } catch (Exception e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao limpar cores do membro removido", e);
         }
 
         return true;
+    }
+
+    private void transferUnlockedColorsToClan(UUID player, int clanId) {
+        try {
+            ColorManager colorMgr = plugin.getColorManager();
+            if (colorMgr == null) return;
+            for (String colorName : colorMgr.getUnlockedColors(player)) {
+                colorMgr.activateColorForClan(clanId, colorName);
+            }
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao transferir cores para o clan", e);
+        }
+    }
+
+    private String colorIdentity(ColorManager colorMgr, String colorName) {
+        ClanColor custom = colorMgr.getColor(colorName);
+        if (custom != null) return custom.getColorHex();
+        ClanCommand.ClanColor builtIn = ClanColorKeyManager.findCommandColor(colorName);
+        return builtIn != null ? builtIn.hex() : null;
     }
 
     private Clan getClanById(int clanId) {
@@ -876,9 +918,9 @@ public class ClanManager {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 members.add(new ClanMember(
-                        UUID.fromString(rs.getString("player_uuid")),
-                        rs.getString("player_name"),
-                        rs.getString("role"),
+                        UUID.fromString(rs.getString("PLAYER_UUID")),
+                        rs.getString("PLAYER_NAME"),
+                        rs.getString("ROLE"),
                         rs.getLong("joined_at")
                 ));
             }
@@ -919,16 +961,16 @@ public class ClanManager {
         boolean friendlyFire = false;
         boolean allyFf = false;
         String description = "";
-        try { isPublic = rs.getInt("public") == 1; } catch (SQLException ignored) {}
-        try { friendlyFire = rs.getInt("friendly_fire") == 1; } catch (SQLException ignored) {}
-        try { allyFf = rs.getInt("ally_ff") == 1; } catch (SQLException ignored) {}
-        try { String d = rs.getString("description"); if (d != null) description = d; } catch (SQLException ignored) {}
+        try { isPublic = rs.getInt("PUBLIC") == 1; } catch (SQLException ignored) {}
+        try { friendlyFire = rs.getInt("FRIENDLY_FIRE") == 1; } catch (SQLException ignored) {}
+        try { allyFf = rs.getInt("ALLY_FF") == 1; } catch (SQLException ignored) {}
+        try { String d = rs.getString("DESCRIPTION"); if (d != null) description = d; } catch (SQLException ignored) {}
         Clan clan = new Clan(
-                rs.getInt("id"),
-                rs.getString("tag"),
-                rs.getString("name"),
-                UUID.fromString(rs.getString("leader")),
-                rs.getString("color"),
+                rs.getInt("ID"),
+                rs.getString("TAG"),
+                rs.getString("NAME"),
+                UUID.fromString(rs.getString("LEADER")),
+                rs.getString("COLOR"),
                 rs.getLong("created"),
                 isPublic
         );
@@ -950,12 +992,12 @@ public class ClanManager {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 return new ClanPerm(
-                        rs.getInt("perm_invite") == 1,
-                        rs.getInt("perm_kick") == 1,
-                        rs.getInt("perm_chest") == 1,
-                        rs.getInt("perm_market") == 1,
-                        rs.getInt("perm_pvp") == 1,
-                        rs.getInt("perm_treasury") == 1);
+                        rs.getInt("PERM_INVITE") == 1,
+                        rs.getInt("PERM_KICK") == 1,
+                        rs.getInt("PERM_CHEST") == 1,
+                        rs.getInt("PERM_MARKET") == 1,
+                        rs.getInt("PERM_PVP") == 1,
+                        rs.getInt("PERM_TREASURY") == 1);
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar permissões", e);
@@ -1053,7 +1095,7 @@ public class ClanManager {
             ps.setInt(1, clanId);
             ps.setInt(2, page);
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) return rs.getString("inventory");
+            if (rs.next()) return rs.getString("INVENTORY");
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar baú do clan", e);
         }
@@ -1112,12 +1154,12 @@ public class ClanManager {
             ps.setInt(1, clanId);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                String sellerUuid = rs.getString("seller");
+                String sellerUuid = rs.getString("SELLER");
                 String sellerName = Bukkit.getOfflinePlayer(UUID.fromString(sellerUuid)).getName();
                 if (sellerName == null) sellerName = "???";
-                items.add(new MarketItem(rs.getInt("id"), rs.getInt("clan_id"),
-                        UUID.fromString(sellerUuid), sellerName, rs.getString("item_data"),
-                        rs.getDouble("price"), rs.getLong("listed_at")));
+                items.add(new MarketItem(rs.getInt("ID"), rs.getInt("CLAN_ID"),
+                        UUID.fromString(sellerUuid), sellerName, rs.getString("ITEM_DATA"),
+                        rs.getDouble("PRICE"), rs.getLong("listed_at")));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar itens do mercado", e);
@@ -1131,12 +1173,12 @@ public class ClanManager {
             ps.setInt(1, itemId);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                String sellerUuid = rs.getString("seller");
+                String sellerUuid = rs.getString("SELLER");
                 String sellerName = Bukkit.getOfflinePlayer(UUID.fromString(sellerUuid)).getName();
                 if (sellerName == null) sellerName = "???";
-                return new MarketItem(rs.getInt("id"), rs.getInt("clan_id"),
-                        UUID.fromString(sellerUuid), sellerName, rs.getString("item_data"),
-                        rs.getDouble("price"), rs.getLong("listed_at"));
+                return new MarketItem(rs.getInt("ID"), rs.getInt("CLAN_ID"),
+                        UUID.fromString(sellerUuid), sellerName, rs.getString("ITEM_DATA"),
+                        rs.getDouble("PRICE"), rs.getLong("listed_at"));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar item do mercado", e);
@@ -1253,10 +1295,10 @@ public class ClanManager {
 
     private ClanRole buildRole(ResultSet rs) throws SQLException {
         return new ClanRole(
-                rs.getInt("id"), rs.getInt("clan_id"), rs.getString("name"), rs.getInt("position"),
-                rs.getInt("perm_invite") == 1, rs.getInt("perm_kick") == 1,
-                rs.getInt("perm_chest") == 1, rs.getInt("perm_market") == 1,
-                rs.getInt("perm_pvp") == 1, rs.getInt("perm_treasury") == 1);
+                rs.getInt("ID"), rs.getInt("CLAN_ID"), rs.getString("NAME"), rs.getInt("POSITION"),
+                rs.getInt("PERM_INVITE") == 1, rs.getInt("PERM_KICK") == 1,
+                rs.getInt("PERM_CHEST") == 1, rs.getInt("PERM_MARKET") == 1,
+                rs.getInt("PERM_PVP") == 1, rs.getInt("PERM_TREASURY") == 1);
     }
 
     /** Cria os cargos padrão e migra membros legados ('vice'/'membro') em uma transação. */
@@ -1487,7 +1529,7 @@ public class ClanManager {
             ps.setInt(1, clanId);
             ps.setString(2, player.toString());
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getString("role");
+                if (rs.next()) return rs.getString("ROLE");
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar cargo do membro", e);
@@ -1506,8 +1548,8 @@ public class ClanManager {
             ps.setString(2, player.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
-                roleName = rs.getString("role");
-                roleId = rs.getInt("role_id");
+                roleName = rs.getString("ROLE");
+                roleId = rs.getInt("ROLE_ID");
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar cargo do membro", e);
@@ -1581,8 +1623,8 @@ public class ClanManager {
             ps.setInt(2, limit);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                logs.add(new ClanLog(rs.getString("actor"), rs.getString("action"),
-                        rs.getString("detail"), rs.getLong("at")));
+                logs.add(new ClanLog(rs.getString("ACTOR"), rs.getString("ACTION"),
+                        rs.getString("DETAIL"), rs.getLong("at")));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao buscar logs do clan", e);
@@ -1604,6 +1646,8 @@ public class ClanManager {
         if (fromClanId == toClanId) return null;
         if (areAllied(fromClanId, toClanId)) return null;
         if (hasAllyRequest(toClanId, fromClanId)) {
+            // Não apaga o pedido se o limite impedir a aliança — senão o aceite mútuo some à toa.
+            if (isAllyLimitReached(fromClanId) || isAllyLimitReached(toClanId)) return null;
             removeAllyRequest(toClanId, fromClanId);
             return addAlly(fromClanId, toClanId) ? "allied" : null;
         }

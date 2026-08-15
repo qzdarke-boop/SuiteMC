@@ -24,32 +24,32 @@ public class RegionManager {
              ResultSet rs = stmt.executeQuery("SELECT * FROM regions")) {
             while (rs.next()) {
                 Region r = new Region(
-                        rs.getString("name"),
-                        rs.getString("world"),
-                        rs.getInt("x1"), rs.getInt("y1"), rs.getInt("z1"),
-                        rs.getInt("x2"), rs.getInt("y2"), rs.getInt("z2")
+                        rs.getString("NAME"),
+                        rs.getString("WORLD"),
+                        rs.getInt("X1"), rs.getInt("Y1"), rs.getInt("Z1"),
+                        rs.getInt("X2"), rs.getInt("Y2"), rs.getInt("Z2")
                 );
-                r.setPriority(rs.getInt("priority"));
-                for (Map.Entry<RegionFlag, Boolean> e : Region.deserializeFlags(rs.getString("flags")).entrySet()) {
+                r.setPriority(rs.getInt("PRIORITY"));
+                for (Map.Entry<RegionFlag, Boolean> e : Region.deserializeFlags(rs.getString("FLAGS")).entrySet()) {
                     r.setFlag(e.getKey(), e.getValue());
                 }
 
-                String entryWorld = rs.getString("entry_tp_world");
+                String entryWorld = rs.getString("ENTRY_TP_WORLD");
                 if (entryWorld != null && !entryWorld.isEmpty()) {
                     r.setEntryTpWorld(entryWorld);
-                    r.setEntryTpX(rs.getDouble("entry_tp_x"));
-                    r.setEntryTpY(rs.getDouble("entry_tp_y"));
-                    r.setEntryTpZ(rs.getDouble("entry_tp_z"));
+                    r.setEntryTpX(rs.getDouble("ENTRY_TP_X"));
+                    r.setEntryTpY(rs.getDouble("ENTRY_TP_Y"));
+                    r.setEntryTpZ(rs.getDouble("ENTRY_TP_Z"));
                     r.setEntryTpYaw(rs.getFloat("entry_tp_yaw"));
                     r.setEntryTpPitch(rs.getFloat("entry_tp_pitch"));
                 }
 
-                String exitWorld = rs.getString("exit_tp_world");
+                String exitWorld = rs.getString("EXIT_TP_WORLD");
                 if (exitWorld != null && !exitWorld.isEmpty()) {
                     r.setExitTpWorld(exitWorld);
-                    r.setExitTpX(rs.getDouble("exit_tp_x"));
-                    r.setExitTpY(rs.getDouble("exit_tp_y"));
-                    r.setExitTpZ(rs.getDouble("exit_tp_z"));
+                    r.setExitTpX(rs.getDouble("EXIT_TP_X"));
+                    r.setExitTpY(rs.getDouble("EXIT_TP_Y"));
+                    r.setExitTpZ(rs.getDouble("EXIT_TP_Z"));
                     r.setExitTpYaw(rs.getFloat("exit_tp_yaw"));
                     r.setExitTpPitch(rs.getFloat("exit_tp_pitch"));
                 }

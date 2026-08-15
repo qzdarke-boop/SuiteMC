@@ -83,11 +83,11 @@ public class ClanTopQueryService {
                         FROM clan_members m LEFT JOIN player_data pd ON pd.uuid = m.player_uuid
                         GROUP BY m.clan_id""");
                      ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) nextKills.put(rs.getInt("clan_id"), rs.getLong("v"));
+                    while (rs.next()) nextKills.put(rs.getInt("CLAN_ID"), rs.getLong("v"));
                 }
                 try (PreparedStatement ps = conn.prepareStatement("SELECT clan_id, coins FROM clan_treasury");
                      ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) nextTreasury.put(rs.getInt("clan_id"), rs.getDouble("coins"));
+                    while (rs.next()) nextTreasury.put(rs.getInt("CLAN_ID"), rs.getDouble("COINS"));
                 }
             } catch (SQLException e) {
                 plugin.getLogger().log(Level.WARNING, "Erro ao atualizar tops de clans", e);
@@ -125,11 +125,11 @@ public class ClanTopQueryService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(new ClanTopEntry(
-                            rs.getInt("id"),
-                            rs.getString("tag"),
-                            rs.getString("name"),
-                            rs.getString("color"),
-                            rs.getDouble("v")));
+                            rs.getInt("ID"),
+                            rs.getString("TAG"),
+                            rs.getString("NAME"),
+                            rs.getString("COLOR"),
+                            rs.getDouble("V")));
                 }
             }
         }

@@ -60,6 +60,15 @@ public class CombatListener implements Listener {
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
 
+        org.bukkit.event.entity.EntityDamageEvent lastDamage = victim.getLastDamageCause();
+        org.bukkit.event.entity.EntityDamageEvent.DamageCause cause = (lastDamage != null) ? lastDamage.getCause() : null;
+        
+        net.kyori.adventure.text.Component deathMsg = plugin.getDeathMessageManager().getDeathMessage(victim, killer, cause);
+        event.setDeathMessage(null); // Cancelar mensagem vanilla
+        if (deathMsg != null) {
+            plugin.getDeathMessageManager().handleDeathMessageBroadcast(victim, deathMsg);
+        }
+
         PlayerData victimData = plugin.getPlayerDataManager().getPlayerData(victim);
         if (victimData != null) {
             victimData.addDeath();

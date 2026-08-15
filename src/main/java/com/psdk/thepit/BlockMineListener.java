@@ -23,22 +23,22 @@ public class BlockMineListener implements Listener {
 
     public static final Map<Material, MineableBlock> MINEABLE = new EnumMap<>(Material.class);
     static {
-        MINEABLE.put(Material.DIAMOND_ORE,           new MineableBlock(15,  "<#55ffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_DIAMOND_ORE, new MineableBlock(18,  "<#55ffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.GOLD_ORE,              new MineableBlock(10,  "<#efa600>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_GOLD_ORE,    new MineableBlock(11,  "<#efa600>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.IRON_ORE,              new MineableBlock(5,   "<#a4a4a4>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_IRON_ORE,    new MineableBlock(6,   "<#a4a4a4>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.EMERALD_ORE,           new MineableBlock(25,  "<#10fc46>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_EMERALD_ORE, new MineableBlock(28,  "<#10fc46>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.LAPIS_ORE,             new MineableBlock(4,   "<#5555ff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_LAPIS_ORE,   new MineableBlock(5,   "<#5555ff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.COAL_ORE,              new MineableBlock(2,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_COAL_ORE,    new MineableBlock(3,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.REDSTONE_ORE,          new MineableBlock(3,   "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_REDSTONE_ORE,new MineableBlock(4,   "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.NETHER_QUARTZ_ORE,     new MineableBlock(8,   "<#ffffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.ANCIENT_DEBRIS,        new MineableBlock(50,  "<#ff55ff>", Sound.BLOCK_ANVIL_LAND));
+        MINEABLE.put(Material.DIAMOND_ORE,           new MineableBlock(40,  "<#55ffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_DIAMOND_ORE, new MineableBlock(40,  "<#55ffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.GOLD_ORE,              new MineableBlock(25,  "<#efa600>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_GOLD_ORE,    new MineableBlock(25,  "<#efa600>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.IRON_ORE,              new MineableBlock(15,  "<#a4a4a4>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_IRON_ORE,    new MineableBlock(15,  "<#a4a4a4>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.EMERALD_ORE,           new MineableBlock(60,  "<#10fc46>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_EMERALD_ORE, new MineableBlock(60,  "<#10fc46>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.LAPIS_ORE,             new MineableBlock(12,  "<#5555ff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_LAPIS_ORE,   new MineableBlock(12,  "<#5555ff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.COAL_ORE,              new MineableBlock(8,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_COAL_ORE,    new MineableBlock(8,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.REDSTONE_ORE,          new MineableBlock(10,  "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.DEEPSLATE_REDSTONE_ORE,new MineableBlock(10,  "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.NETHER_QUARTZ_ORE,     new MineableBlock(20,  "<#ffffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
+        MINEABLE.put(Material.ANCIENT_DEBRIS,        new MineableBlock(100, "<#ff55ff>", Sound.BLOCK_ANVIL_LAND));
     }
 
     private final PSDK plugin;
@@ -64,12 +64,32 @@ public class BlockMineListener implements Listener {
         double money = blockData.coins();
 
         // Bônus ADITIVO da ferramenta (Picareta Eye / Picareta do Kit Suite 30D): +2x que
-        // SOMA ao multiplicador de rank. Ex.: rank Suite 2.25x + picareta 2.0 = 4.25x.
+        // SOMA ao multiplicador de rank. Ex.: rank Suite 2.75x + picareta 2.0 = 4.75x.
         double pickaxeBonus = PSDKItems.getMiningBonus(player.getInventory().getItemInMainHand());
 
-        // Admin Abuse x (VIP + bônus da picareta) multiplicam o valor base; Fortuna não influencia mais.
+        // Bônus de Fortuna: +30% (0.3x) por nível de Fortuna
+        double fortuneBonus = 0;
+        org.bukkit.inventory.ItemStack hand = player.getInventory().getItemInMainHand();
+        if (hand != null && hand.hasItemMeta()) {
+            try { 
+                org.bukkit.enchantments.Enchantment fortune = org.bukkit.enchantments.Enchantment.FORTUNE;
+                if (hand.containsEnchantment(fortune)) {
+                    fortuneBonus = hand.getEnchantmentLevel(fortune) * 0.3;
+                }
+            } catch (NoSuchFieldError e) {
+                // Fallback for older versions if needed (not needed on 1.21, but just in case)
+                try {
+                    org.bukkit.enchantments.Enchantment fortuneOld = (org.bukkit.enchantments.Enchantment) org.bukkit.enchantments.Enchantment.class.getField("LOOT_BONUS_BLOCKS").get(null);
+                    if (hand.containsEnchantment(fortuneOld)) {
+                        fortuneBonus = hand.getEnchantmentLevel(fortuneOld) * 0.3;
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // Admin Abuse x (VIP + bônus da picareta + fortuna) multiplicam o valor base
         money *= plugin.getAdminAbuseManager().getMiningMultiplier();
-        money *= (VipBonus.getMiningMultiplier(player) + pickaxeBonus);
+        money *= (VipBonus.getMiningMultiplier(player) + pickaxeBonus + fortuneBonus);
         money = Math.round(money);   // valor inteiro: o que entra na conta é o mesmo que aparece
         plugin.getEconomyManager().addCoins(player.getUniqueId(), player.getName(), money);
 

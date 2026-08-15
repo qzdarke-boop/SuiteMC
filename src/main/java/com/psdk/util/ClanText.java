@@ -116,23 +116,23 @@ public final class ClanText {
         // Gradient completo: <gradient:#A:#B>
         if (trimmed.startsWith("<gradient")) {
             String open = trimmed.endsWith(">") ? trimmed : trimmed + ">";
-            return open + content + "</gradient>";
+            return open + content + "</gradient><reset>";
         }
         // Gradient sem os <>: gradient:#A:#B
         if (trimmed.toLowerCase().startsWith("gradient")) {
-            return "<" + trimmed + ">" + content + "</gradient>";
+            return "<" + trimmed + ">" + content + "</gradient><reset>";
         }
         // Tag MiniMessage genérica com <> (ex: <#abc123> ou <color:#abc123>)
         if (trimmed.startsWith("<") && trimmed.endsWith(">")) {
-            return trimmed + content;
+            return trimmed + content + "<reset>";
         }
         // Hex puro: #FFFFFF ou #FFF
         if (trimmed.startsWith("#") && VALID_HEX.matcher(trimmed).matches()) {
-            return "<" + trimmed + ">" + content;
+            return "<" + trimmed + ">" + content + "<reset>";
         }
         // Hex sem #: FFFFFF
         if (trimmed.matches("[0-9a-fA-F]{6}")) {
-            return "<#" + trimmed + ">" + content;
+            return "<#" + trimmed + ">" + content + "<reset>";
         }
         // Formato não reconhecido: retorna conteúdo sem cor (evita tag malformada)
         return content;

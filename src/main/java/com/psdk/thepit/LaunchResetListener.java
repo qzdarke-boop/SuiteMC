@@ -121,7 +121,7 @@ public class LaunchResetListener implements Listener {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(
                 "SELECT value FROM settings WHERE key = '" + SETTING_KEY + "'");
              ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) return Long.parseLong(rs.getString("value"));
+            if (rs.next()) return Long.parseLong(rs.getString("VALUE"));
         } catch (Exception ignored) {}
         return 0L;
     }

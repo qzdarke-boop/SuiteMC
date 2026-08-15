@@ -36,9 +36,9 @@ public enum Kit {
 
     private final String name;
     private final Material icon;
-    private final long cooldownMs;
-    private final String displayName;
-    private final List<ItemStack> items;
+    private long cooldownMs;
+    private String displayName;
+    private List<ItemStack> items;
 
     Kit(String name, Material icon, long cooldownMs, String displayName, List<ItemStack> items) {
         this.name        = name;
@@ -55,6 +55,35 @@ public enum Kit {
     public List<ItemStack> getItems() { return items; }
 
     public String configKey() { return name().toLowerCase(); }
+
+    public void load(org.bukkit.configuration.file.FileConfiguration config) {
+        String path = "KITS." + this.name();
+        boolean save = false;
+        
+        if (!config.contains(path + ".COOLDOWN_MS")) { config.set(path + ".COOLDOWN_MS", this.cooldownMs); save = true; }
+        if (!config.contains(path + ".DISPLAY_NAME")) { config.set(path + ".DISPLAY_NAME", this.displayName); save = true; }
+        if (!config.contains(path + ".ITEMS")) { config.set(path + ".ITEMS", this.items); save = true; }
+        
+        this.cooldownMs = config.getLong(path + ".COOLDOWN_MS", this.cooldownMs);
+        this.displayName = config.getString(path + ".DISPLAY_NAME", this.displayName);
+        
+        List<?> list = config.getList(path + ".ITEMS");
+        if (list != null) {
+            List<ItemStack> newItems = new java.util.ArrayList<>();
+            for (Object obj : list) {
+                if (obj instanceof ItemStack is) {
+                    newItems.add(is);
+                }
+            }
+            if (!newItems.isEmpty()) {
+                this.items = newItems;
+            }
+        }
+        
+        if (save) {
+            try { config.save(new java.io.File(com.psdk.PSDK.getInstance().getDataFolder(), "kits.yml")); } catch (Exception ignored) {}
+        }
+    }
 
     private static ItemStack named(Material mat, int amount, String name) {
         ItemStack item = new ItemStack(mat, amount);

@@ -41,7 +41,12 @@ public class PlayerDataManager {
             // grava no cache na MAIN thread, e só se o jogador ainda estiver online
             // (evita ghost-entry/race se ele saiu durante o carregamento async).
             plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (player.isOnline()) cache.put(uuid, data);
+                if (!player.isOnline()) return;
+                // Nunca sobrescreve um registro que já tenha sido carregado de forma
+                // síncrona por /stats ou por uma kill/morte ocorrida logo após o join.
+                // Isso evita perder kills/mortes por race condition do carregamento async.
+                PlayerData existing = cache.putIfAbsent(uuid, data);
+                if (existing != null) existing.setName(name);
             });
         });
     }
@@ -59,7 +64,17 @@ public class PlayerDataManager {
     }
 
     public PlayerData getPlayerData(Player player) {
-        return cache.get(player.getUniqueId());
+        if (player == null) return null;
+        UUID uuid = player.getUniqueId();
+        PlayerData data = cache.get(uuid);
+        if (data != null) return data;
+
+        // Fallback raro: se o carregamento async do join ainda não terminou, carrega
+        // imediatamente para que PlayerDeathEvent nunca deixe de contar kill/morte.
+        // O putIfAbsent também protege contra a thread assíncrona terminar ao mesmo tempo.
+        PlayerData loaded = loadPlayerSync(uuid, player.getName());
+        PlayerData existing = cache.putIfAbsent(uuid, loaded);
+        return existing != null ? existing : loaded;
     }
 
     public PlayerData getPlayerData(UUID uuid) {
@@ -141,9 +156,9 @@ public class PlayerDataManager {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new PlayerData(uuid, rs.getString("name"),
-                            rs.getInt("level"), rs.getLong("xp"),
-                            rs.getInt("kills"), rs.getInt("deaths"),
+                    return new PlayerData(uuid, rs.getString("NAME"),
+                            rs.getInt("LEVEL"), rs.getLong("xp"),
+                            rs.getInt("KILLS"), rs.getInt("DEATHS"),
                             rs.getLong("blocks_placed"), rs.getLong("blocks_broken"));
                 }
             }

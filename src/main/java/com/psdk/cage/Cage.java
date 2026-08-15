@@ -1,6 +1,8 @@
 package com.psdk.cage;
 
 import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.type.Slab;
 
 import java.util.HashMap;
 import java.util.List;
@@ -135,11 +137,43 @@ public class Cage {
                 && z >= minZ + WALL && z <= maxZ - WALL;
     }
 
-    /** True se a localização está no interior desta Jaula (mesmo mundo). */
+    /**
+     * True se a localização está fisicamente no interior desta Jaula (mesmo mundo).
+     *
+     * <p>Além do volume inteiro normal, aceita corretamente jogador em cima de uma slab
+     * inferior preservada no piso. Nesse caso os pés ficam em Y + 0.5 dentro do bloco da
+     * slab, meio bloco abaixo do primeiro Y inteiro do interior. A checagem antiga usava
+     * apenas {@code getBlockY()} e interpretava essa posição válida como lado de fora,
+     * fazendo o PlayerMoveEvent puxar o jogador de volta e causando o travamento/jitter.</p>
+     */
     public boolean isInsideInterior(Location loc) {
         if (loc == null || loc.getWorld() == null) return false;
         if (!loc.getWorld().getName().equals(world)) return false;
-        return isInsideInterior(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+
+        // Caminho normal: interior por blocos inteiros.
+        if (isInsideInterior(bx, by, bz)) return true;
+
+        // Correção para slab BOTTOM usada como piso natural da Jaula.
+        // X/Z ainda precisam estar no interior; só flexibilizamos o Y físico do pé.
+        if (bx < minX + WALL || bx > maxX - WALL
+                || bz < minZ + WALL || bz > maxZ - WALL) {
+            return false;
+        }
+
+        final int firstInteriorY = minY + WALL;
+        final double y = loc.getY();
+        if (y < firstInteriorY - 0.55D || y >= firstInteriorY) return false;
+
+        Block support = loc.getWorld().getBlockAt(bx, firstInteriorY - 1, bz);
+        if (!(support.getBlockData() instanceof Slab slab)) return false;
+        if (slab.getType() != Slab.Type.BOTTOM) return false;
+
+        double slabTop = support.getY() + 0.5D;
+        return Math.abs(y - slabTop) <= 0.075D;
     }
 
     /** True se o bounding box (inclusive a casca) desta Jaula intercepta outro. */

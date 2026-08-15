@@ -39,9 +39,16 @@ public class CrateManager {
         try {
             Connection conn = plugin.getDatabaseManager().getConnection();
 
-            // Migração: adiciona coluna nexo_key_id se não existir
+            // Migrações idempotentes de crates antigas. SQLite lança erro se a coluna já existe;
+            // por isso cada ALTER é isolado e ignorado quando já foi aplicado.
             try (Statement stmt = conn.createStatement()) {
                 stmt.execute("ALTER TABLE crates ADD COLUMN nexo_key_id TEXT NOT NULL DEFAULT ''");
+            } catch (SQLException ignored) {}
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE crates ADD COLUMN rotation_y REAL NOT NULL DEFAULT 0");
+            } catch (SQLException ignored) {}
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE crates ADD COLUMN display_scale REAL NOT NULL DEFAULT -1");
             } catch (SQLException ignored) {}
 
             try (Statement stmt = conn.createStatement();
@@ -52,7 +59,7 @@ public class CrateManager {
                         loadCrateItems(conn, crate);
                         crates.put(crate.getNome(), crate);
                     } catch (Exception e) {
-                        plugin.getLogger().log(Level.WARNING, "Erro ao carregar crate: " + rs.getString("name"), e);
+                        plugin.getLogger().log(Level.WARNING, "Erro ao carregar crate: " + rs.getString("NAME"), e);
                     }
                 }
             }
@@ -64,54 +71,56 @@ public class CrateManager {
     }
 
     private Crate fromResultSet(ResultSet rs) throws SQLException {
-        String name = rs.getString("name");
+        String name = rs.getString("NAME");
         Crate crate = new Crate(name);
-        crate.setTipo(Crate.Tipo.valueOf(rs.getString("tipo")));
-        crate.setVisual(parseVisual(rs.getString("visual")));
-        crate.setTituloMenu(rs.getString("titulo_menu"));
-        crate.setLimiteGlobal(rs.getInt("limite_global"));
+        crate.setTipo(Crate.Tipo.valueOf(rs.getString("TIPO")));
+        crate.setVisual(parseVisual(rs.getString("VISUAL")));
+        crate.setTituloMenu(rs.getString("TITULO_MENU"));
+        crate.setLimiteGlobal(rs.getInt("LIMITE_GLOBAL"));
 
-        String customItemB64 = rs.getString("custom_hologram_item");
+        String customItemB64 = rs.getString("CUSTOM_HOLOGRAM_ITEM");
         if (customItemB64 != null && !customItemB64.isEmpty()) {
             crate.setCustomHologramItem(ItemSerializer.fromBase64(customItemB64));
         }
 
-        String cor = rs.getString("cor");
+        String cor = rs.getString("COR");
         if (cor != null && !cor.isEmpty()) {
             crate.setCor(cor);
         }
 
-        String mundo = rs.getString("mundo");
+        String mundo = rs.getString("MUNDO");
         if (mundo != null && !mundo.isEmpty()) {
             World world = Bukkit.getWorld(mundo);
             if (world != null) {
                 crate.setLocal(new Location(world,
-                        rs.getDouble("loc_x"),
-                        rs.getDouble("loc_y"),
-                        rs.getDouble("loc_z")));
+                        rs.getDouble("LOC_X"),
+                        rs.getDouble("LOC_Y"),
+                        rs.getDouble("LOC_Z")));
             }
         }
 
-        crate.setBlockDisplayUUID(rs.getString("block_display_uuid"));
-        crate.setInteractionUUID(rs.getString("interaction_uuid"));
+        crate.setBlockDisplayUUID(rs.getString("BLOCK_DISPLAY_UUID"));
+        crate.setInteractionUUID(rs.getString("INTERACTION_UUID"));
 
-        String nexoKeyId = rs.getString("nexo_key_id");
+        String nexoKeyId = rs.getString("NEXO_KEY_ID");
         if (nexoKeyId != null && !nexoKeyId.isEmpty()) {
             crate.setNexoKeyId(nexoKeyId);
         }
 
-        try { crate.setPrecoToken(rs.getDouble("preco_token")); } catch (Exception ignored) {}
+        try { crate.setPrecoToken(rs.getDouble("PRECO_TOKEN")); } catch (Exception ignored) {}
+        try { crate.setRotationY(rs.getFloat("ROTATION_Y")); } catch (Exception ignored) {}
+        try { crate.setDisplayScale(rs.getFloat("DISPLAY_SCALE")); } catch (Exception ignored) {}
 
         CrateKey key = new CrateKey();
-        String matStr = rs.getString("key_material");
+        String matStr = rs.getString("KEY_MATERIAL");
         Material mat = matStr != null ? Material.matchMaterial(matStr) : null;
         key.setMaterial(mat != null ? mat : Material.TRIPWIRE_HOOK);
-        key.setDisplayName(rs.getString("key_display_name"));
-        String loreStr = rs.getString("key_lore");
+        key.setDisplayName(rs.getString("KEY_DISPLAY_NAME"));
+        String loreStr = rs.getString("KEY_LORE");
         key.setLore(loreStr != null && !loreStr.isEmpty()
                 ? new ArrayList<>(List.of(loreStr.split("\n")))
                 : new ArrayList<>());
-        key.setNbtKey(rs.getString("key_nbt_key"));
+        key.setNbtKey(rs.getString("KEY_NBT_KEY"));
         crate.setItemChave(key);
 
         return crate;
@@ -137,9 +146,9 @@ public class CrateManager {
             // Reconstrói posicionalmente: índice = slot armazenado, preservando lacunas.
             List<ItemStack> items = new ArrayList<>(Collections.nCopies(Crate.MAX_ITENS, null));
             while (rs.next()) {
-                int slot = rs.getInt("slot");
+                int slot = rs.getInt("SLOT");
                 if (slot < 0 || slot >= Crate.MAX_ITENS) continue;
-                ItemStack item = ItemSerializer.fromBase64(rs.getString("item_data"));
+                ItemStack item = ItemSerializer.fromBase64(rs.getString("ITEM_DATA"));
                 if (item != null) items.set(slot, item);
             }
             crate.setItens(items);
@@ -155,8 +164,9 @@ public class CrateManager {
             try (PreparedStatement ps = conn.prepareStatement("""
                     INSERT OR REPLACE INTO crates
                     (name, tipo, visual, custom_hologram_item, cor, titulo_menu, limite_global, mundo, loc_x, loc_y, loc_z,
-                     block_display_uuid, interaction_uuid, key_material, key_display_name, key_lore, key_nbt_key, nexo_key_id, preco_token)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                     block_display_uuid, interaction_uuid, key_material, key_display_name, key_lore, key_nbt_key, nexo_key_id, preco_token,
+                     rotation_y, display_scale)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
                 ps.setString(1, crate.getNome());
                 ps.setString(2, crate.getTipo().name());
                 ps.setString(3, crate.getVisual().name());
@@ -184,6 +194,8 @@ public class CrateManager {
                 ps.setString(17, key != null ? key.getNbtKey() : "psdk_key_" + crate.getNome());
                 ps.setString(18, crate.getNexoKeyId() != null ? crate.getNexoKeyId() : "");
                 ps.setDouble(19, crate.getPrecoToken());
+                ps.setFloat(20, crate.getRotationY());
+                ps.setFloat(21, crate.getDisplayScale());
 
                 ps.executeUpdate();
             }
@@ -241,6 +253,29 @@ public class CrateManager {
         }
     }
 
+    /**
+     * Consome UMA unidade do estoque global de uma caixa exclusiva de forma atômica.
+     * O estoque representa recompensas efetivamente coletadas, não chaves compradas.
+     */
+    public boolean consumeLimiteGlobal(Crate crate) {
+        if (crate == null || crate.getTipo() != Crate.Tipo.EXCLUSIVA) return true;
+        String sql = "UPDATE crates SET limite_global = limite_global - 1 "
+                + "WHERE name = ? AND limite_global > 0";
+        try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
+            ps.setString(1, crate.getNome());
+            boolean ok = ps.executeUpdate() == 1;
+            if (ok) {
+                crate.setLimiteGlobal(Math.max(0, crate.getLimiteGlobal() - 1));
+            } else {
+                crate.setLimiteGlobal(0);
+            }
+            return ok;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Erro ao consumir limite global da crate " + crate.getNome(), e);
+            return false;
+        }
+    }
+
     // --- Key balance operations ---
 
     public int getSaldo(UUID playerUUID, String crateName) {
@@ -249,7 +284,7 @@ public class CrateManager {
             ps.setString(1, playerUUID.toString());
             ps.setString(2, crateName);
             try (ResultSet rs = ps.executeQuery()) {
-                int val = rs.next() ? rs.getInt("saldo") : 0;
+                int val = rs.next() ? rs.getInt("SALDO") : 0;
                 cacheSet(playerUUID, crateName, val);   // mantém o cache aquecido
                 return val;
             }
@@ -285,7 +320,7 @@ public class CrateManager {
                 try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
                     ps.setString(1, uuid.toString());
                     try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) m.put(rs.getString("crate_name"), rs.getInt("saldo"));
+                        while (rs.next()) m.put(rs.getString("CRATE_NAME"), rs.getInt("SALDO"));
                     }
                 } catch (SQLException e) {
                     plugin.getLogger().log(Level.WARNING, "Erro ao carregar saldos (cache)", e);

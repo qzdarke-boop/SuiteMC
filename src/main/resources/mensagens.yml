@@ -1,0 +1,1406 @@
+﻿# ============================================================
+#  MENSAGENS GERAIS
+# ============================================================
+
+ERROR:
+  NO-PERMISSION: "<#FF0000>Você não tem permissão para usar este comando."
+  PLAYER-ONLY: "<#FF0000>Apenas jogadores podem usar este comando."
+  PLAYER-OFFLINE: "<#FF0000>Jogador não encontrado ou offline."
+  INVALID-NUMBER: "<#FF0000>Número inválido."
+
+ADMINABUSE:
+  START-SHOW: "<#10fc46>Show iniciado!"
+  STOP-SHOW: "<#FF0000>Show encerrado!"
+
+CRATES:
+  GIVEN: "<#10fc46>Chave(s) enviada(s) com sucesso!"
+  RECEIVED: "<#10fc46>Você recebeu {amount} chave(s) da caixa {crate}!"
+
+
+AFK:
+  APENAS-JOGADORES: "<#FF0000>Esse comando é apenas para jogadores."
+  EM-COMBATE: "<#FF0000>Você está em combate! Aguarde sair do combate."
+  JA-AFK: "<#a4a4a4>Você já está AFK!"
+  SPAWN-NAO-DEFINIDO: "<#FF0000>O local AFK ainda não foi definido."
+  TELEPORTANDO: "<#fcc850>Teleportando em <#dea114><bold>{segundos}</bold>s"
+  CANCELADO-MOVIMENTO: "<#e22c27>Cancelado! Você se moveu!"
+  CANCELADO-COMBATE: "<#e22c27>Cancelado! Você entrou em combate!"
+  TELEPORTADO: "<#10fc46>Você foi levado para o AFK!"
+
+  SEM-PERMISSAO: "<#FF0000>Sem permissão."
+  MUNDO-ERRADO: "<#FF0000>Você precisa estar no mundo <#fcc850>{mundo} <#FF0000>para definir o local AFK."
+  SPAWN-DEFINIDO: "<#10fc46>Local AFK definido em <#fcc850>{coords}<#10fc46>!"
+  AVISO-FLAG: "<#fcc850>Aviso: <#a4a4a4>você não está numa região com a flag <#fcc850>AFK<#a4a4a4>. Crie a região e ative a flag com <#fcc850>/regiao flag <nome> afk allow<#a4a4a4>."
+
+  FARMANDO: "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>{coins} coin{plural} em {tempo}s<#a4a4a4>]"
+  FARMANDO-GANHO: "<#efa600>Farmando Coins... <#a4a4a4>[<#fcc850><bold>+</bold>{coins} coin{plural}<#a4a4a4>]"
+  ENTROU-AFK: "<#10fc46>Você está AFK!"
+
+CHAT:
+  # ---- ChatListener ----
+
+  # Quando o chat está travado e o jogador não tem bypass
+  CHAT-DESATIVADO: "<#FF0000>O chat está desativado no momento."
+
+  # Quando o jogador tenta enviar link sem permissão
+  LINK-PROIBIDO: "<#FF0000>Você não pode enviar links no chat!"
+
+  # Quando outro jogador é mencionado na mensagem
+  # Enviado APENAS para o jogador mencionado
+  MENCAO-NOTIFICACAO: "<#F0C039>Você foi mencionado no chat!"
+
+  # Modo /say automático ativo: jogador sem permissão tenta digitar
+  SAY-SEM-PERMISSAO-CHAT: "<#FF0000>Você não tem permissão para usar o modo /say!"
+
+  # ---- TellCommand (/tell, /r, /reply) ----
+
+  # Uso correto do /r
+  TELL-USO-REPLY: "<#FF0000>Uso correto: /r <mensagem>"
+
+  # Ninguém para responder (sem last-messager ou jogador deslogou)
+  TELL-SEM-ALVO-REPLY: "<#FF0000>Não há ninguém para responder ou o jogador deslogou."
+
+  # Uso correto do /tell
+  TELL-USO: "<#FF0000>Uso correto: /tell <jogador> <mensagem>"
+
+  # Jogador alvo não encontrado / offline
+  TELL-ALVO-OFFLINE: "<#FF0000>Esse jogador não foi encontrado ou está offline."
+
+  # Tentou mandar mensagem para si mesmo
+  TELL-SELF: "<#FF0000>Você não pode enviar mensagens para si mesmo!"
+
+  # Alvo desativou mensagens privadas
+  TELL-ALVO-DESATIVOU: "<#FF0000>Este jogador desativou mensagens privadas."
+
+  # Mensagem enviada para o REMETENTE
+  # Placeholders: {target}
+  TELL-ENVIADA: "<#F0C039>Mensagem para <white>{target}<#F0C039>: <white>"
+
+  # Mensagem recebida pelo DESTINATÁRIO
+  # Placeholders: {player}
+  TELL-RECEBIDA: "<#F0C039>Mensagem de <white>{player}<#F0C039>: <white>"
+
+  # Linha de spy para administradores monitorando
+  # Placeholders: {player}, {target}
+  TELL-SPY: "<dark_gray>[SPY] <gray>{player} → {target}: <white>"
+
+  # ---- SayCommand (/say) ----
+
+  # Sem permissão para /say
+  SAY-SEM-PERMISSAO: "<#FF0000>Você não tem permissão!"
+
+  # Uso correto do /say
+  SAY-USO: "<#FF0000>Uso: /say <mensagem> [-s]"
+
+  # ---- AnnounceCommand (/anunciar) ----
+
+  # Sem permissão para /anunciar
+  ANUNCIAR-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para usar este comando."
+
+  # Uso correto do /anunciar
+  ANUNCIAR-USO: "<#F0C039>Uso correto: /anunciar <mensagem>"
+
+  # Confirmação de envio (só para quem executou)
+  ANUNCIAR-CONFIRMACAO: "<#55FF55>Anúncio enviado para todo o servidor."
+
+  # ---- LockCommand (/lockchat) ----
+
+  # Sem permissão para /lockchat
+  LOCK-SEM-PERMISSAO: "<#FF0000>Você não tem permissão!"
+
+  # Chat já está bloqueado
+  LOCK-JA-BLOQUEADO: "<#FF0000>O chat já está bloqueado!"
+
+  # Broadcast quando o chat é bloqueado
+  # Placeholder: {display} = display-name formatado do admin
+  LOCK-BROADCAST: "<#FF0000>O chat foi fechado por: {display}"
+
+  # ---- OpenCommand (/openchat) ----
+
+  # Sem permissão para /openchat
+  OPEN-SEM-PERMISSAO: "<#FF0000>Você não tem permissão!"
+
+  # Chat já está aberto
+  OPEN-JA-ABERTO: "<#00FF00>O chat já está aberto!"
+
+  # Broadcast quando o chat é aberto
+  # Placeholder: {display} = display-name formatado do admin
+  OPEN-BROADCAST: "<#00FF00>O chat foi aberto por:<reset> {display}"
+
+  # ---- ChatClearCommand (/chatclear) ----
+
+  # Sem permissão para /chatclear
+  CHATCLEAR-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para limpar o chat!"
+
+  # Broadcast após limpar o chat
+  # Placeholder: {display} = display-name formatado do admin
+  CHATCLEAR-BROADCAST: "<#00FF00>O chat foi limpo por: {display}"
+
+  # ---- LastMsgCommand (/lastmsg) ----
+
+  # Sem permissão para /lastmsg
+  LASTMSG-SEM-PERMISSAO: "<#FF0000>Sem permissão!"
+
+  # Uso correto do /lastmsg
+  LASTMSG-USO: "<#FF0000>Uso: /lastmsg <jogador>"
+
+  # Jogador alvo não encontrado
+  LASTMSG-ALVO-NAO-ENCONTRADO: "<#FF0000>Jogador não encontrado."
+
+  # Nenhuma mensagem recente para o alvo
+  # Placeholder: {display} = display-name formatado do alvo
+  LASTMSG-SEM-MENSAGENS: "<#FF9000>Nenhuma mensagem recente de {display}"
+
+  # Cabeçalho da lista de mensagens
+  # Placeholder: {display} = display-name formatado do alvo
+  LASTMSG-CABECALHO: "<#FF9000>Últimas mensagens de {display}<#FF9000>:"
+
+  # Cada linha de mensagem histórica
+  LASTMSG-LINHA: "<dark_gray>- <white>"
+
+  # ---- SpyCommand (/spy) ----
+
+  # Sem permissão para /spy
+  SPY-SEM-PERMISSAO: "<#FF0000>Você não tem permissão!"
+
+  # SPY desativado
+  SPY-DESATIVADO: "<#FF0000>Monitoramento de mensagens (SPY) desativado."
+
+  # SPY ativado
+  SPY-ATIVADO: "<#00FF00>Monitoramento de mensagens (SPY) ativado!"
+
+  # ---- SayToggleCommand (/saytoggle) ----
+
+  # Modo /say desativado
+  SAYTOGGLE-DESATIVADO: "<#FF0000>Modo /say desativado."
+
+  # Modo /say silencioso ativado
+  SAYTOGGLE-ATIVADO-SILENCIOSO: "<#00FF00>Modo /say <bold>SILENCIOSO</bold> ativado!"
+
+  # Modo /say com som ativado
+  SAYTOGGLE-ATIVADO: "<#00FF00>Modo /say ativado! (Com som)"
+
+
+CLAN:
+  # ── Geral ────────────────────────────────────────────────────────────────
+
+  # Apenas jogadores podem usar este comando
+  APENAS-JOGADORES: "<#FF0000>Apenas jogadores podem usar este comando."
+
+  # Apenas jogadores (versão curta, usada em /ally e /cc)
+  APENAS-JOGADORES-CURTO: "<#FF0000>Apenas jogadores."
+
+  # Sem permissão (admin)
+  SEM-PERMISSAO-ADMIN: "<#FF0000>Sem permissão!"
+
+  # Jogador não está em um clan
+  SEM-CLAN: "<#FF0000>Você não está em um clan!"
+
+  # Jogador já está em um clan
+  JA-EM-CLAN: "<#FF0000>Você já está em um clan!"
+
+  # Clan não encontrado (genérico)
+  CLAN-NAO-ENCONTRADO: "<#FF0000>Clan não encontrado."
+
+  # ── /clan (uso) ───────────────────────────────────────────────────────────
+
+  # Uso inválido de /clan
+  USO-CLAN: "<#FF0000>Uso: /clan [criar|deletar|aceitar|sair|convidar|info|chat|ally|unally]"
+
+  # ── /clan criar ───────────────────────────────────────────────────────────
+
+  # Uso inválido de /clan criar
+  CRIAR-USO: "<#FF0000>Uso: /clan criar <tag> <nome>"
+
+  # Tag com caracteres inválidos
+  CRIAR-TAG-INVALIDA: "<#FF0000>A tag deve conter apenas letras e números!"
+
+  # Tag fora do tamanho (3-4 chars)
+  CRIAR-TAG-TAMANHO: "<#FF0000>A tag deve ter 3-4 caracteres!"
+
+  # Tag muito curta (modo infiniteTag)
+  CRIAR-TAG-MINIMO: "<#FF0000>A tag deve ter pelo menos 2 caracteres!"
+
+  # Nome fora do tamanho (3-16 chars)
+  CRIAR-NOME-TAMANHO: "<#FF0000>O nome deve ter entre 3 e 16 caracteres!"
+
+  # Clan criado com sucesso (placeholder: {tag} e {clan})
+  CRIAR-SUCESSO: "<#10fc46>Clan <white>[{tag}] {clan} <#10fc46>criado com sucesso!"
+
+  # Erro ao criar clan
+  CRIAR-ERRO: "<#FF0000>Não foi possível criar o clan. Tag já existe ou dados inválidos."
+
+  # ── /clan deletar ─────────────────────────────────────────────────────────
+
+  # Apenas o líder pode deletar
+  DELETAR-SEM-PERMISSAO: "<#FF0000>Apenas o líder pode deletar o clan!"
+
+  # Clan deletado (feedback para o líder)
+  DELETAR-SUCESSO: "<#FF0000>Seu clan foi desfeito."
+
+  # ── /clan aceitar ─────────────────────────────────────────────────────────
+
+  # Uso inválido de /clan aceitar
+  ACEITAR-USO: "<#FF0000>Uso: /clan aceitar <tag>"
+
+  # Jogador entrou no clan (para si mesmo; placeholder: {tag})
+  ACEITAR-ENTROU: "<#10fc46>Você entrou no clan <white>[{tag}]<#10fc46>!"
+
+  # Notificação ao líder quando alguém aceita (placeholder: {player})
+  ACEITAR-NOTIFICA-LIDER: "<#10fc46>{player} <#10fc46>entrou no clan!"
+
+  # Convite não encontrado / expirado / clan cheio
+  ACEITAR-CONVITE-INVALIDO: "<#FF0000>Convite não encontrado, expirado, ou clan lotado."
+
+  # ── /clan sair ────────────────────────────────────────────────────────────
+
+  # Líder tentando sair sem deletar
+  SAIR-LIDER: "<#FF0000>O líder não pode sair do clan! Use /clan deletar para desfazer."
+
+  # Jogador saiu do clan (placeholder: {tag})
+  SAIR-SUCESSO: "<#FF0000>Você saiu do clan <white>{tag}<#FF0000>."
+
+  # ── /clan convidar ────────────────────────────────────────────────────────
+
+  # Uso inválido de /clan convidar
+  CONVIDAR-USO: "<#FF0000>Uso: /clan convidar <jogador>"
+
+  # Apenas o líder pode convidar
+  CONVIDAR-SEM-PERMISSAO: "<#FF0000>Apenas o líder pode convidar jogadores!"
+
+  # Clan já atingiu limite de membros
+  CONVIDAR-CLAN-CHEIO: "<#FF0000>Seu clan já atingiu o limite de 15 membros!"
+
+  # Jogador alvo não encontrado ou offline
+  CONVIDAR-JOGADOR-OFFLINE: "<#FF0000>Jogador não encontrado ou offline."
+
+  # Não pode convidar a si mesmo
+  CONVIDAR-SI-MESMO: "<#FF0000>Você não pode convidar a si mesmo!"
+
+  # Alvo já está em um clan
+  CONVIDAR-JA-EM-CLAN: "<#FF0000>Este jogador já está em um clan!"
+
+  # Convite enviado com sucesso (placeholder: {player})
+  CONVIDAR-ENVIADO: "<#10fc46>Convite enviado para <white>{player}<#10fc46>!"
+
+  # Mensagem recebida pelo convidado (placeholder: {tag} e {clan})
+  CONVIDAR-RECEBIDO: "<#10fc46>Você recebeu um convite do clan <white>[{tag}] {clan}<#10fc46>!"
+
+  # Dica de como aceitar (placeholder: {tag})
+  CONVIDAR-DICA-ACEITAR: "<gray>Use <yellow>/clan aceitar {tag} <gray>para aceitar."
+
+  # Erro ao enviar convite
+  CONVIDAR-ERRO: "<#FF0000>Não foi possível enviar o convite."
+
+  # ── /clan chat ────────────────────────────────────────────────────────────
+
+  # Uso inválido de /clan chat
+  CHAT-USO: "<#FF0000>Uso: /clan chat <mensagem>"
+
+  # Uso inválido de /c <mensagem>
+  CHAT-C-USO: "<#FF0000>Uso: /c <mensagem>"
+
+  # ── /clan info ────────────────────────────────────────────────────────────
+
+  # (sem mensagens de feedback — o info só exibe dados, não há erros exclusivos)
+
+  # ── /clan ally / /clan unally ─────────────────────────────────────────────
+
+  # Apenas o líder pode gerenciar aliados
+  ALLY-SEM-PERMISSAO: "<#FF0000>Apenas o líder pode gerenciar aliados!"
+
+  # Aliança formada (placeholder: {tag})
+  ALLY-FORMADA: "<#10fc46>Aliança formada com <white>[{tag}]<#10fc46>!"
+
+  # Erro ao formar aliança
+  ALLY-ERRO: "<#FF0000>Não foi possível formar aliança."
+
+  # Uso inválido de /clan ally
+  ALLY-USO: "<#FF0000>Uso: /clan ally <tag>"
+
+  # Aliança removida (placeholder: {tag})
+  UNALLY-REMOVIDA: "<#10fc46>Aliança removida com <white>[{tag}]<#10fc46>."
+
+  # Erro ao remover aliança
+  UNALLY-ERRO: "<#FF0000>Não foi possível remover aliança."
+
+  # Uso inválido de /clan unally
+  UNALLY-USO: "<#FF0000>Uso: /clan unally <tag>"
+
+  # ── /ally ────────────────────────────────────────────────────────────────
+
+  # Uso inválido de /ally chat
+  ALLY-CHAT-USO: "<#FF0000>Uso: /ally chat <mensagem>"
+
+  # Não pode aliar ao próprio clan
+  ALLY-PROPRIO-CLAN: "<#FF0000>Não pode aliar ao próprio clan."
+
+  # Aliança formada via /ally (com ClanText inline; placeholder: usa tag bruta)
+  ALLY-ADD-SUCESSO-OUTRO: "<#fcc850>O clan {clanTag} <#fcc850>formou aliança com vocês!"
+
+  # Não foi possível formar aliança (já são aliados)
+  ALLY-ADD-ERRO: "<#FF0000>Não foi possível formar aliança (já são aliados?)."
+
+  # Aliança removida via /ally remove
+  ALLY-REMOVE-SUCESSO: "<gray>Aliança removida."
+
+  # Erro ao remover aliança via /ally remove
+  ALLY-REMOVE-ERRO: "<#FF0000>Não foi possível remover aliança."
+
+  # Sem aliados (lista vazia)
+  ALLY-LISTA-VAZIA: "<#848c94>Seu clan não tem aliados. Use <white>/ally <tag> <#848c94>para aliar."
+
+  # Cabeçalho da lista de aliados
+  ALLY-LISTA-CABECALHO: "<#fcc850><bold>Aliados do seu clan:"
+
+  # Sem aliados no chat de aliança
+  ALLY-SEM-ALIADOS: "<#fcc850>Seu clan não tem aliados no momento."
+
+  # Uso inválido de /ally remove
+  ALLY-REMOVE-USO: "<#FF0000>Uso: /ally remove <tag>"
+
+  # Uso inválido de /a
+  A-USO: "<#FF0000>Uso: /a <mensagem>"
+
+  # ── Input (chat interativo) ───────────────────────────────────────────────
+
+  # Processo cancelado (digitou 'cancelar')
+  INPUT-CANCELADO: "<gray>Processo cancelado."
+
+  # Solicitação para digitar o nick do convidado
+  INPUT-CONVIDAR-PROMPT: "<#10fc46>Digite o nick do jogador para convidar para o clan."
+
+  # Dica para cancelar durante input
+  INPUT-CANCELAR-DICA: "<gray>Para anular o processo, digite 'cancelar'."
+
+  # Preço inválido no mercado
+  MERCADO-PRECO-INVALIDO: "<#FF0000>Preço inválido! Digite um número."
+
+  # Preço fora do intervalo permitido
+  MERCADO-PRECO-FORA-LIMITE: "<#FF0000>O preço deve ser entre 1 e 1.000.000 coins!"
+
+  # Erro interno: item sumiu do cache
+  MERCADO-ITEM-ERRO: "<#FF0000>Erro: item não encontrado."
+
+  # Erro ao serializar item
+  MERCADO-SERIALIZAR-ERRO: "<#FF0000>Erro ao serializar o item."
+
+  # Item listado no mercado (placeholder: {price})
+  MERCADO-LISTADO: "<#10fc46>Item listado no mercado por <#fcc850>{price} coins<#10fc46>!"
+
+  # Erro ao listar item no mercado
+  MERCADO-LISTAR-ERRO: "<#FF0000>Erro ao listar item no mercado."
+
+  # ── GUI — ClanGUIListener (feedbacks de sendMessage) ─────────────────────
+
+  # Apenas o líder pode alterar a cor (menu principal e menu de cores)
+  GUI-COR-SEM-PERMISSAO: "<#FF0000>Apenas o líder pode alterar a cor!"
+
+  # Apenas o líder pode gerenciar permissões
+  GUI-PERM-SEM-PERMISSAO: "<#FF0000>Apenas o líder pode gerenciar permissões!"
+
+  # Clan agora é público
+  GUI-PUBLICO: "<#10fc46>Seu clan agora é <bold>público<reset><#10fc46>!"
+
+  # Clan agora é privado
+  GUI-PRIVADO: "<#FF0000>Seu clan agora é <bold>privado<reset><#FF0000>."
+
+  # Sem permissão para usar o baú
+  GUI-BAU-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para usar o baú!"
+
+  # Sem permissão para usar o mercado
+  GUI-MERCADO-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para usar o mercado!"
+
+  # Clan desfeito via GUI (para o líder)
+  GUI-CLAN-DESFEITO: "<#FF0000>Seu clan foi desfeito."
+
+  # Saiu do clan via GUI
+  GUI-SAIU-CLAN: "<#FF0000>Você saiu do clan."
+
+  # Funcionalidade em breve
+  GUI-EM-BREVE: "<#FF0000>Esta funcionalidade estará disponível em breve!"
+
+  # Prompt para digitar nick do convidado (via GUI — mesma do input)
+  GUI-CONVIDAR-PROMPT: "<#10fc46>Digite o nick do jogador para convidar para o clan."
+
+  # Dica de cancelar (reutiliza a do input)
+  GUI-CANCELAR-DICA: "<gray>Para anular o processo, digite 'cancelar'."
+
+  # Solicitação recusada (placeholder: {player})
+  GUI-SOLICITACAO-RECUSADA: "<#FF0000>Solicitação de <#cbd1d7>{player} <#FF0000>recusada."
+
+  # Membro aceito na solicitação (placeholder: {player})
+  GUI-SOLICITACAO-ACEITA-LIDER: "<#10fc46>{player} entrou no clan!"
+
+  # Solicitação aceita — notifica quem foi aceito (placeholder: {tag})
+  GUI-SOLICITACAO-ACEITA-JOGADOR: "<#10fc46>Sua solicitação para <white>[{tag}]<#10fc46> foi aceita!"
+
+  # Não foi possível aceitar solicitação (clan cheio / já em clan)
+  GUI-SOLICITACAO-ERRO: "<#FF0000>Não foi possível aceitar (clan cheio ou jogador já em um clan)."
+
+  # Sem permissão para gerenciar solicitações
+  GUI-SOLICITACOES-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para gerenciar solicitações!"
+
+  # Entrou no clan via GUI pública — para o jogador (placeholder: {tag})
+  GUI-ENTROU-CLAN: "<#10fc46>Você entrou no clan <white>[{tag}]<#10fc46>!"
+
+  # Notificação para membros quando alguém entra (placeholder: {player})
+  GUI-MEMBRO-ENTROU: "<#10fc46>{player} entrou no clan!"
+
+  # Não foi possível entrar no clan (cheio / erro)
+  GUI-ENTRAR-ERRO: "<#FF0000>Não foi possível entrar no clan (cheio ou erro)."
+
+  # Solicitação de entrada enviada — para o jogador (placeholder: {tag})
+  GUI-SOLICITACAO-ENVIADA: "<#10fc46>Solicitação enviada para <white>[{tag}]<#10fc46>! Aguarde a aprovação do líder."
+
+  # Notificação ao líder de nova solicitação (placeholder: {player})
+  GUI-SOLICITACAO-NOTIFICA-LIDER: "<#ffd250>{player} solicitou entrada no clan! Veja em Membros & Solicitações."
+
+  # Já solicitou ou não pode entrar
+  GUI-JA-SOLICITOU: "<gray>Você já solicitou entrada ou não pode entrar neste clan."
+
+  # Convite recusado via GUI (placeholder: {tag})
+  GUI-CONVITE-RECUSADO: "<#FF0000>Convite de <white>{tag} <#FF0000>recusado."
+
+  # Não foi possível aceitar o convite via GUI
+  GUI-CONVITE-ACEITAR-ERRO: "<#FF0000>Não foi possível aceitar o convite."
+
+  # Já está em um clan (clicou em clan público)
+  GUI-JA-EM-CLAN: "<#FF0000>Você já está em um clan!"
+
+  # Sem permissão para a cor clicada
+  GUI-COR-SEM-PERM: "<#FF0000>Você não tem permissão para esta cor!"
+
+  # Permissão necessária (complemento da linha acima — prefixo dark_gray: {perm})
+  GUI-COR-PERM-INFO: "<dark_gray>Permissão: {perm}"
+
+  # Cor do clan alterada com sucesso
+  GUI-COR-ALTERADA: "<#10fc46>Cor do clan alterada!"
+
+  # Permissão atualizada
+  GUI-PERM-ATUALIZADA: "<#10fc46>Permissão atualizada!"
+
+  # Segure um item na mão para vender
+  GUI-MERCADO-SEM-ITEM: "<#FF0000>Segure um item na mão principal para vender!"
+
+  # Prompt de preço no mercado
+  GUI-MERCADO-PRECO-PROMPT: "<#10fc46>Digite o preço em coins para vender o item:"
+
+  # Dica de cancelar (mercado)
+  GUI-MERCADO-CANCELAR-DICA: "<gray>Para cancelar, digite 'cancelar'."
+
+  # Item removido do mercado pelo vendedor
+  GUI-MERCADO-ITEM-REMOVIDO: "<#10fc46>Item removido do mercado!"
+
+  # Item não está mais disponível
+  GUI-MERCADO-INDISPONIVEL: "<#FF0000>Este item não está mais disponível."
+
+  # Coins insuficientes (placeholder: {price})
+  GUI-MERCADO-COINS-INSUFICIENTES: "<#FF0000>Você não tem coins suficientes! Necessário: <white>{price}"
+
+  # Item comprado (para o comprador; placeholder: {price})
+  GUI-MERCADO-COMPRADO: "<#10fc46>Item comprado por <#fcc850>{price} coins<#10fc46>!"
+
+  # Notificação ao vendedor quando item é comprado (placeholder: {player} e {price})
+  GUI-MERCADO-VENDIDO: "<#10fc46>{player} comprou seu item por <#fcc850>{price} coins<#10fc46>!"
+
+  # Baú já está sendo usado por outro jogador (placeholder: {player})
+  GUI-BAU-EM-USO: "<#FF0000>O baú do clan já está sendo usado por <#fcc850>{player}<#FF0000>. Aguarde ele fechar."
+
+  # ── /clanAdmin ────────────────────────────────────────────────────────────
+
+  # Sem permissão para /clanAdmin
+  ADMIN-SEM-PERMISSAO: "<#FF0000>Sem permissão!"
+
+  # Uso inválido de /clanAdmin delete
+  ADMIN-DELETE-USO: "<#fcc850>/clanAdmin delete <tag>"
+
+  # Clan não encontrado no delete (placeholder: {tag})
+  ADMIN-DELETE-CLAN-NAO-ENCONTRADO: "<#FF0000>Clan <bold>{tag}</bold> não encontrado!"
+
+  # Clan deletado com sucesso (placeholder: {clan})
+  ADMIN-DELETE-SUCESSO: "<#10fc46>Clan <bold>{clan}</bold> deletado!"
+
+  # Clan deletado por admin — notifica membros online
+  ADMIN-DELETE-NOTIFICA-MEMBRO: "<#FF0000>Seu clan foi deletado por um administrador!"
+
+  # Erro ao deletar clan
+  ADMIN-DELETE-ERRO: "<#FF0000>Erro ao deletar clan!"
+
+  # Uso inválido de /clanAdmin transfer
+  ADMIN-TRANSFER-USO: "<#fcc850>/clanAdmin transfer <tag> <player>"
+
+  # Clan não encontrado no transfer
+  ADMIN-TRANSFER-CLAN-NAO-ENCONTRADO: "<#FF0000>Clan não encontrado!"
+
+  # Jogador não é membro do clan (placeholder: {player})
+  ADMIN-TRANSFER-NAO-MEMBRO: "<#FF0000><bold>{player}</bold> não é membro do clan!"
+
+  # Liderança transferida (placeholder: {clan} e {player})
+  ADMIN-TRANSFER-SUCESSO: "<#10fc46>Liderança de <bold>{clan}</bold> transferida para <bold>{player}</bold>!"
+
+  # Notifica novo líder (placeholder: {clan})
+  ADMIN-TRANSFER-NOVO-LIDER: "<#fcc850>Você agora é o líder do clan <bold>{clan}</bold>!"
+
+  # Erro ao transferir liderança
+  ADMIN-TRANSFER-ERRO: "<#FF0000>Erro ao transferir liderança!"
+
+  # Uso inválido de /clanAdmin color
+  ADMIN-COLOR-USO: "<#fcc850>/clanAdmin color <list|add|remove|giveKey|givePacote|pacote> [args]"
+
+  # Ação desconhecida no subcomando color
+  ADMIN-COLOR-ACAO-DESCONHECIDA: "<#FF0000>Ação desconhecida! Use: list, add, remove, giveKey, givePacote, pacote"
+
+  # Nenhuma cor registrada
+  ADMIN-COLOR-VAZIA: "<#fcc850>Nenhuma cor registrada."
+
+  # Uso inválido de /clanAdmin color add
+  ADMIN-COLOR-ADD-USO: "<#fcc850>/clanAdmin color add <name> <hex> <displayName>"
+
+  # Formato de hex inválido
+  ADMIN-COLOR-ADD-HEX-INVALIDO: "<#FF0000>Formato inválido! Use: <#RRGGBB>"
+
+  # Cor com mesmo nome já existe
+  ADMIN-COLOR-ADD-JA-EXISTE: "<#FF0000>Já existe uma cor com esse nome!"
+
+  # Cor criada (placeholder: {color})
+  ADMIN-COLOR-ADD-SUCESSO: "<#10fc46>Cor <bold>{color}</bold> criada!"
+
+  # Uso inválido de /clanAdmin color remove
+  ADMIN-COLOR-REMOVE-USO: "<#fcc850>/clanAdmin color remove <name>"
+
+  # Cor não encontrada no remove
+  ADMIN-COLOR-REMOVE-NAO-ENCONTRADA: "<#FF0000>Cor não encontrada!"
+
+  # Cor removida com sucesso
+  ADMIN-COLOR-REMOVE-SUCESSO: "<#10fc46>Cor removida!"
+
+  # Uso inválido de /clanAdmin color giveKey
+  ADMIN-GIVEKEY-USO: "<#fcc850>/clanAdmin color giveKey <colorName> <player> [amount]"
+
+  # Cor não encontrada nas listas (placeholder: {color})
+  ADMIN-GIVEKEY-COR-NAO-ENCONTRADA: "<#FF0000>Cor <bold>{color}</bold> não encontrada nas listas de cores!"
+
+  # Dica de nomes válidos
+  ADMIN-GIVEKEY-DICA: "<#848c94>Use um nome exato das listas: branco, vermelho, arcoiris, fogo, rainbow, etc."
+
+  # Jogador offline no giveKey
+  ADMIN-GIVEKEY-JOGADOR-OFFLINE: "<#FF0000>Jogador não encontrado ou offline!"
+
+  # Quantidade inválida
+  ADMIN-QUANTIDADE-INVALIDA: "<#FF0000>Quantidade inválida!"
+
+  # Inventário cheio — chave dropada
+  ADMIN-GIVEKEY-OVERFLOW: "<#fcc850>Inventário cheio — chave dropada no chão!"
+
+  # Chave enviada (placeholder: {color} e {player})
+  ADMIN-GIVEKEY-SUCESSO: "<#10fc46>Chave de cor {color} <#10fc46>enviada para <bold>{player}</bold>!"
+
+  # Jogador recebeu a chave (placeholder: {color})
+  ADMIN-GIVEKEY-RECEBEU: "<#fcc850>Você recebeu uma <bold>Chave de Cor</bold>: {color}"
+
+  # Dica de uso da chave
+  ADMIN-GIVEKEY-DICA-USO: "<#848c94>Clique direito para desbloquear a cor!"
+
+  # Uso inválido de /clanAdmin color givePacote
+  ADMIN-GIVEPACOTE-USO: "<#fcc850>/clanAdmin color givePacote <player> <solida|gradiente|animada|qualquer> [qtd]"
+
+  # Jogador offline no givePacote
+  ADMIN-GIVEPACOTE-JOGADOR-OFFLINE: "<#FF0000>Jogador não encontrado ou offline!"
+
+  # Tipo inválido no givePacote
+  ADMIN-GIVEPACOTE-TIPO-INVALIDO: "<#FF0000>Tipo inválido! Use: solida, gradiente, animada, qualquer"
+
+  # Inventário cheio no givePacote — dropado
+  ADMIN-GIVEPACOTE-OVERFLOW: "<#fcc850>Inventário cheio! O pacotinho foi dropado no chão."
+
+  # Pacotinho enviado (placeholder: {tipo}, {amount} e {player})
+  ADMIN-GIVEPACOTE-SUCESSO: "<#10fc46>Pacotinho <bold>{tipo}</bold> × {amount} enviado para <bold>{player}</bold>!"
+
+  # Jogador recebeu pacotinho (placeholder: {amount} e {tipo})
+  ADMIN-GIVEPACOTE-RECEBEU: "<#fcc850>Você recebeu {amount}× <bold>Pacotinho de Cor — {tipo}</bold>! Clique com o botão direito para abrir."
+
+  # /clanAdmin color pacote — sub-usos
+  ADMIN-PACOTE-USO: "<#fcc850>/clanAdmin color pacote <create|delete|list|addcolor|removecolor|setnexo|setmat|giveitem>"
+
+  # Nenhum pacotinho customizado
+  ADMIN-PACOTE-VAZIO: "<#fcc850>Nenhum pacotinho customizado."
+
+  # Uso inválido de pacote create
+  ADMIN-PACOTE-CREATE-USO: "<#fcc850>/clanAdmin color pacote create <name> <displayName>"
+
+  # Pacotinho já existe
+  ADMIN-PACOTE-CREATE-JA-EXISTE: "<#FF0000>Já existe um pacotinho com esse nome!"
+
+  # Pacotinho criado (placeholder: {name})
+  ADMIN-PACOTE-CREATE-SUCESSO: "<#10fc46>Pacotinho <bold>{name}</bold> criado!"
+
+  # Erro ao criar pacotinho
+  ADMIN-PACOTE-CREATE-ERRO: "<#FF0000>Erro ao criar pacotinho."
+
+  # Uso inválido de pacote delete
+  ADMIN-PACOTE-DELETE-USO: "<#fcc850>/clanAdmin color pacote delete <name>"
+
+  # Pacotinho deletado
+  ADMIN-PACOTE-DELETE-SUCESSO: "<#10fc46>Pacotinho deletado!"
+
+  # Erro ao deletar pacotinho
+  ADMIN-PACOTE-DELETE-ERRO: "<#FF0000>Erro ao deletar."
+
+  # Uso inválido de pacote addcolor
+  ADMIN-PACOTE-ADDCOLOR-USO: "<#fcc850>/clanAdmin color pacote addcolor <pacote> <corName>"
+
+  # Pacotinho não encontrado
+  ADMIN-PACOTE-NAO-ENCONTRADO: "<#FF0000>Pacotinho não encontrado!"
+
+  # Cor não encontrada nas listas (addcolor)
+  ADMIN-PACOTE-ADDCOLOR-COR-NAO-ENCONTRADA: "<#FF0000>Cor não encontrada nas listas!"
+
+  # Cor adicionada ao pacotinho (placeholder: {color} e {name})
+  ADMIN-PACOTE-ADDCOLOR-SUCESSO: "<#10fc46>Cor <bold>{color}</bold> adicionada ao pacotinho <bold>{name}</bold>!"
+
+  # Cor já existe no pacotinho
+  ADMIN-PACOTE-ADDCOLOR-JA-EXISTE: "<#FF0000>Cor já existe no pacotinho."
+
+  # Uso inválido de pacote removecolor
+  ADMIN-PACOTE-REMOVECOLOR-USO: "<#fcc850>/clanAdmin color pacote removecolor <pacote> <corName>"
+
+  # Cor removida do pacotinho
+  ADMIN-PACOTE-REMOVECOLOR-SUCESSO: "<#10fc46>Cor removida do pacotinho!"
+
+  # Cor não encontrada no pacotinho
+  ADMIN-PACOTE-REMOVECOLOR-NAO-ENCONTRADA: "<#FF0000>Cor não encontrada no pacotinho."
+
+  # Uso inválido de pacote setnexo
+  ADMIN-PACOTE-SETNEXO-USO: "<#fcc850>/clanAdmin color pacote setnexo <pacote> <nexoId|reset>"
+
+  # Nexo ID atualizado
+  ADMIN-PACOTE-SETNEXO-SUCESSO: "<#10fc46>Nexo ID atualizado!"
+
+  # Erro ao atualizar nexo ID
+  ADMIN-PACOTE-SETNEXO-ERRO: "<#FF0000>Erro ao atualizar."
+
+  # Uso inválido de pacote setmat
+  ADMIN-PACOTE-SETMAT-USO: "<#fcc850>/clanAdmin color pacote setmat <pacote> <material>"
+
+  # Material inválido
+  ADMIN-PACOTE-SETMAT-MATERIAL-INVALIDO: "<#FF0000>Material inválido!"
+
+  # Material atualizado (placeholder: {mat})
+  ADMIN-PACOTE-SETMAT-SUCESSO: "<#10fc46>Material atualizado para <bold>{mat}</bold>!"
+
+  # Erro ao atualizar material
+  ADMIN-PACOTE-SETMAT-ERRO: "<#FF0000>Erro ao atualizar."
+
+  # Uso inválido de pacote giveitem
+  ADMIN-PACOTE-GIVEITEM-USO: "<#fcc850>/clanAdmin color pacote giveitem <pacote> <player> [qtd]"
+
+  # Jogador offline no giveitem
+  ADMIN-PACOTE-GIVEITEM-JOGADOR-OFFLINE: "<#FF0000>Jogador offline!"
+
+  # Item enviado (placeholder: {name}, {amount} e {player})
+  ADMIN-PACOTE-GIVEITEM-SUCESSO: "<#10fc46>Pacotinho <bold>{name}</bold> × {amount} enviado para <bold>{player}</bold>!"
+
+  # Jogador recebeu (placeholder: {amount} e {display})
+  ADMIN-PACOTE-GIVEITEM-RECEBEU: "<#fcc850>Você recebeu {amount}× <bold>{display}</bold>!"
+
+  # Ação desconhecida no pacote
+  ADMIN-PACOTE-ACAO-DESCONHECIDA: "<#FF0000>Uso: /clanAdmin color pacote <create|delete|list|addcolor|removecolor|setnexo|setmat|giveitem>"
+
+  # ── ClanColorActivateListener ─────────────────────────────────────────────
+
+  # Pacotinho customizado não existe mais no servidor
+  ATIVAR-PACOTE-NAO-EXISTE: "<#FF0000>Este pacotinho não existe mais no servidor."
+
+  # Pacotinho customizado sem cores configuradas
+  ATIVAR-PACOTE-SEM-CORES-CONFIG: "<#FF0000>Este pacotinho não tem cores configuradas!"
+
+  # Nenhuma cor válida encontrada no pacotinho customizado
+  ATIVAR-PACOTE-SEM-COR-VALIDA: "<#FF0000>Nenhuma cor válida encontrada neste pacotinho."
+
+  # Já possuía todas as cores — recebeu novamente (placeholder: {color})
+  ATIVAR-PACOTE-JA-TINHA: "<#fcc850>Você já tinha todas! Recebeu novamente: {color}"
+
+  # Pacotinho aberto, cor desbloqueada (placeholder: {color})
+  ATIVAR-PACOTE-DESBLOQUEADA: "<#10fc46>Pacotinho aberto! Cor desbloqueada: {color}"
+
+  # Dica de uso após desbloquear cor (pacotinho)
+  ATIVAR-DICA-APLICAR: "<#848c94>Use <white>/clan <#848c94>→ <white>Cor do Clan <#848c94>para aplicar."
+
+  # Nenhuma cor disponível no pacotinho padrão
+  ATIVAR-PACOTE-PADRAO-VAZIO: "<#FF0000>Não há cores disponíveis neste pacotinho!"
+
+  # Cor específica já desbloqueada (placeholder: {color})
+  ATIVAR-CHAVE-JA-POSSUI: "<#fcc850>Você já possui a cor {color} <#fcc850>desbloqueada!"
+
+  # Cor específica desbloqueada (placeholder: {color})
+  ATIVAR-CHAVE-DESBLOQUEADA: "<#10fc46>Cor {color} <#10fc46>desbloqueada!"
+
+  # Chave de cor customizada (db) — cor não existe mais
+  ATIVAR-CHAVE-INVALIDA: "<#FF0000>Essa chave pertence a uma cor que não existe mais."
+
+  # Cor customizada (db) — já possui
+  ATIVAR-CHAVE-DB-JA-POSSUI: "<#fcc850>Você já possui esta cor desbloqueada!"
+
+  # Cor customizada (db) — desbloqueada (placeholder: {color})
+  ATIVAR-CHAVE-DB-DESBLOQUEADA: "<#10fc46>Cor <white>{color} <#10fc46>desbloqueada!"
+
+  # LuckPerms não encontrado
+  ATIVAR-LUCKPERMS-NAO-ENCONTRADO: "<#FF0000>Erro: LuckPerms não encontrado no servidor."
+
+  # Erro ao carregar perfil de permissões
+  ATIVAR-LUCKPERMS-PERFIL-ERRO: "<#FF0000>Erro ao carregar seu perfil de permissões."
+
+
+COLINA:
+  SETAR-SUCESSO: "<#10fc46>Colina setada em <#fcc850>{x}, {y}, {z}<#10fc46>!"
+  SEM-PERMISSAO-REMOVER: "<#FF0000>Sem permissao."
+  REMOVER-SUCESSO: "<#10fc46>Colina removida com sucesso!"
+  APENAS-JOGADORES: "<#FF0000>Apenas jogadores."
+  SEM-PERMISSAO-SETAR: "<#FF0000>Sem permissão!"
+
+  COLINA-INATIVA: "<#cbd1d7>Nenhuma colina configurada."
+  SEM-DONO: "<#cbd1d7>Ninguém está dominando a colina."
+  EM-DISPUTA: "<#cbd1d7>Está tendo uma guerra na colina vá até lá e seja o primeiro a eliminar os outros jogadores!"
+  DONO-ATUAL: "<#cbd1d7>Dono atual: <#efa600>{dono}"
+
+  ACTIONBAR-GANHOU-COINS: "<#fcc850><bold>+</bold>{coins} coins <#a4a4a4>(Dono da Colina!)"
+  DISPUTA-AVISO-JOGADOR: "<#FF0000>Disputa na colina! <#a4a4a4>Elimine os outros para ganhar coins!"
+
+  BROADCAST-DOMINANDO: "\n  <#cbd1d7>O jogador <reset>{player} <#cbd1d7>está dominando a colina!\n  <#cbd1d7>Vá até a colina e <#FF0000>elimine <#cbd1d7>ele!\n"
+  BROADCAST-DISPUTA: "\n  <#cbd1d7>Há uma <#FF0000><bold>disputa</bold> <#cbd1d7>na colina!\n  <#cbd1d7>Batalhe e ganhe a disputa! <#FF0000>Elimine<#cbd1d7> outros jogadores para ganhar coins!\n"
+
+CRATES:
+  # -- Genéricos ----------------------------------------------
+  SEM-PERMISSAO: "<#FF0000>Sem permissão!"
+  APENAS-JOGADORES: "<#FF0000>Apenas jogadores."
+  APENAS-JOGADORES-COMANDO: "<#FF0000>Apenas jogadores podem usar este comando."
+  CAIXA-NAO-ENCONTRADA: "<#FF0000>Caixa não encontrada!"
+  JOGADOR-NAO-ENCONTRADO: "<#FF0000>Jogador não encontrado!"
+  NUMERO-INVALIDO: "<#FF0000>Numero inválido!"
+  QUANTIDADE-INVALIDA: "<#FF0000>Quantidade inválida!"
+  SLOT-INVALIDO: "<#FF0000>Slot inválido! Use: <#fcc850>11-15 <#FF0000>ou <#fcc850>20-24"
+  ITEM-NA-MAO: "<#FF0000>Segure um item na mao!"
+  INVENTARIO-CHEIO: "<#FF0000>Seu inventário está cheio!"
+
+  # -- /caixa criar -------------------------------------------
+  CRIAR-JA-EXISTE: "<#FF0000>Já existe uma caixa com esse nome!"
+  CRIAR-TIPO-INVALIDO: "<#FF0000>Isso é um tipo inválido de caixa! Use: normal ou exclusiva"
+  CRIAR-VISUAL-MAINHAND-VAZIO: "<#FF0000>Segure um item na mao principal para usar como holograma!"
+  CRIAR-VISUAL-OFFHAND-VAZIO: "<#FF0000>Segure um item na mao secundaria para usar como holograma!"
+  CRIAR-VISUAL-INVALIDO: "<#FF0000>Visual inválido! Use: bau, enderchest, @mainhand ou @offhand"
+  CRIAR-OLHE-BLOCO: "<#FF0000>Olhe para um bloco para definir a localização."
+  CRIAR-SUCESSO: "<#10fc46>Caixa <#efa600>{crate} <#10fc46>criada!"
+
+  # -- /caixa listar ------------------------------------------
+  LISTAR-VAZIO: "<#FF0000>Nenhuma caixa criada."
+
+  # -- /caixa deletar -----------------------------------------
+  DELETAR-SUCESSO: "<#FF0000>Caixa <#fcc850>{crate} <#FF0000>deletada!"
+
+  # -- /caixa item --------------------------------------------
+  ITEM-ADICIONADO: "<#10fc46>Item adicionado a <#efa600>{crate} <#a4a4a4>(slot {slot})"
+  ITEM-SUBSTITUIDO: "<#10fc46>Item <#fcc850>substituído<#10fc46> em <#efa600>{crate} <#a4a4a4>(slot {slot})"
+  ITEM-CAIXA-CHEIA: "<#FF0000>Caixa cheia! (Max <bold>{qtd}</bold> itens)"
+
+  # -- /caixa removeitem --------------------------------------
+  REMOVEITEM-SLOT-VAZIO: "<#FF0000>O slot <#fcc850>{slot} <#FF0000>já está vazio!"
+  REMOVEITEM-SUCESSO: "<#10fc46>Item do slot <#fcc850>{slot} <#10fc46>removido de <#efa600>{crate}"
+
+  # -- /caixa givechave ---------------------------------------
+  GIVECHAVE-SUCESSO: "<#10fc46>Deu <#fcc850>{qtd} chave(s) <#10fc46>de <#efa600>{crate} <#10fc46>para <#fcc850>{player}"
+
+  # -- /caixa resetsaldo --------------------------------------
+  RESETSALDO-ALL-SUCESSO: "<#10fc46>Saldo de todas caixas zerado para <#fcc850>{player}"
+  RESETSALDO-SUCESSO: "<#10fc46>Saldo de <#efa600>{crate} <#10fc46>zerado para <#fcc850>{player}"
+
+  # -- /caixa resetlimite -------------------------------------
+  RESETLIMITE-APENAS-EXCLUSIVAS: "<#FF0000>Apenas exclusivas tem limite!"
+  RESETLIMITE-SUCESSO: "<#10fc46>Limite de <#efa600>{crate} <#10fc46>resetado para <#fcc850>{limite}"
+
+  # -- /caixa setlimite ---------------------------------------
+  SETLIMITE-SUCESSO: "<#10fc46>Limite de <#efa600>{crate} <#10fc46>definido para <#fcc850>{limite}"
+
+  # -- /caixa settipo -----------------------------------------
+  SETTIPO-INVALIDO: "<#FF0000>Tipo inválido! Use: normal ou exclusiva"
+  SETTIPO-SUCESSO: "<#10fc46>Tipo de <#efa600>{crate} <#10fc46>alterado para <#fcc850>{tipo}"
+
+  # -- /caixa setcor ------------------------------------------
+  SETCOR-SUCESSO: "<#10fc46>Cor de <#efa600>{crate} <#10fc46>alterada para: {cor}Exemplo"
+
+  # -- /caixa setkeynexo --------------------------------------
+  SETKEYNEXO-NEXO-INVALIDO: "<#FF0000>Item Nexo '<#fcc850>{nexo_id}<#FF0000>' não encontrado!"
+  SETKEYNEXO-PADRAO-SUCESSO: "<#10fc46>Chave de <#efa600>{crate} <#10fc46>voltou ao padrão (TRIPWIRE_HOOK)."
+  SETKEYNEXO-SUCESSO: "<#10fc46>Chave da caixa <#efa600>{crate} <#10fc46>definida para o item Nexo: <#fcc850>{nexo_id}"
+
+  # -- CrateGUIListener — compra de chaves --------------------
+  COMPRA-TOKENS-INSUFICIENTES: "<#FF0000>Tokens insuficientes!"
+  COMPRA-ESGOTADA: "<#FF0000>Essa caixa exclusiva esta esgotada!"
+  COMPRA-ACTIONBAR: "<#10fc46>Você comprou {cor}{qtd} <#10fc46>chave(s) de {cor}{crate}<#10fc46>!"
+
+  # Broadcast de compra — caixa NORMAL
+  BROADCAST-NORMAL: "\n{cor}<bold>Caixa {crate}\n<#a4a4a4>O jogador {tag} <#a4a4a4>comprou {cor}{qtd} <#a4a4a4>chave(s)!\n"
+
+  # Broadcast de compra — caixa EXCLUSIVA
+  BROADCAST-EXCLUSIVA: "\n{cor}<bold>Caixa {crate} </bold><#e22c27>[?x???s???]\n<#cbd1d7>O jogador<reset> {tag} <#cbd1d7>comprou {cor}{qtd} <#cbd1d7>chave(s)!\n<#9812ff><bold>POUCAS UNIDADES!\n<#848c94>Apenas {cor}{limite} <#848c94>restantes!\n"
+
+  # -- CrateGUIListener — coleta de item ----------------------
+  COLETA-SEM-PERMISSAO: "<#FF0000>Você não tem permissão para fazer isso!"
+  COLETA-CHAVES-INSUFICIENTES: "<#FF0000>Você não tem chaves suficientes para coletar os itens dessa caixa!"
+  COLETA-ESGOTADA: "<#FF0000>Essa caixa exclusiva está esgotada!"
+  COLETA-SUCESSO: "<#cbd1d7>Item coletado! <#cbd1d7>Chaves restante: {cor}{saldo}<#cbd1d7>."
+
+  # -- KeyActivateListener — ativação de chave ----------------
+  ATIVAR-ERRO: "<#FF0000>Erro ao ativar a chave. Tente novamente."
+  ATIVAR-SUCESSO: "{cor}Você ativou {qtd} chave(s) da caixa {crate}"
+
+  # -- CaixasCommand — teleporte ------------------------------
+  CRATES-SPAWN-NAO-CONFIGURADO: "<#FF0000>Local das crates não configurado!"
+  CRATES-EM-COMBATE: "<#FF0000>Você está em combate! Aguarde sair do combate."
+  CRATES-CANCELADO-MOVEU: "<#FF0000>Cancelado! Você se moveu!"
+  CRATES-CANCELADO-COMBATE: "<#FF0000>Cancelado! Você entrou em combate!"
+  CRATES-TITULO-PRINCIPAL: "<#fcc850>CRATES"
+  CRATES-TITULO-SUBTITULO: "<#a4a4a4>Você chegou nas crates!"
+  CRATES-ACTIONBAR-CONTAGEM: "<#fcc850>Teleportando em <#dea114><bold>{qtd}</bold>s"
+
+  # -- SetCratesCommand ---------------------------------------
+  SETCRATES-SUCESSO: "<#10fc46>Local das crates definido em <#fcc850>{coords} <#a4a4a4>({mundo})"
+
+
+LIXEIRO:
+  AVISO: "<#a4a4a4>O <#fcc850>lixeiro <#a4a4a4>passa em <#FF0000>{tempo}<#a4a4a4>! Recolha seus itens do chão."
+  PASSOU: "<#a4a4a4>O <#fcc850>lixeiro <#a4a4a4>passou e removeu <#fcc850>{qtd} <#a4a4a4>item(ns) do chão."
+  STATUS: "<#a4a4a4>O <#fcc850>lixeiro <#a4a4a4>passa em <#fcc850>{tempo}<#a4a4a4>."
+
+PITEMS:
+  SEM-PERMISSAO: "<#FF0000>Voce nao tem permissao para isso!"
+  USO: "<#fcc850>Uso: /pitem <jogador> <item> <tempo>"
+  JOGADOR-NAO-ENCONTRADO: "<#FF0000>Jogador nao encontrado!"
+  TEMPO-INVALIDO: "<#FF0000>Tempo invalido! Exemplos: 10d, 5h, 1d12h"
+  NEXO-NAO-ENCONTRADO: "<#FF0000>Item Nexo <#fcc850>{item} <#FF0000>nao encontrado!"
+  ITEM-NAO-ENCONTRADO: "<#FF0000>Item <#fcc850>{item} <#FF0000>nao encontrado!"
+  ITENS-DISPONIVEIS: "<#a4a4a4>Itens disponiveis: {lista}"
+  INVENTARIO-CHEIO: "<#fcc850>Inventario cheio, item dropado no chao!"
+  ITEM-DADO: "<#10fc46>Item <#fcc850>{item} <#10fc46>dado para <#fcc850>{player} <#10fc46>com duracao de <#fcc850>{tempo}<#10fc46>!"
+  
+  TOTEM-USADO: "<#FF0000>Você usou seu totem infernal! <#FF0000>Usos restantes: <#10fc46>{usos}"
+  PICARETA-EXPIROU: "<#FF0000>Sua <gradient:#FF4500:#FF0000:#8B0000>Picareta Infernal</gradient> <#FF0000>expirou!"
+  PICARETA-BONUS-COINS: "<#FF4500><bold>+</bold>{coins} coins <#848c94>(x1.3 Picareta Infernal)"
+  MACA-EXPIROU: "<#FF0000>Sua <gradient:#FFD700:#FF8C00>Maçã de Netherite</gradient> <#FF0000>expirou!"
+  MACA-CONSUMIDA: "<#FFD700>Maçã de netherite consumida! Boa sorte!"
+  
+  ITEM-EXPIROU-PREFIXO: "<#FF0000>Seu item "
+  ITEM-EXPIROU-SUFIXO: "<#FF0000> expirou!"
+  ITEM-EXPIROU: "<#FF0000>Seu item expirou!"
+
+REGION:
+  PROTECAO:
+    BLOCK-BREAK: "<#e22c27>Você não pode quebrar blocos aqui!"
+    BLOCK-PLACE: "<#e22c27>Você não pode colocar blocos aqui!"
+    PVP: "<#e22c27>PvP está desativado nesta região!"
+    INTERACT: "<#e22c27>Você não pode interagir com isso aqui!"
+    ITEM-DROP: "<#e22c27>Você não pode dropar itens aqui!"
+    COMMANDS: "<#e22c27>Você não pode usar comandos nesta região!"
+    ENDERPEARL: "<#e22c27>Ender pearls estão desativadas nesta região!"
+    WIND-CHARGE: "<#e22c27>Wind charges estão desativadas nesta região!"
+    CHORUS-FRUIT: "<#e22c27>Chorus fruit está desativado nesta região!"
+    ELYTRA: "<#e22c27>Elytra está desativada nesta região!"
+    ENTITY-INTERACT: "<#e22c27>Você não pode interagir com entidades aqui!"
+    VEHICLE-PLACE: "<#e22c27>Você não pode colocar veículos aqui!"
+    BED-USE: "<#e22c27>Você não pode usar camas nesta região!"
+    ENDER-CHEST: "<#e22c27>Ender chests estão desativadas nesta região!"
+    PORTAL-USE: "<#e22c27>Portais estão desativados nesta região!"
+
+  WAND:
+    POS1: "<#10fc46>Pos1 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+    POS2: "<#10fc46>Pos2 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+
+  CMD:
+    APENAS-JOGADORES: "<#FF0000>Este comando é apenas para jogadores."
+    SEM-PERMISSAO: "<#FF0000>Você não tem permissão para isso."
+    REGIAO-NAO-ENCONTRADA: "<#FF0000>Região não encontrada."
+    NUMERO-INVALIDO: "<#FF0000>Número inválido."
+
+    WAND-RECEBIDA: "<#10fc46>Você recebeu a ferramenta de seleção de regiões."
+
+    USO-CRIAR: "<#FF0000>Use: /regiao criar <nome>"
+    REGIAO-JA-EXISTE: "<#FF0000>Já existe uma região com esse nome."
+    SEM-SELECAO: "<#FF0000>Selecione pos1 e pos2 com a wand primeiro."
+    MUNDOS-DIFERENTES: "<#FF0000>As duas posições devem estar no mesmo mundo."
+    CRIADA: "<#10fc46>Regiao <#fcc850>{regiao} <#10fc46>criada com sucesso!"
+
+    USO-DELETAR: "<#FF0000>Use: /regiao deletar <nome>"
+    DELETADA: "<#10fc46>Regiao <#fcc850>{regiao} <#10fc46>deletada."
+
+    USO-FLAG: "<#FF0000>Use: /regiao flag <nome> <flag> <allow|deny>"
+    FLAG-INVALIDA: "<#FF0000>Flag inválida. Use /regiao flags para ver as disponíveis."
+    FLAG-ALTERADA: "<#fcc850>{flag} <#a4a4a4>em <#fcc850>{regiao} <#a4a4a4>-> {valor}"
+
+    USO-INFO: "<#FF0000>Use: /regiao info <nome>"
+    INFO-CABECALHO: "<#efa600><bold>Regiao: {regiao}"
+    INFO-MUNDO: "<#a4a4a4>Mundo: <#fcc850>{mundo}"
+    INFO-COORDS: "<#a4a4a4>De: <#fcc850>{x1}, {y1}, {z1} <#a4a4a4>Ate: <#fcc850>{x2}, {y2}, {z2}"
+    INFO-PRIORIDADE: "<#a4a4a4>Prioridade: <#fcc850>{prio}"
+    INFO-ENTRY-TP: "<#a4a4a4>Entry TP: <#fcc850>{mundo} {x}, {y}, {z}"
+    INFO-EXIT-TP: "<#a4a4a4>Exit TP: <#fcc850>{mundo} {x}, {y}, {z}"
+    INFO-FLAGS-LABEL: "<#efa600>Flags:"
+
+    LISTA-VAZIA: "<#FF0000>Nenhuma região cadastrada."
+    LISTA-CABECALHO: "<#efa600><bold>Regiões ({total}):"
+    LISTA-ITEM: "<#fcc850>{regiao} <#a4a4a4>- {mundo} [{x1},{y1},{z1} -> {x2},{y2},{z2}] P:{prio}"
+
+    FLAGS-CABECALHO: "<#efa600><bold>Flags disponíveis:"
+
+    USO-PRIORIDADE: "<#FF0000>Use: /regiao prioridade <nome> <numero>"
+    PRIORIDADE-DEFINIDA: "<#10fc46>Prioridade de <#fcc850>{regiao} <#10fc46>definida para <#fcc850>{prio}<#10fc46>."
+
+    USO-SETTP: "<#FF0000>Use: /regiao settp <nome> <entry|exit>"
+    SETTP-TIPO-INVALIDO: "<#FF0000>Use 'entry' ou 'exit'."
+    SETTP-ENTRY: "<#10fc46>Entry TP de <#fcc850>{regiao} <#10fc46>definido na sua posicao."
+    SETTP-EXIT: "<#10fc46>Exit TP de <#fcc850>{regiao} <#10fc46>definido na sua posicao."
+
+    USO-REMOVETP: "<#FF0000>Use: /regiao removetp <nome> <entry|exit>"
+    REMOVETP-TIPO-INVALIDO: "<#FF0000>Use 'entry' ou 'exit'."
+    REMOVETP-ENTRY: "<#10fc46>Entry TP de <#fcc850>{regiao} <#10fc46>removido."
+    REMOVETP-EXIT: "<#10fc46>Exit TP de <#fcc850>{regiao} <#10fc46>removido."
+
+    AJUDA-CABECALHO: "<#efa600><bold>Comandos de Regiao:"
+    AJUDA-WAND: "  <#fcc850>/regiao wand <#a4a4a4>- Receber ferramenta de seleção"
+    AJUDA-CRIAR: "  <#fcc850>/regiao criar <nome> <#a4a4a4>- Criar regiao"
+    AJUDA-DELETAR: "  <#fcc850>/regiao deletar <nome> <#a4a4a4>- Deletar regiao"
+    AJUDA-FLAG: "  <#fcc850>/regiao flag <nome> <flag> <allow|deny> <#a4a4a4>- Alterar flag"
+    AJUDA-INFO: "  <#fcc850>/regiao info <nome> <#a4a4a4>- Ver detalhes da regiao"
+    AJUDA-LIST: "  <#fcc850>/regiao list <#a4a4a4>- Listar todas as regioes"
+    AJUDA-FLAGS: "  <#fcc850>/regiao flags <#a4a4a4>- Listar flags disponiveis"
+    AJUDA-PRIORIDADE: "  <#fcc850>/regiao prioridade <nome> <num> <#a4a4a4>- Definir prioridade"
+    AJUDA-SETTP: "  <#fcc850>/regiao settp <nome> <entry|exit> <#a4a4a4>- Definir teleporte"
+    AJUDA-REMOVETP: "  <#fcc850>/regiao removetp <nome> <entry|exit> <#a4a4a4>- Remover teleporte"
+
+SHOP:
+  # /loja: mensagem enviada quando o comando é usado pelo console/não-jogador
+  APENAS-JOGADORES: "<#FF0000>Esse comando é apenas para jogadores."
+
+  # Tela de quantidade: saldo insuficiente para concluir a compra
+  COINS-INSUFICIENTES: "<#FF0000>Você não tem coins suficientes!"
+
+  # Tela de quantidade: compra concluída com sucesso
+  COMPRA-REALIZADA: "<#10fc46>Compra realizada!"
+
+
+STAFF:
+  APENAS-JOGADORES: "<color:#FF0000>Apenas jogadores."
+  USO-STAFF: "<color:#FF0000>Uso: /staff chat|lastcmd"
+  SEM-PERMISSAO-CHAT: "<color:#FF0000>Sem permissão!"
+  CHAT-ATIVADO: "<#10fc46>Chat staff <bold>ativado<reset><#10fc46>. Use /sc <msg> ou /staff chat <msg>"
+  CHAT-DESATIVADO: "<#FF0000>Chat staff <bold>desativado<reset><#FF0000>."
+  SEM-PERMISSAO-LASTCMD: "<color:#FF0000>Sem permissão."
+  USO-LASTCMD: "<color:#FF0000>Uso: /staff lastcmd <nick>"
+  LASTCMD-CABECALHO: "<#fcc850>Últimos comandos de <white>{nick}<#fcc850>:"
+  LASTCMD-VAZIO: "<gray>Nenhum comando registrado."
+
+  SC-SEM-PERMISSAO: "<color:#FF0000>Sem permissão."
+  SC-USO: "<color:#FF0000>Uso: /sc <mensagem>"
+
+  HUD-APENAS-JOGADORES: "<#FF0000>Apenas jogadores podem usar este comando."
+  HUD-SEM-PERMISSAO: "<#FF0000>Sem permissão!"
+  HUD-DESATIVADA: "<#848c94>HUD de staff <#FF0000>desativada<#848c94>."
+  HUD-ATIVADA: "<#848c94>HUD de staff <#10fc46>ativada<#848c94>."
+
+THEPIT:
+  # â”€â”€ GenÃ©rico â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Comando exclusivo para jogadores (console tentou usar)
+  APENAS-JOGADORES: "<#FF0000>Esse comando Ã© apenas para jogadores."
+
+  # Sem permissÃ£o
+  SEM-PERMISSAO: "<#FF0000>VocÃª nÃ£o tem permissÃ£o para isso."
+
+
+  # â”€â”€ /thepit (admin) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Erro genÃ©rico de banco ao resetar economia
+  RESET-ERRO-ECONOMIA: "<#FF0000>Erro ao resetar a economia: {erro}"
+
+  # Mensagem broadcast para cada jogador online no reset geral
+  RESET-JOGADOR-LINHA1: ""
+  RESET-JOGADOR-TITULO: "<#FF0000><bold>RESET GERAL!"
+  RESET-JOGADOR-LINHA2: "<#ffffff>Dinheiro, ender chest e inventÃ¡rio foram zerados."
+  RESET-JOGADOR-KIT: "<#10fc46>VocÃª recebeu um novo kit aleatÃ³rio!"
+  RESET-JOGADOR-LINHA3: ""
+
+  # Feedback ao sender apÃ³s o reset geral
+  RESET-CONCLUIDO: "<#10fc46>Reset geral concluÃ­do! <#fcc850>{count} <#10fc46>jogador(es) online resetado(s)."
+
+  # Erro genÃ©rico ao resetar kills/stats
+  RESETKILLS-ERRO: "<#FF0000>Erro ao resetar: {erro}"
+
+  # Mensagem broadcast para cada jogador online no reset de kills
+  RESETKILLS-JOGADOR-LINHA1: ""
+  RESETKILLS-JOGADOR-TITULO: "<#FF0000><bold>RESET GLOBAL!"
+  RESETKILLS-JOGADOR-LINHA2: "<#ffffff>Todos os status do The Pit foram resetados."
+  RESETKILLS-JOGADOR-LINHA3: "<#a4a4a4>Kills, level e progresso foram zerados."
+  RESETKILLS-JOGADOR-BOA-SORTE: "<#10fc46>Boa sorte farmando novamente!"
+  RESETKILLS-JOGADOR-LINHA4: ""
+
+  # Feedback ao sender apÃ³s o reset de kills
+  RESETKILLS-CONCLUIDO: "<#10fc46>Todos os jogadores tiveram suas informacoes resetadas!"
+
+  # Comando colocaritem â€” validaÃ§Ãµes
+  COLOCARITEM-APENAS-JOGADORES: "<#FF0000>Este comando e apenas para jogadores."
+  COLOCARITEM-SEM-ITEM: "<#FF0000>Voce precisa estar segurando um item!"
+  COLOCARITEM-VALORES-INVALIDOS: "<#FF0000>Valores invalidos!"
+  COLOCARITEM-SLOT-INVALIDO: "<#FF0000>Slot invalido (0-40)!"
+
+  # Feedback de sucesso ao adicionar item ao loot
+  # Placeholders: {slot}, {qtd}, {chance}
+  COLOCARITEM-SUCESSO: "<#10fc46>Adicionado ao slot <#fcc850>{slot} <#10fc46>com sucesso! (qtd {qtd}, {chance}%)"
+
+  # Comando removeritem â€” validaÃ§Ãµes
+  REMOVERITEM-SLOT-INVALIDO: "<#FF0000>Slot invalido!"
+
+  # Feedback de limpeza de todos os slots
+  REMOVERITEM-TUDO-LIMPO: "<#10fc46>Loot do kit limpo (todos os slots)!"
+
+  # Feedback de limpeza de um slot especÃ­fico â€” placeholder: {slot}
+  REMOVERITEM-SLOT-LIMPO: "<#10fc46>Slot <#fcc850>{slot} <#10fc46>limpo!"
+
+
+  # â”€â”€ /arena â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Apenas jogadores podem usar /arena
+  ARENA-APENAS-JOGADORES: "<#FF0000>Este comando Ã© apenas para jogadores."
+
+  # Sem permissÃ£o para /arena
+  ARENA-SEM-PERMISSAO: "<#FF0000>VocÃª nÃ£o tem permissÃ£o para isso."
+
+  # Pos1/Pos2 definida â€” placeholders: {x}, {y}, {z}
+  ARENA-POS1-DEFINIDA: "<#10fc46>Pos1 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+  ARENA-POS2-DEFINIDA: "<#10fc46>Pos2 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+
+  # /arena save â€” precisar definir pos1 e pos2 antes
+  ARENA-SAVE-SEM-POSICOES: "<#FF0000>VocÃª precisa definir pos1 e pos2 primeiro."
+
+  # /arena reset â€” arena ainda nÃ£o configurada
+  ARENA-NAO-CONFIGURADA: "<#FF0000>A arena ainda nÃ£o foi configurada."
+
+  # /arena reset â€” jÃ¡ estÃ¡ sendo resetada
+  ARENA-JA-RESETANDO: "<#FF0000>A arena jÃ¡ estÃ¡ sendo resetada."
+
+  # /arena reset â€” iniciando o reset
+  ARENA-RESETANDO: "<#fcc850>Resetando arena..."
+
+  # /arena reset â€” concluÃ­do com sucesso
+  ARENA-RESETADA: "<#10fc46>Arena resetada com sucesso!"
+
+  # /arena wand â€” ferramenta entregue
+  ARENA-WAND-RECEBEU: "<#10fc46>VocÃª recebeu a ferramenta de seleÃ§Ã£o de arena."
+
+  # /arena save â€” salvamento jÃ¡ em progresso
+  ARENA-SAVE-EM-PROGRESSO: "<#FF0000>JÃ¡ existe um salvamento em progresso."
+
+  # /arena save â€” arena muito grande
+  ARENA-GRANDE-DEMAIS: "<#FF0000>Arena muito grande!"
+  # Placeholders: {volume}, {max}
+  ARENA-GRANDE-DEMAIS-VOLUME: "<#FF0000>Volume: <#fcc850>{volume} <#FF0000>blocos (max: <#fcc850>{max}<#FF0000>)"
+  ARENA-GRANDE-DEMAIS-DICA: "<#a4a4a4>Reduza a seleÃ§Ã£o ou aumente MAX_ARENA_VOLUME no cÃ³digo."
+
+  # /arena save â€” aviso de arena grande (mas dentro do limite)
+  # Placeholders: {mb}
+  ARENA-AVISO-GRANDE: "<#fcc850>AVISO: Arena grande!"
+  ARENA-AVISO-GRANDE-MEMORIA: "<#a4a4a4>Memoria estimada: <#fcc850>~{mb} MB"
+  ARENA-AVISO-GRANDE-ESPERA: "<#a4a4a4>Isso pode demorar alguns minutos..."
+
+  # /arena save â€” iniciando o salvamento â€” placeholder: {volume}
+  ARENA-SALVANDO: "<#fcc850>Salvando arena ({volume} blocos)..."
+
+  # /arena save â€” concluÃ­do â€” placeholder: {total}
+  ARENA-SALVA: "<#10fc46>Arena salva! <#fcc850>{total} <#10fc46>blocos no SQLite."
+
+
+  # â”€â”€ Auto-reset da arena â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Broadcast quando a arena Ã© reiniciada automaticamente
+  ARENA-AUTO-RESET: "<#fcc850><bold>A arena foi reiniciada!"
+
+  # Contagem regressiva antes do auto-reset â€” placeholder: {s}
+  ARENA-AUTO-RESET-AVISO: "<#a4a4a4>A arena reinicia em <#FF0000>{s}<#a4a4a4>s!"
+
+
+  # â”€â”€ ArenaWandListener â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Pos1/Pos2 definida com a wand â€” placeholders: {x}, {y}, {z}
+  WAND-POS1-DEFINIDA: "<#10fc46>Pos1 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+  WAND-POS2-DEFINIDA: "<#10fc46>Pos2 definida em <#fcc850>{x}, {y}, {z}<#10fc46>."
+
+
+  # â”€â”€ /kills â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Jogador nÃ£o encontrado (offline ou typo)
+  KILLS-JOGADOR-NAO-ENCONTRADO: "<#FF0000>Esse jogador nÃ£o foi encontrado."
+
+  # Dados do jogador nÃ£o existem no banco
+  KILLS-DADOS-NAO-ENCONTRADOS: "<#FF0000>Os dados desse jogador nÃ£o foram encontrados."
+
+  # Linha de exibiÃ§Ã£o â€” placeholders: {kills}, {level}, {bar}
+  KILLS-INFO: " <#a4a4a4>| <#ffffff>Kills: <#fcc850>{kills} <#a4a4a4>| <#ffffff>Level: <#fcc850>{level} <#a4a4a4>| {bar}"
+
+
+  # â”€â”€ /spawn â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Jogador estÃ¡ em combate e nÃ£o pode teleportar
+  SPAWN-EM-COMBATE: "<#FF0000>VocÃª estÃ¡ em combate! Aguarde sair do combate."
+
+  # Action-bar: contagem regressiva â€” placeholder: {seg}
+  SPAWN-CONTAGEM: "<#fcc850>Teleportando em <#dea114><bold>{seg}</bold>s"
+
+  # Action-bar: cancelado por movimento
+  SPAWN-CANCELADO-MOVIMENTO: "<#e22c27>Cancelado! VocÃª se moveu!"
+
+  # Action-bar: cancelado por entrar em combate
+  SPAWN-CANCELADO-COMBATE: "<#e22c27>Cancelado! VocÃª entrou em combate!"
+
+  # Action-bar: teleportado para o spawn (normal)
+  SPAWN-TELEPORTADO: "<#10fc46>VocÃª foi levado para o spawn!"
+
+  # Action-bar: teleportado para o spawn e saiu do AFK
+  SPAWN-SAIU-AFK: "<#10fc46>VocÃª saiu do AFK e foi para o spawn!"
+
+
+  # â”€â”€ /setspawn â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Apenas jogadores
+  SETSPAWN-APENAS-JOGADORES: "<#FF0000>Apenas jogadores."
+
+  # Sem permissÃ£o
+  SETSPAWN-SEM-PERMISSAO: "<#FF0000>Sem permissao."
+
+  # Spawn definido com sucesso â€” placeholders: {x}, {y}, {z}, {world}
+  SETSPAWN-DEFINIDO: "<#10fc46>Spawn definido em <#fcc850>{x}, {y}, {z} <#a4a4a4>({world})"
+
+
+  # â”€â”€ /setdeath â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Apenas jogadores
+  SETDEATH-APENAS-JOGADORES: "<#FF0000>Apenas jogadores."
+
+  # Sem permissÃ£o
+  SETDEATH-SEM-PERMISSAO: "<#FF0000>Sem permissao."
+
+  # Local de respawn definido â€” placeholders: {x}, {y}, {z}, {world}
+  SETDEATH-DEFINIDO: "<#10fc46>Local de respawn ao morrer definido em <#fcc850>{x}, {y}, {z} <#a4a4a4>({world})"
+
+
+  # â”€â”€ /stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Apenas jogadores
+  STATS-APENAS-JOGADORES: "<#FF0000>Esse comando Ã© apenas para jogadores."
+
+  # Sem permissÃ£o para ver stats de outros
+  STATS-SEM-PERMISSAO-OUTROS: "<#FF0000>VocÃª nÃ£o tem permissÃ£o para ver estatÃ­sticas de outros jogadores!"
+
+  # Jogador-alvo nÃ£o encontrado
+  STATS-JOGADOR-NAO-ENCONTRADO: "<#FF0000>O Jogador nÃ£o foi encontrado."
+
+  # Dados nÃ£o encontrados
+  STATS-DADOS-NAO-ENCONTRADOS: "<#FF0000>Dados nÃ£o encontrados."
+
+
+  # â”€â”€ /tutorial â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Apenas jogadores
+  TUTORIAL-APENAS-JOGADORES: "<#FF0000>Esse comando Ã© apenas para jogadores."
+
+
+  # â”€â”€ CombatCommandListener â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Bloqueio de comando em combate
+  COMBATE-BLOQUEIO-COMANDO: "<#a4a4a4>VocÃª estÃ¡ em combate! Aguarde sair de combate para usar este comando."
+
+
+  # â”€â”€ CombatManager (action bar) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Action-bar exibida a cada tick enquanto em combate â€” placeholder: {seg}
+  COMBATE-ACTIONBAR: "<#e22c27>VocÃª estÃ¡ em combate! Aguarde <bold>{seg}</bold>s"
+
+  # Action-bar exibida por 3s ao sair de combate
+  COMBATE-SAIU: "<#10fc46>VocÃª saiu de combate!"
+
+
+  # â”€â”€ LevelManager â€” feedback ao matar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+  # Mensagem de coins recebidos pela kill â€” placeholder: {reward}
+  KILL-COINS: "<#fcc850>+{reward} coins"
+
+  # Subiu de level
+  LEVEL-UP-TITULO: "<#fcc850>VocÃª subiu de level! <bold>GG!"
+
+  # Detalhes do level up â€” placeholders: {level}, {reward}
+  LEVEL-UP-DETALHES: "<#a4a4a4>Agora vocÃª Ã© Level <#e22c27>{level} <#a4a4a4>| <#efa600>VocÃª recebeu +{reward} coins de recompensa!"
+
+
+VIP-KITS:
+  # %kit% = nome do kit
+  COLLECTED: "<#10fc46>Você coletou o kit <bold>%kit%</bold>!"
+  # %remaining% = tempo formatado (ex: 1d 2h 30m)
+  ON-COOLDOWN: "<#FF5555>Kit em cooldown! Disponível em: <bold>%remaining%</bold>."
+  INVENTORY-FULL: "<#FF5555>Inventário cheio! Alguns itens foram dropados no chão."
+
+# ── Kits VIP ─────────────────────────────────────────────────
+#  Campos de cada kit:
+#    display-name    — nome exibido no menu (após o tag)        ex: "Diário"
+#    rank-name       — texto do tag de rank                     ex: "VIP", "PRO"
+#    rank-color      — cor MiniMessage do tag                   ex: "<#10fc46>"
+#    permission      — permissão necessária para resgatar
+#    cooldown-days   — cooldown em dias (decimais: 0.5 = 12h)
+#    icon            — material do ícone na GUI (UPPER_CASE)
+#    slot            — slot no inventário 54 (0-53)
+#    items           — lista de itens entregues
+#      material        — material Bukkit (UPPER_CASE)
+#      amount          — quantidade (padrão: 1)
+#      name            — nome customizado MiniMessage (opcional)
+#
+# Exemplo:
+# kits:
+#   vip_diario:
+#     display-name: "Diário"
+#     rank-name: "VIP"
+#     rank-color: "<#10fc46>"
+#     permission: "psdk.kit.vip.diario"
+#     cooldown-days: 1
+#     icon: LIME_CONCRETE
+#     slot: 11
+#     items:
+#       - material: DIAMOND
+#         amount: 5
+#       - material: IRON_INGOT
+#         amount: 64
+#       - material: COOKED_BEEF
+#         amount: 32
+
+
+
+VIP:
+  NO-PERMISSION: "<red>Você não tem permissão para isso."
+  PLAYER-NOT-FOUND: "<red>O jogador %player% não foi encontrado."
+  REMOVE-VIP: "<white>O cargo <font:nexo:default>%prefix%</font> <white>foi removido de <#7B68EE>%player% !"
+
+SETVIP-CONFIRM:
+  ENABLED: false
+  EXPIRE-SECONDS: 130
+  MESSAGE: "<gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n<white>Confirmar VIP:\n<gray>▸ <white>Jogador: <aqua>%player%\n<gray>▸ <white>Rank: <aqua>%rank%\n<gray>▸ <white>Duração: <aqua>%duration%\n\n<green><b><click:run_command:/setvip confirm><#10fc46><bold>CONFIRMAR</bold></color></b> <red><b><click:run_command:/setvip cancel><#e22c27><bold>CANCELAR</bold></click></b>\n<gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  EXPIRED: "<red>Confirmação expirada."
+  CANCELLED: "<red>Ação cancelada."
+  NOTHING-PENDING: "<red>Nenhuma ação pendente para confirmar."
+
+
+
+
+VIP_ANNOUNCEMENTS:
+  VIP:
+    STYLE: "full"
+    TITLE: "%suffix%%player%"
+    SUBTITLE: "<white>tornou-se <font:nexo:default>%prefix%</font> !"
+    TITLE-FADE-IN: 10
+    TITLE-STAY: 70
+    TITLE-FADE-OUT: 20
+    SOUND: "entity.lightning_bolt.thunder;1.0;1.0"
+    TEXT:
+      - ""
+      - "  <#cbd1d7>O jogador %suffix%%player%</gradient>"
+      - " <#cbd1d7>adquiriu o produto <reset><font:nexo:default>%prefix%</font> !"
+      - ""
+      - "<gray>▸ <white>Mande <#F5F528>GG <#cbd1d7>para parabenizar o jogador!"
+      - ""
+      - "<#cbd1d7>Adquira também em: <#F5F528>loja.suitemc.club"
+      - "<#F5F528>Cupom <bold>SUITE</bold> com 70% DE DESCONTO!"
+      - ""
+  STAFF:
+    STYLE: "full"
+    TITLE: "%suffix%%player%"
+    SUBTITLE: "Foi promovido Para <font:nexo:default>%prefix%</font> !"
+    TITLE-FADE-IN: 10
+    TITLE-STAY: 70
+    TITLE-FADE-OUT: 20
+    SOUND: "entity.lightning_bolt.thunder;1.0;1.0"
+    TEXT:
+      - ""
+      - "<#cbd1d7>O jogador <reset>%suffix%%player%</gradient> <#cbd1d7>foi promovido!"
+      - ""
+      - "<#cbd1d7>Desejem boa sorte ao novo <reset><font:nexo:default>%prefix%</font>!"
+      - "<gray>▸ <#cbd1d7>Mande <#F5F528>GG <#cbd1d7>para comemorar!"
+      - ""
+      - "<#cbd1d7>Quer ser da Staff? Aplique-se em:"
+      - " <#F5F528>aplicar.suitemc.club"
+      - ""
+  ADICIONAIS:
+    STYLE: "full"
+    TITLE: "%suffix%%player%"
+    SUBTITLE: "<white>tornou-se <font:nexo:default>%prefix%</font> !"
+    TITLE-FADE-IN: 10
+    TITLE-STAY: 70
+    TITLE-FADE-OUT: 20
+    SOUND: "entity.lightning_bolt.thunder;1.0;1.0"
+    TEXT:
+      - ""
+      - "<white>O jogador %suffix%%player%</gradient> <white>se tornou <font:nexo:default>%prefix%</font> !"
+      - ""
+      - "<gray>▸ <white>Mande <#F5F528>GG <white>para comemorar!"
+      - ""
+      - "<white>Quer ser Promotor? Aplique-se em:"
+      - " <#F5F528>discord.gg/suitemc"
+      - ""
+  PARCERIA:
+    STYLE: "full"
+    TITLE: "%suffix%%player%"
+    SUBTITLE: "<white>Um novo <reset><font:nexo:default>%prefix%</font> se juntou à rede!"
+    TITLE-FADE-IN: 10
+    TITLE-STAY: 70
+    TITLE-FADE-OUT: 20
+    SOUND: "entity.lightning_bolt.thunder;1.0;1.0"
+    TEXT:
+      - ""
+      - "<white>O jogador <aqua>%player% <white>se tornou <font:nexo:default>%prefix%</font> !"
+      - ""
+      - "<gray>▸ <white>Mande <#F5F528>GG <white>para comemorar!"
+      - ""
+      - "<white>Quer ser um deles também? Acesse:"
+      - "<#F5F528>discord.gg/suitemc"
+
+VIPTIME-SETTINGS:
+  HEADER: "<gradient:#F8F8F8:#A7A7A7>Seus planos ou cargos ativos:</gradient>"
+  NO-ACTIVE-PLANS: "<red>Nenhum plano ou cargos ativos encontrado."
+  SECTIONS:
+    STAFF: "<gradient:#FF4B4B:#FF8B2D><shadow:#3B2323:1>C</shadow><shadow:#3E2A23:1>a</shadow></gradient><gradient:#FF8B2D:#FFD031><shadow:#403123:1>r</shadow><shadow:#403926:1>g</shadow></gradient><gradient:#FFD031:#DCFF39><shadow:#404028:1>o</shadow><shadow:#344028:1>s</shadow></gradient><gradient:#DCFF39:#6DFF45><shadow:#274027:1> </shadow></gradient><gradient:#6DFF45:#3BFFC7><shadow:#273A32:1>S</shadow><shadow:#26343D:1>t</shadow></gradient><gradient:#3BFFC7:#58D0FF><shadow:#282E3F:1>a</shadow><shadow:#292740:1>f</shadow></gradient><gradient:#58D0FF:#5489FF><shadow:#332840:1>f</shadow><shadow:#3C2840:1>:</shadow></gradient>"
+    VIPS: "<gradient:#00C3AB:#00FFC1:#83F5FF>Planos VIP Ativos:</gradient>"
+    ADICIONAIS: "<gradient:#38B379:#7FF5BF:#3CD67B:#9BFD6F:#37BA45>Cargos Adicionais:</gradient>"
+    PARCERIA: "<gradient:#C2CEFF:#A5AFFF:#ABD3FF:#B8A5FF:#A1B3FF:#C2BCFF:#A1B3FF>Criadores e Parceiros</gradient>"
+  FORMAT: " <gray>• <white><font:nexo:default>%prefix%</font><white> %color%%time%"
+  COLORS:
+    PERMANENT: "<green>"
+    FAR: "<yellow>"
+    NEAR: "<red>"
+
+GG-WAVE:
+  ENABLED: true
+  DURATION: 15
+  ACTION-BAR: "<#cbd1d7>Aproveite a <b><#F5F528>ONDA</b> <#cbd1d7>de <#F5F528><bold>GG!</bold> <#848c94>(%time%)"
+  FORMAT: "%luckperms_prefix% %luckperms_suffix% <white>: %gg%<b>GG!</b>"
+  NO-WAVE-MESSAGE: "<red>Nenhuma comemoração ativa no momento."
+  ALREADY-SENT: "<red>Você já mandou GG nesta comemoração!"
+  RANDOM-COLORS: ["<#F0F094>", "<#F0F098>", "<#F0F09C>", "<#F0F0A0>", "<#F0F0A4>", "<#F0F0A8>", "<#F0F0AC>", "<#F0F0B0>", "<#F0F0B4>", "<#F0F0B8>", "<#F0F0BC>", "<#F0F0C0>", "<#F0F0C4>", "<#F0F0C8>", "<#F0F0CC>", "<#F0F0D0>", "<#F0F0DC>", "<#F0F0E0>", "<#F0F0E4>", "<#F0F0E8>", "<#F5F505>", "<#F5F50A>", "<#F5F50F>", "<#F5F514>", "<#F5F519>", "<#F5F51E>", "<#F5F532>", "<#F5F537>", "<#F5F53C>", "<#F5F541>", "<#F5F546>", "<#F5F54B>", "<#F5F550>", "<#F5F555>", "<#F5F55A>"]
+
+HEAD-SETTINGS:
+  CHAR: "█"
+  SPACE-AFTER: "  "
+  TOP-MARGIN: true
+  BOTTOM-MARGIN: true
+
+
+
+
+  # Mensagem da loja (ao clicar na cabeça da loja)
+  Loja_Suite:
+    - ""
+    - "   <#e22c27><bold>Loja da Suite!"
+    - "<#cbd1d7>Acesse <#F5F528><hover:show_text:'<white>Clique para abrir a <#F5F528><bold>loja</bold>!'><click:open_url:'https://{loja_url}'>{loja_url}</click></hover> <#cbd1d7>e use o cupom <#F5F528><bold>{cupom}</bold> <#cbd1d7>para <#10fc46>{desconto}% de desconto<#cbd1d7>!"
+    - ""

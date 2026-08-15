@@ -41,6 +41,7 @@ public class DatabaseManager {
             }
 
             runSchemaMigration();
+
             plugin.getLogger().info("Banco de dados SQLite inicializado.");
             return true;
         } catch (Exception e) {
@@ -112,7 +113,7 @@ public class DatabaseManager {
         Connection c = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
         try (Statement stmt = c.createStatement()) {
             stmt.execute("PRAGMA foreign_keys=ON");
-            stmt.execute("PRAGMA busy_timeout=10000");
+            stmt.execute("PRAGMA busy_timeout=30000");
             stmt.execute("PRAGMA synchronous=NORMAL");
         }
         return c;

@@ -128,7 +128,7 @@ public class DiscordNpcManager {
                 .prepareStatement("SELECT value FROM settings WHERE key = ?")) {
             ps.setString(1, SETTING_KEY);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getString("value");
+                if (rs.next()) return rs.getString("VALUE");
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao ler NPC do discord", e);

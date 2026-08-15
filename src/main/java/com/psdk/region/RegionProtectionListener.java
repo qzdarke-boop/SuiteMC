@@ -415,12 +415,14 @@ public class RegionProtectionListener implements Listener {
 
     // ---- Explosions ----
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    // HARD-PROTECTION: EXPLOSIONS=false protege blocos independentemente de OP ou
+    // psdk.region.bypass. Não cancelamos a explosão: dano/knockback continuam normais.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onEntityExplode(EntityExplodeEvent event) {
         event.blockList().removeIf(block -> !rm().isAllowed(block.getLocation(), RegionFlag.EXPLOSIONS));
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onBlockExplode(BlockExplodeEvent event) {
         event.blockList().removeIf(block -> !rm().isAllowed(block.getLocation(), RegionFlag.EXPLOSIONS));
     }

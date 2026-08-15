@@ -22,7 +22,7 @@ public class EnderChestCommand implements CommandExecutor {
             return true;
         }
         // Abertura segura (fecha/salva a EC atual antes de recarregar) — anti-dupe.
-        EnderChestGUIListener.open(plugin, player);
+        EnderChestGUIListener.open(plugin, player, null);
         return true;
     }
 }

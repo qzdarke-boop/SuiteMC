@@ -1,0 +1,178 @@
+﻿KITS:
+  FERRAMENTAS:
+    NOME: "<#10fc46>Kit Ferramentas"
+    COOLDOWN: 300 # 5 minutos em segundos
+    ICONE: DIAMOND_PICKAXE
+    SLOTS:
+      0:
+        MATERIAL: DIAMOND_PICKAXE
+        QUANTIDADE: 1
+        NOME: "<!italic><#e22c27>Picareta de diamante"
+      1:
+        MATERIAL: DIAMOND_AXE
+        QUANTIDADE: 1
+        NOME: "<!italic><#e22c27>Machado de diamante"
+      2:
+        MATERIAL: DIAMOND_SHOVEL
+        QUANTIDADE: 1
+        NOME: "<!italic><#e22c27>Pá de diamante"
+
+  COMIDA:
+    NOME: "<#10fc46>Kit Comida"
+    COOLDOWN: 600 # 10 minutos em segundos
+    ICONE: COOKED_BEEF
+    SLOTS:
+      0:
+        MATERIAL: COOKED_BEEF
+        QUANTIDADE: 40
+        NOME: "<#10fc46>Bife Assado"
+
+  PVP:
+    NOME: "<#10fc46>Kit PvP"
+    COOLDOWN: 1200 # 20 minutos em segundos
+    ICONE: DIAMOND_SWORD
+    SLOTS:
+      0:
+        MATERIAL: DIAMOND_SWORD
+        QUANTIDADE: 1
+        NOME: "<#10fc46>Espada PvP"
+        ENCANTAMENTOS:
+          SHARPNESS: 1
+      1:
+        MATERIAL: DIAMOND_HELMET
+        QUANTIDADE: 1
+        NOME: "<#10fc46>Capacete PvP"
+        ENCANTAMENTOS:
+          PROTECTION: 1
+      2:
+        MATERIAL: DIAMOND_CHESTPLATE
+        QUANTIDADE: 1
+        NOME: "<#10fc46>Peitoral PvP"
+        ENCANTAMENTOS:
+          PROTECTION: 1
+      3:
+        MATERIAL: DIAMOND_LEGGINGS
+        QUANTIDADE: 1
+        NOME: "<#10fc46>Calça PvP"
+        ENCANTAMENTOS:
+          PROTECTION: 1
+      4:
+        MATERIAL: DIAMOND_BOOTS
+        QUANTIDADE: 1
+        NOME: "<#10fc46>Botas PvP"
+        ENCANTAMENTOS:
+          PROTECTION: 1
+
+  VIP:
+    NOME: "<#fcc850>Kit VIP"
+    COOLDOWN: 86400 # 24 horas em segundos
+    ICONE: DIAMOND_CHESTPLATE
+    SLOTS:
+      0:
+        MATERIAL: DIAMOND_HELMET
+        NOME: "<#fcc850>Capacete VIP"
+        ENCANTAMENTOS:
+          PROTECTION: 4
+          UNBREAKING: 3
+      1:
+        MATERIAL: DIAMOND_CHESTPLATE
+        NOME: "<#fcc850>Peitoral VIP"
+        ENCANTAMENTOS:
+          PROTECTION: 4
+          UNBREAKING: 3
+      2:
+        MATERIAL: DIAMOND_LEGGINGS
+        NOME: "<#fcc850>Calça VIP"
+        ENCANTAMENTOS:
+          PROTECTION: 4
+          UNBREAKING: 3
+      3:
+        MATERIAL: DIAMOND_BOOTS
+        NOME: "<#fcc850>Botas VIP"
+        ENCANTAMENTOS:
+          PROTECTION: 4
+          UNBREAKING: 3
+      4:
+        MATERIAL: DIAMOND_SWORD
+        NOME: "<#fcc850>Espada VIP"
+        ENCANTAMENTOS:
+          SHARPNESS: 5
+          UNBREAKING: 3
+          FIRE_ASPECT: 2
+      5:
+        MATERIAL: GOLDEN_APPLE
+        QUANTIDADE: 16
+        NOME: "<#fcc850>Maçã Dourada VIP"
+
+  PREMIUM_1D:
+    NOME: "<#fcc850>Kit Premium 1D"
+    COOLDOWN: 86400 # 1 dia
+    ICONE: IRON_CHESTPLATE
+    SLOTS:
+      0:
+        MATERIAL: IRON_HELMET
+        NOME: "<#fcc850>Capacete Premium"
+      1:
+        MATERIAL: IRON_CHESTPLATE
+        NOME: "<#fcc850>Peitoral Premium"
+      2:
+        MATERIAL: IRON_LEGGINGS
+        NOME: "<#fcc850>Calça Premium"
+      3:
+        MATERIAL: IRON_BOOTS
+        NOME: "<#fcc850>Botas Premium"
+      4:
+        MATERIAL: IRON_SWORD
+        NOME: "<#fcc850>Espada Premium"
+        ENCANTAMENTOS:
+          SHARPNESS: 1
+          UNBREAKING: 1
+
+  PREMIUM_7D:
+    NOME: "<#fcc850>Kit Premium 7D"
+    COOLDOWN: 604800 # 7 dias
+    ICONE: IRON_CHESTPLATE
+    SLOTS:
+      0:
+        MATERIAL: IRON_HELMET
+        NOME: "<#fcc850>Capacete Premium 7D"
+      1:
+        MATERIAL: IRON_CHESTPLATE
+        NOME: "<#fcc850>Peitoral Premium 7D"
+      2:
+        MATERIAL: IRON_LEGGINGS
+        NOME: "<#fcc850>Calça Premium 7D"
+      3:
+        MATERIAL: IRON_BOOTS
+        NOME: "<#fcc850>Botas Premium 7D"
+      4:
+        MATERIAL: IRON_SWORD
+        NOME: "<#fcc850>Espada Premium 7D"
+        ENCANTAMENTOS:
+          SHARPNESS: 3
+          UNBREAKING: 3
+
+  PREMIUM_30D:
+    NOME: "<#fcc850>Kit Premium 30D"
+    COOLDOWN: 2592000 # 30 dias
+    ICONE: DIAMOND_CHESTPLATE
+    SLOTS:
+      0:
+        MATERIAL: DIAMOND_HELMET
+        NOME: "<#fcc850>Capacete Premium 30D"
+      1:
+        MATERIAL: DIAMOND_CHESTPLATE
+        NOME: "<#fcc850>Peitoral Premium 30D"
+      2:
+        MATERIAL: DIAMOND_LEGGINGS
+        NOME: "<#fcc850>Calça Premium 30D"
+      3:
+        MATERIAL: DIAMOND_BOOTS
+        NOME: "<#fcc850>Botas Premium 30D"
+      4:
+        MATERIAL: DIAMOND_SWORD
+        NOME: "<#fcc850>Espada Premium 30D"
+        ENCANTAMENTOS:
+          SHARPNESS: 4
+          UNBREAKING: 3
+

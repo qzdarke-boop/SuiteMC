@@ -25,11 +25,11 @@ public class KitLootManager {
         try (Statement stmt = plugin.getDatabaseManager().getConnection().createStatement();
              ResultSet rs = stmt.executeQuery("SELECT * FROM thepit_kit_loot ORDER BY slot, idx")) {
             while (rs.next()) {
-                int slot   = rs.getInt("slot");
-                int idx    = rs.getInt("idx");
-                String b64 = rs.getString("item_data");
-                int amount = rs.getInt("amount");
-                int chance = rs.getInt("chance");
+                int slot   = rs.getInt("SLOT");
+                int idx    = rs.getInt("IDX");
+                String b64 = rs.getString("ITEM_DATA");
+                int amount = rs.getInt("AMOUNT");
+                int chance = rs.getInt("CHANCE");
                 ItemStack item = ItemSerializer.fromBase64(b64);
                 if (item == null) continue;
                 bySlot.computeIfAbsent(slot, k -> new ArrayList<>())

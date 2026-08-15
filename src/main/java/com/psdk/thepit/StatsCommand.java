@@ -1,9 +1,8 @@
 package com.psdk.thepit;
 
 import com.psdk.PSDK;
-import com.psdk.util.TextUtil;
+import com.psdk.util.NumberUtil;
 import me.clip.placeholderapi.PlaceholderAPI;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -12,11 +11,27 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class StatsCommand implements CommandExecutor, TabCompleter {
 
-    private static final MiniMessage mm = MiniMessage.miniMessage();
     private static final boolean HAS_PAPI = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null;
+
+    private static final String GRAY = "§7";
+    private static final String DARK_GRAY = "§8";
+    private static final String WHITE = "§f";
+    private static final String TITLE = hex("#FFCF00");
+    private static final String ORANGE = hex("#FF9100");
+    private static final String GREEN = hex("#37FF00");
+    private static final String RED = hex("#FF0000");
+    private static final String TOKEN = hex("#FFCF00");
+
+    private static final Pattern AMP_HEX = Pattern.compile("(?i)&#([0-9a-f]{6})");
+    private static final Pattern SECTION_HEX = Pattern.compile("(?i)§#([0-9a-f]{6})");
+    private static final Pattern MM_HEX = Pattern.compile("(?i)<#([0-9a-f]{6})>");
+    private static final Pattern MM_COLOR_HEX = Pattern.compile("(?i)<color:#([0-9a-f]{6})>");
 
     private final PSDK plugin;
 
@@ -27,72 +42,128 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(mm.deserialize("<#FF0000>Esse comando é apenas para jogadores."));
+            sender.sendMessage(RED + "Esse comando é apenas para jogadores.");
             return true;
         }
 
         Player target = player;
         if (args.length >= 1) {
             if (!player.hasPermission("psdk.thepit")) {
-                player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para ver estatísticas de outros jogadores!"));
+                player.sendMessage(RED + "Você não tem permissão para ver estatísticas de outros jogadores!");
                 return true;
             }
             target = Bukkit.getPlayer(args[0]);
             if (target == null) {
-                player.sendMessage(mm.deserialize("<#FF0000>O Jogador não foi encontrado."));
+                player.sendMessage(RED + "O jogador não foi encontrado.");
                 return true;
             }
         }
 
         PlayerData data = plugin.getPlayerDataManager().getPlayerData(target);
         if (data == null) {
-            player.sendMessage(mm.deserialize("<#FF0000>Dados não encontrados."));
+            player.sendMessage(RED + "Dados não encontrados.");
             return true;
         }
 
         LevelManager lm = plugin.getLevelManager();
-        int level            = lm.getLevel(data.getKills());
-        int nextKills        = lm.killsForNextLevel(level);
+        int level = lm.getLevel(data.getKills());
+        int nextKills = lm.killsForNextLevel(level);
         int currentLevelKills = lm.killsForLevel(level);
-        int progressKills    = Math.max(0, data.getKills() - currentLevelKills);
-        int neededKills      = Math.max(1, nextKills - currentLevelKills);
-        double coins         = plugin.getEconomyManager().getCoins(target.getUniqueId());
-        double tokens        = plugin.getEconomyManager().getTokens(target.getUniqueId());
+        int progressKills = Math.max(0, data.getKills() - currentLevelKills);
+        int neededKills = Math.max(1, nextKills - currentLevelKills);
+        double coins = plugin.getEconomyManager().getCoins(target.getUniqueId());
+        double tokens = plugin.getEconomyManager().getTokens(target.getUniqueId());
 
-        player.sendMessage(mm.deserialize(""));
-        player.sendMessage(mm.deserialize(TextUtil.legacyToMiniMessage(
-                "<#a4a4a4><strikethrough>----------<reset> <#efa600><bold>ESTATÍSTICAS <reset>" +
-                        resolvePlayerTag(target) + " <#a4a4a4><strikethrough>----------")));
-        player.sendMessage(mm.deserialize(""));
-        player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Combate"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Level: <#efa600><bold>" + level));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Kills: <#10fc46>" + data.getKills()));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Mortes: <#e22c27>" + data.getDeaths()));
-        player.sendMessage(mm.deserialize(""));
-        player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Economia"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Coins: <#10fc46>" + String.format("%.0f", coins)));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>Tokens: <#10fc46>" + String.format("%.0f", tokens)));
-        player.sendMessage(mm.deserialize(""));
-        player.sendMessage(mm.deserialize("<!italic>  <bold><#fcc850>Progresso"));
-        player.sendMessage(mm.deserialize("<!italic>  <#a4a4a4>" + progressKills + "<#a4a4a4>/<#fcc850>" + neededKills + " <#a4a4a4>kills para o próximo level"));
-        player.sendMessage(mm.deserialize("<!italic>  " + lm.buildBar(data.getKills(), level)));
-        player.sendMessage(mm.deserialize(""));
-        player.sendMessage(mm.deserialize("<#a4a4a4><strikethrough>----------------------------------------"));
+        String coinAmount = NumberUtil.abbrev(coins);
+        String tokenAmount = NumberUtil.abbrev(tokens);
+        int percent = Math.max(0, Math.min(100, (int) Math.round((progressKills * 100.0) / neededKills)));
 
+        // Máximo de 7 linhas: cabe inteiro no chat mostrado pelo jogador.
+        player.sendMessage(DARK_GRAY + "§m────────" + "§r " + TITLE + "§lESTATÍSTICAS" + DARK_GRAY + " §m────────");
+        player.sendMessage(DARK_GRAY + "» " + WHITE + resolvePlayerTag(target));
+        player.sendMessage(ORANGE + "Combate " + DARK_GRAY + "• " + GRAY + "Level " + TITLE + level
+                + DARK_GRAY + " • " + GRAY + "Kills " + GREEN + data.getKills()
+                + DARK_GRAY + " • " + GRAY + "Mortes " + RED + data.getDeaths());
+        player.sendMessage(ORANGE + "Economia " + DARK_GRAY + "• " + GRAY + "Coins " + GREEN + "$" + coinAmount
+                + DARK_GRAY + " • " + GRAY + "Tokens " + TOKEN + "⬤" + tokenAmount);
+        player.sendMessage(ORANGE + "Progresso " + DARK_GRAY + "• " + GRAY + progressKills + DARK_GRAY + "/" + TITLE + neededKills
+                + GRAY + " kills para o próximo level");
+        player.sendMessage(buildProgressBar(progressKills, neededKills) + DARK_GRAY + " • " + GRAY + percent + "%");
+        player.sendMessage(DARK_GRAY + "§m────────────────────────────");
         return true;
     }
 
+    private String buildProgressBar(int progress, int needed) {
+        final int length = 12;
+        int filled = (int) Math.round((double) progress * length / Math.max(1, needed));
+        filled = Math.max(0, Math.min(length, filled));
+
+        StringBuilder out = new StringBuilder(DARK_GRAY).append('[').append(GREEN);
+        for (int i = 0; i < filled; i++) out.append('■');
+        out.append(DARK_GRAY);
+        for (int i = filled; i < length; i++) out.append('■');
+        return out.append(DARK_GRAY).append(']').toString();
+    }
+
     private String resolvePlayerTag(Player player) {
-        if (!HAS_PAPI) return "<reset>" + player.getName();
+        if (!HAS_PAPI) return player.getName();
+
         String prefix = PlaceholderAPI.setPlaceholders(player, "%luckperms_prefix%");
         String suffix = PlaceholderAPI.setPlaceholders(player, "%luckperms_suffix%");
         String name = player.getName();
+        if (prefix == null) prefix = "";
+        if (suffix == null) suffix = "";
+
         suffix = suffix.replace("%player_name%", name).replace("%player%", name);
         prefix = prefix.replace("%player_name%", name).replace("%player%", name);
-        // o nome já pode vir no prefix/suffix (via %player_name%); só adiciona se faltar (não duplica).
+
         String raw = prefix + suffix;
         if (!raw.contains(name)) raw = prefix + name + suffix;
-        return raw;
+        return toLegacy(raw);
+    }
+
+    private static String toLegacy(String input) {
+        if (input == null || input.isEmpty()) return "";
+        String text = replaceHex(input, AMP_HEX);
+        text = replaceHex(text, SECTION_HEX);
+        text = replaceHex(text, MM_HEX);
+        text = replaceHex(text, MM_COLOR_HEX);
+
+        text = text
+                .replaceAll("(?i)</?color>", "")
+                .replaceAll("(?i)<!italic>", "")
+                .replaceAll("(?i)</?italic>", "")
+                .replaceAll("(?i)<bold>", "§l")
+                .replaceAll("(?i)</bold>", "§r")
+                .replaceAll("(?i)<reset>", "§r")
+                .replaceAll("(?i)<red>", "§c")
+                .replaceAll("(?i)<gray>", "§7")
+                .replaceAll("(?i)<dark_gray>", "§8")
+                .replaceAll("(?i)<white>", "§f")
+                .replaceAll("(?i)<yellow>", "§e")
+                .replaceAll("(?i)<gold>", "§6")
+                .replaceAll("(?i)<green>", "§a")
+                .replaceAll("(?i)<dark_red>", "§4");
+
+        return text.replaceAll("(?i)&([0-9A-FK-OR])", "§$1");
+    }
+
+    private static String replaceHex(String input, Pattern pattern) {
+        Matcher matcher = pattern.matcher(input);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(result, Matcher.quoteReplacement(hex("#" + matcher.group(1))));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static String hex(String value) {
+        String h = value == null ? "FFFFFF" : value.replace("#", "").replace("&", "");
+        if (h.length() != 6) return "§f";
+        StringBuilder out = new StringBuilder("§x");
+        for (char c : h.toUpperCase(Locale.ROOT).toCharArray()) out.append('§').append(c);
+        return out.toString();
     }
 
     @Override

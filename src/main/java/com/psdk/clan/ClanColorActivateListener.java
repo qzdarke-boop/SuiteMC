@@ -91,6 +91,7 @@ public class ClanColorActivateListener implements Listener {
 
         boolean alreadyOwned = ClanCommand.hasColorPermission(player, color);
         if (grantPermission(player, color.permission(), () -> {
+            recordUnlockedColor(player, color.name());
             String colorDisplay = buildColorDisplay(color);
             if (alreadyOwned) {
                 player.sendMessage(mm.deserialize("<#fcc850>Você já tinha todas! Recebeu novamente: " + colorDisplay));
@@ -116,6 +117,7 @@ public class ClanColorActivateListener implements Listener {
         boolean alreadyOwned = ClanCommand.hasColorPermission(player, color);
 
         if (grantPermission(player, color.permission(), () -> {
+            recordUnlockedColor(player, color.name());
             String colorDisplay = buildColorDisplay(color);
             if (alreadyOwned) {
                 player.sendMessage(mm.deserialize("<#fcc850>Você já tinha todas! Recebeu novamente: " + colorDisplay));
@@ -142,6 +144,7 @@ public class ClanColorActivateListener implements Listener {
                 return;
             }
             if (grantPermission(player, color.permission(), () -> {
+                recordUnlockedColor(player, color.name());
                 player.sendMessage(mm.deserialize(
                         "<#10fc46>Cor " + buildColorDisplay(color) + " <#10fc46>desbloqueada!"));
                 player.sendMessage(mm.deserialize("<#848c94>Use <white>/clan <#848c94>→ <white>Cor do Clan <#848c94>para aplicar."));
@@ -164,6 +167,7 @@ public class ClanColorActivateListener implements Listener {
         }
 
         if (grantPermission(player, perm, () -> {
+            recordUnlockedColor(player, colorName);
             player.sendMessage(mm.deserialize("<#10fc46>Cor <white>" + colorName + " <#10fc46>desbloqueada!"));
             player.sendMessage(mm.deserialize("<#848c94>Use <white>/clan <#848c94>→ <white>Cor do Clan <#848c94>para aplicar."));
             player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
@@ -196,6 +200,15 @@ public class ClanColorActivateListener implements Listener {
                 })
         );
         return true;
+    }
+
+    /** Mantém LuckPerms e o banco de cores sincronizados; se já estiver em clan, libera para o clan inteiro. */
+    private void recordUnlockedColor(Player player, String colorName) {
+        ColorManager colorManager = plugin.getColorManager();
+        if (colorManager == null || colorName == null || colorName.isBlank()) return;
+        colorManager.unlockColorForPlayer(player.getUniqueId(), colorName);
+        Clan clan = plugin.getClanManager().getClanByPlayer(player.getUniqueId());
+        if (clan != null) colorManager.activateColorForClan(clan.getId(), colorName);
     }
 
     private String buildColorDisplay(ClanCommand.ClanColor color) {

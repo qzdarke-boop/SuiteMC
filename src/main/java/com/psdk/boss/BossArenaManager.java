@@ -253,6 +253,7 @@ public class BossArenaManager implements Listener {
         // ── Aplicador na main thread (por orçamento de tempo) ──
         new BukkitRunnable() {
             @Override public void run() {
+              try {
                 final long deadline = System.nanoTime() + RESET_TICK_BUDGET_NANOS;
                 int sinceCheck = 0;
                 ParsedBlock row;
@@ -275,6 +276,14 @@ public class BossArenaManager implements Listener {
                     // Re-persiste as Jaulas cujo estado de restauração mudou durante o reset.
                     plugin.getCageManager().finishResetTouched();
                 }
+              } catch (Throwable t) {
+                // Sem isto, uma exceção deixaria 'resetting' preso em true e travaria
+                // TODOS os regens futuros até reiniciar o servidor. Liberamos o estado.
+                cancel();
+                resetting = false;
+                plugin.getLogger().log(Level.SEVERE,
+                        "[BossArena] regen falhou com exceção; estado liberado para novo regen", t);
+              }
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
@@ -459,7 +468,7 @@ public class BossArenaManager implements Listener {
                 "SELECT value FROM settings WHERE key = 'boss_arena_bounds'")) {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    String[] p = rs.getString("value").split(",");
+                    String[] p = rs.getString("VALUE").split(",");
                     if (p.length >= 7) {
                         World w = plugin.getServer().getWorld(p[0]);
                         if (w != null) {

@@ -57,49 +57,49 @@ public class ClanColorManager {
 
     private static String deriveAnimatedPreview(String name) {
         String l = name.toLowerCase();
-        if (l.contains("silver") || l.contains("shimmer"))             return "#C0C0C0";
-        if (l.contains("gray") || l.contains("grey"))                  return "#808080";
-        if (l.contains("shadow") || l.contains("ying yang")
-                || l.contains("yinyang") || l.contains("vampire")
-                || l.contains("midnight") || l.contains("night sky")
-                || l.contains("devils") || l.contains("black"))        return "#555555";
-        if (l.contains("white") || l.contains("ivory")
-                || l.contains("ghost") || l.contains("glowing")
-                || l.contains("winter") || l.contains("dreamy cloud")) return "#EEEEEE";
-        if (l.contains("orange waving"))                               return "#FF8C00";
-        if (l.contains("orange"))                                      return "#FF8C00";
-        if (l.contains("rainbow"))                                     return "#FF4B4B";
-        if (l.contains("gold"))                                        return "#FFD700";
-        if (l.contains("yellow") || l.contains("sunshine"))           return "#FFD700";
-        if (l.contains("lime"))                                        return "#32CD32";
-        if (l.contains("green") || l.contains("forest")
-                || l.contains("mead") || l.contains("brasil")
-                || l.contains("christmas tree") || l.contains("witch brew")
-                || l.contains("spring garden"))                        return "#228B22";
-        if (l.contains("mint"))                                        return "#98FF98";
-        if (l.contains("blue") || l.contains("ocean")
-                || l.contains("water") || l.contains("azure")
-                || l.contains("cookie monster") || l.contains("america")) return "#4169E1";
-        if (l.contains("electric") || l.contains("icy aurora")
-                || l.contains("mtn dew"))                              return "#00FFFF";
-        if (l.contains("aurora") || l.contains("cyan"))               return "#00C9FF";
-        if (l.contains("purple") || l.contains("violet")
-                || l.contains("wizard") || l.contains("crystal pulse")) return "#8A2BE2";
-        if (l.contains("pink") || l.contains("candy")
-                || l.contains("sweet") || l.contains("cherry")
-                || l.contains("blush") || l.contains("easter")
-                || l.contains("lunar") || l.contains("starlit")
-                || l.contains("poinsettia") || l.contains("daisy")
-                || l.contains("cotton") || l.contains("peach")
-                || l.contains("spring light") || l.contains("pale rainbow")) return "#FF69B4";
-        if (l.contains("red") || l.contains("scarlet")
-                || l.contains("volcano") || l.contains("flame")
-                || l.contains("fire") || l.contains("halloween")
-                || l.contains("witch poison") || l.contains("piscando")) return "#FF4444";
-        if (l.contains("pumpkin"))                                     return "#FF7518";
-        if (l.contains("dreamteam"))                                   return "#00BFFF";
-        if (l.contains("cosmic"))                                      return "#9966CC";
-        if (l.contains("earth"))                                       return "#8B6914";
+        if (l.contains("SILVER") || l.contains("SHIMMER"))             return "#C0C0C0";
+        if (l.contains("GRAY") || l.contains("GREY"))                  return "#808080";
+        if (l.contains("SHADOW") || l.contains("YING YANG")
+                || l.contains("YINYANG") || l.contains("VAMPIRE")
+                || l.contains("MIDNIGHT") || l.contains("NIGHT SKY")
+                || l.contains("DEVILS") || l.contains("BLACK"))        return "#555555";
+        if (l.contains("WHITE") || l.contains("IVORY")
+                || l.contains("GHOST") || l.contains("GLOWING")
+                || l.contains("WINTER") || l.contains("DREAMY CLOUD")) return "#EEEEEE";
+        if (l.contains("ORANGE WAVING"))                               return "#FF8C00";
+        if (l.contains("ORANGE"))                                      return "#FF8C00";
+        if (l.contains("RAINBOW"))                                     return "#FF4B4B";
+        if (l.contains("GOLD"))                                        return "#FFD700";
+        if (l.contains("YELLOW") || l.contains("SUNSHINE"))           return "#FFD700";
+        if (l.contains("LIME"))                                        return "#32CD32";
+        if (l.contains("GREEN") || l.contains("FOREST")
+                || l.contains("MEAD") || l.contains("BRASIL")
+                || l.contains("CHRISTMAS TREE") || l.contains("WITCH BREW")
+                || l.contains("SPRING GARDEN"))                        return "#228B22";
+        if (l.contains("MINT"))                                        return "#98FF98";
+        if (l.contains("BLUE") || l.contains("OCEAN")
+                || l.contains("WATER") || l.contains("AZURE")
+                || l.contains("COOKIE MONSTER") || l.contains("AMERICA")) return "#4169E1";
+        if (l.contains("ELECTRIC") || l.contains("ICY AURORA")
+                || l.contains("MTN DEW"))                              return "#00FFFF";
+        if (l.contains("AURORA") || l.contains("CYAN"))               return "#00C9FF";
+        if (l.contains("PURPLE") || l.contains("VIOLET")
+                || l.contains("WIZARD") || l.contains("CRYSTAL PULSE")) return "#8A2BE2";
+        if (l.contains("PINK") || l.contains("CANDY")
+                || l.contains("SWEET") || l.contains("CHERRY")
+                || l.contains("BLUSH") || l.contains("EASTER")
+                || l.contains("LUNAR") || l.contains("STARLIT")
+                || l.contains("POINSETTIA") || l.contains("DAISY")
+                || l.contains("COTTON") || l.contains("PEACH")
+                || l.contains("SPRING LIGHT") || l.contains("PALE RAINBOW")) return "#FF69B4";
+        if (l.contains("RED") || l.contains("SCARLET")
+                || l.contains("VOLCANO") || l.contains("FLAME")
+                || l.contains("FIRE") || l.contains("HALLOWEEN")
+                || l.contains("WITCH POISON") || l.contains("PISCANDO")) return "#FF4444";
+        if (l.contains("PUMPKIN"))                                     return "#FF7518";
+        if (l.contains("DREAMTEAM"))                                   return "#00BFFF";
+        if (l.contains("COSMIC"))                                      return "#9966CC";
+        if (l.contains("EARTH"))                                       return "#8B6914";
         return "#fcc850"; // padrão: dourado indicando animação especial
     }
 

@@ -62,8 +62,21 @@ public class ArenaProtectionListener implements Listener {
     // (ex.: não foi cancelada pela proteção de região).
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        Block block = event.getBlock();
         ArenaManager arena = plugin.getArenaManager();
+
+        // Colocações multi-bloco (porta, cama, laje dupla...) trocam VÁRIOS blocos de uma
+        // vez. Marcar apenas event.getBlock() deixaria a(s) outra(s) parte(s) como
+        // "estrutura" e o jogador não conseguiria quebrá-la(s). Marca todas.
+        if (event instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi) {
+            for (org.bukkit.block.BlockState state : multi.getReplacedBlockStates()) {
+                if (arena.isInsideArena(state.getLocation())) {
+                    arena.markPlaced(state.getX(), state.getY(), state.getZ());
+                }
+            }
+            return;
+        }
+
+        Block block = event.getBlock();
         if (arena.isInsideArena(block.getLocation())) {
             arena.markPlaced(block.getX(), block.getY(), block.getZ());
         }

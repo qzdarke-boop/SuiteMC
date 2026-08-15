@@ -1,8 +1,8 @@
 package com.psdk.clan;
 
 import com.psdk.PSDK;
+import com.psdk.util.MenuInventoryGuard;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -18,6 +18,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Listener da GUI de clan. Roteamento por {@link ClanGUI#getGuiType()} para acompanhar
@@ -65,7 +66,7 @@ public class ClanGUIListener implements Listener {
             return;
         }
 
-        event.setCancelled(true);
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
         if (event.getClickedInventory() != event.getInventory()) return;
 
         int slot = event.getSlot();
@@ -75,22 +76,22 @@ public class ClanGUIListener implements Listener {
             if (clan != null) handleClanMenu(player, clan, slot);
         } else if (type.startsWith("members_page_")) {
             if (clan != null) handleMembers(player, clan, slot, pageSuffix(type, "members_page_"), event.getClick());
-        } else if (type.equals("requests")) {
-            if (clan != null) handleRequests(player, clan, slot, event.getClick());
+        } else if (type.startsWith("requests_page_")) {
+            if (clan != null) handleRequests(player, clan, slot, pageSuffix(type, "requests_page_"), event.getClick());
         } else if (type.startsWith("allies_page_")) {
             if (clan != null) handleAllies(player, clan, slot, pageSuffix(type, "allies_page_"), event.getClick());
         } else if (type.startsWith("public_clans_")) {
             handlePublicClans(player, slot, pageSuffix(type, "public_clans_"));
-        } else if (type.equals("invites")) {
-            handleInvites(player, slot, event.getClick());
+        } else if (type.startsWith("invites_page_")) {
+            handleInvites(player, slot, pageSuffix(type, "invites_page_"), event.getClick());
         } else if (type.startsWith("color_menu_")) {
             if (clan != null) handleColor(player, clan, slot, pageSuffix(type, "color_menu_"));
-        } else if (type.equals("permissions")) {
-            if (clan != null) handlePermissions(player, clan, slot);
+        } else if (type.startsWith("permissions_page_")) {
+            if (clan != null) handlePermissions(player, clan, slot, pageSuffix(type, "permissions_page_"));
         } else if (type.equals("perm_edit")) {
-            if (clan != null) handlePermEdit(player, clan, slot, event.getView().title());
-        } else if (type.equals("market")) {
-            if (clan != null) handleMarket(player, clan, slot, event.getClick());
+            if (clan != null) handlePermEdit(player, clan, slot, gui);
+        } else if (type.startsWith("market_page_")) {
+            if (clan != null) handleMarket(player, clan, slot, pageSuffix(type, "market_page_"), event.getClick());
         } else if (type.equals("treasury")) {
             if (clan != null) handleTreasury(player, clan, slot);
         } else if (type.startsWith("clan_tops_")) {
@@ -246,7 +247,7 @@ public class ClanGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onConfirmClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof ClanConfirmGUI gui)) return;
-        event.setCancelled(true);
+        if (MenuInventoryGuard.shouldCancelClick(event)) event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         if (event.getClickedInventory() != event.getInventory()) return;
 
@@ -303,11 +304,16 @@ public class ClanGUIListener implements Listener {
     }
 
     // ───────────────────────── Solicitações ───────────────────────────
-    private void handleRequests(Player player, Clan clan, int slot, ClickType click) {
+    private void handleRequests(Player player, Clan clan, int slot, int page, ClickType click) {
         ClanManager cm = plugin.getClanManager();
-
         if (slot == 48) { ClanGUI.openClanMenu(player, clan); return; }
         if (slot == 45) { ClanGUI.openMembersGUI(player, clan, 0); return; }
+
+        List<ClanMember> pending = cm.getPendingRequests(clan.getId());
+        int totalPages = Math.max(1, (int) Math.ceil(pending.size() / (double) GRID.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 18 && page > 0) { ClanGUI.openRequestsGUI(player, clan, page - 1); return; }
+        if (slot == 26 && page + 1 < totalPages) { ClanGUI.openRequestsGUI(player, clan, page + 1); return; }
 
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
@@ -315,9 +321,9 @@ public class ClanGUIListener implements Listener {
             player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para gerenciar solicitações!"));
             return;
         }
-        List<ClanMember> pending = cm.getPendingRequests(clan.getId());
-        if (idx >= pending.size()) return;
-        ClanMember req = pending.get(idx);
+        int requestIndex = page * GRID.length + idx;
+        if (requestIndex >= pending.size()) return;
+        ClanMember req = pending.get(requestIndex);
 
         if (click.isShiftClick()) {
             cm.denyRequest(clan.getId(), req.uuid());
@@ -332,7 +338,7 @@ public class ClanGUIListener implements Listener {
                 player.sendMessage(mm.deserialize("<#FF0000>Não foi possível aceitar (clan cheio ou jogador já em um clan)."));
             }
         }
-        ClanGUI.openRequestsGUI(player, clan);
+        ClanGUI.openRequestsGUI(player, clan, page);
     }
 
     // ───────────────────────── Aliados & Rivais ───────────────────────
@@ -378,6 +384,19 @@ public class ClanGUIListener implements Listener {
                 cmEarly.removeAllyRequest(requester.getId(), clan.getId());
                 player.sendMessage(mm.deserialize("<#FF0000>Pedido de aliança de <white>[" + requester.getTag() + "]<#FF0000> recusado."));
             } else {
+                // Revalida o limite ANTES de remover o pedido, para não perdê-lo à toa.
+                if (cmEarly.isAllyLimitReached(clan.getId())) {
+                    player.sendMessage(mm.deserialize("<#FF0000>Seu clan já atingiu o limite de "
+                            + ClanManager.MAX_ALLIES + " aliancas. Desfaça uma antes de aceitar."));
+                    ClanGUI.openAlliesAndRivalsGUI(player, clan, 0);
+                    return;
+                }
+                if (cmEarly.isAllyLimitReached(requester.getId())) {
+                    player.sendMessage(mm.deserialize("<#FF0000>O clan <white>[" + requester.getTag()
+                            + "]<#FF0000> já atingiu o limite de " + ClanManager.MAX_ALLIES + " aliancas."));
+                    ClanGUI.openAlliesAndRivalsGUI(player, clan, 0);
+                    return;
+                }
                 cmEarly.removeAllyRequest(requester.getId(), clan.getId());
                 if (cmEarly.addAlly(clan.getId(), requester.getId())) {
                     player.sendMessage(mm.deserialize("<#10fc46>Aliança formada com <white>[" + requester.getTag() + "]<#10fc46>!"));
@@ -594,14 +613,16 @@ public class ClanGUIListener implements Listener {
     // ───────────────────────── Clans públicos ─────────────────────────
     private void handlePublicClans(Player player, int slot, int page) {
         if (slot == 49) { player.closeInventory(); return; }
-        if (slot == 18) { ClanGUI.openPublicClans(player, Math.max(0, page - 1)); return; }
-        if (slot == 26) { ClanGUI.openPublicClans(player, page + 1); return; }
-
         ClanManager cm = plugin.getClanManager();
+        List<Clan> clans = cm.getOnlineClans();
+        int totalPages = Math.max(1, (int) Math.ceil(clans.size() / (double) GRID.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 18 && page > 0) { ClanGUI.openPublicClans(player, page - 1); return; }
+        if (slot == 26 && page + 1 < totalPages) { ClanGUI.openPublicClans(player, page + 1); return; }
+
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
 
-        List<Clan> clans = cm.getOnlineClans();
         int clanIndex = page * GRID.length + idx;
         if (clanIndex >= clans.size()) return;
         Clan clan = clans.get(clanIndex);
@@ -641,25 +662,31 @@ public class ClanGUIListener implements Listener {
     }
 
     // ───────────────────────── Convites recebidos ─────────────────────
-    private void handleInvites(Player player, int slot, ClickType click) {
+    private void handleInvites(Player player, int slot, int page, ClickType click) {
         ClanManager cm = plugin.getClanManager();
         if (slot == 49) {
-            Clan clan = cm.getClanByPlayer(player.getUniqueId());
-            if (clan != null) ClanGUI.openClanMenu(player, clan);
+            Clan current = cm.getClanByPlayer(player.getUniqueId());
+            if (current != null) ClanGUI.openClanMenu(player, current);
             else ClanGUI.openPublicClans(player, 0);
             return;
         }
 
+        List<Clan> invites = cm.getInvitesFor(player.getUniqueId());
+        int totalPages = Math.max(1, (int) Math.ceil(invites.size() / (double) GRID.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 18 && page > 0) { ClanGUI.openInvitesGUI(player, page - 1); return; }
+        if (slot == 26 && page + 1 < totalPages) { ClanGUI.openInvitesGUI(player, page + 1); return; }
+
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
-        List<Clan> invites = cm.getInvitesFor(player.getUniqueId());
-        if (idx >= invites.size()) return;
-        Clan clan = invites.get(idx);
+        int inviteIndex = page * GRID.length + idx;
+        if (inviteIndex >= invites.size()) return;
+        Clan clan = invites.get(inviteIndex);
 
         if (click.isShiftClick()) {
             cm.removeInvite(player.getUniqueId(), clan.getTag());
             player.sendMessage(mm.deserialize("<#FF0000>Convite de <white>" + clan.getTag() + " <#FF0000>recusado."));
-            ClanGUI.openInvitesGUI(player);
+            ClanGUI.openInvitesGUI(player, page);
         } else {
             if (cm.acceptInvite(player.getUniqueId(), clan.getTag())) {
                 Clan joined = cm.getClanByTag(clan.getTag());
@@ -675,7 +702,7 @@ public class ClanGUIListener implements Listener {
                 player.closeInventory();
             } else {
                 player.sendMessage(mm.deserialize("<#FF0000>Não foi possível aceitar o convite."));
-                ClanGUI.openInvitesGUI(player);
+                ClanGUI.openInvitesGUI(player, page);
             }
         }
     }
@@ -684,8 +711,12 @@ public class ClanGUIListener implements Listener {
     private void handleColor(Player player, Clan clan, int slot, int page) {
         if (slot == 45) { ClanGUI.openClanMenu(player, clan); return; }
         if (slot == 49) { player.closeInventory(); return; }
-        if (slot == 18) { ClanGUI.openColorGUI(player, clan, Math.max(0, page - 1)); return; }
-        if (slot == 26) { ClanGUI.openColorGUI(player, clan, page + 1); return; }
+        List<ClanColorManager.ClanColorEntry> all =
+                new ArrayList<>(plugin.getClanColorManager().getAll().values());
+        int totalPages = Math.max(1, (int) Math.ceil(all.size() / (double) GRID.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 18 && page > 0) { ClanGUI.openColorGUI(player, clan, page - 1); return; }
+        if (slot == 26 && page + 1 < totalPages) { ClanGUI.openColorGUI(player, clan, page + 1); return; }
 
         if (!clan.getLeader().equals(player.getUniqueId())) {
             player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode alterar a cor!"));
@@ -695,15 +726,20 @@ public class ClanGUIListener implements Listener {
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
 
-        List<ClanColorManager.ClanColorEntry> all =
-                new ArrayList<>(plugin.getClanColorManager().getAll().values());
         int colorIndex = page * GRID.length + idx;
         if (colorIndex >= all.size()) return;
         ClanColorManager.ClanColorEntry entry = all.get(colorIndex);
 
-        if (!(player.hasPermission(entry.permissao()) || player.isOp())) {
-            player.sendMessage(mm.deserialize("<#FF0000>Você não tem permissão para esta cor!"));
-            player.sendMessage(mm.deserialize("<dark_gray>Permissão: " + entry.permissao()));
+        ColorManager dbColors = plugin.getColorManager();
+        boolean personalPerm = player.hasPermission(entry.permissao()) || player.isOp();
+        if (personalPerm && dbColors != null) {
+            dbColors.unlockColorForPlayer(player.getUniqueId(), entry.id());
+            dbColors.activateColorForClan(clan.getId(), entry.id());
+        }
+        boolean clanUnlocked = dbColors != null && dbColors.hasColorActivated(clan.getId(), entry.id());
+        if (!personalPerm && !clanUnlocked) {
+            player.sendMessage(mm.deserialize("<#FF0000>Essa cor ainda não foi desbloqueada por nenhum membro do clan!"));
+            player.sendMessage(mm.deserialize("<dark_gray>Permissão da chave: " + entry.permissao()));
             return;
         }
 
@@ -716,36 +752,44 @@ public class ClanGUIListener implements Listener {
     }
 
     // ───────────────────────── Permissões ─────────────────────────────
-    private void handlePermissions(Player player, Clan clan, int slot) {
+    private void handlePermissions(Player player, Clan clan, int slot, int page) {
         if (!clan.getLeader().equals(player.getUniqueId())) {
             player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar permissões!"));
             ClanGUI.openClanMenu(player, clan);
             return;
         }
         if (slot == 49) { ClanGUI.openClanMenu(player, clan); return; }
+        if (slot == 45 && page > 0) { ClanGUI.openPermissionsGUI(player, clan, page - 1); return; }
+
+        List<ClanMember> members = plugin.getClanManager().getMembers(clan.getId());
+        int perPage = GRID.length;
+        int totalPages = Math.max(1, (int) Math.ceil(members.size() / (double) perPage));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 53 && page + 1 < totalPages) { ClanGUI.openPermissionsGUI(player, clan, page + 1); return; }
+
         int idx = indexOf(GRID, slot);
         if (idx < 0) return;
-        List<ClanMember> members = clan.getMembers();
-        if (idx >= members.size()) return;
-        ClanMember target = members.get(idx);
+        int memberIndex = page * perPage + idx;
+        if (memberIndex >= members.size()) return;
+        ClanMember target = members.get(memberIndex);
         if (target.role().equals("lider")) return;
-        ClanGUI.openPermissionEditGUI(player, target, clan);
+        ClanGUI.openPermissionEditGUI(player, target, clan, page);
     }
 
-    private void handlePermEdit(Player player, Clan clan, int slot, net.kyori.adventure.text.Component titleComp) {
+    private void handlePermEdit(Player player, Clan clan, int slot, ClanGUI gui) {
         if (!clan.getLeader().equals(player.getUniqueId())) {
             player.sendMessage(mm.deserialize("<#FF0000>Apenas o líder pode gerenciar permissões!"));
             ClanGUI.openClanMenu(player, clan);
             return;
         }
-        if (slot == 31) { ClanGUI.openPermissionsGUI(player, clan); return; }
-
-        String title = PlainTextComponentSerializer.plainText().serialize(titleComp);
-        String memberName = title.replace("Permissões - ", "");
+        if (slot == 31) { ClanGUI.openPermissionsGUI(player, clan, gui.getReturnPage()); return; }
 
         ClanMember target = null;
-        for (ClanMember m : clan.getMembers()) {
-            if (m.name().equals(memberName)) { target = m; break; }
+        UUID targetUuid = gui.getTargetUuid();
+        if (targetUuid != null) {
+            for (ClanMember m : plugin.getClanManager().getMembers(clan.getId())) {
+                if (m.uuid().equals(targetUuid)) { target = m; break; }
+            }
         }
         if (target == null) return;
 
@@ -773,14 +817,19 @@ public class ClanGUIListener implements Listener {
         };
         cm.setPermission(clan.getId(), target.uuid(), perm, !current);
         player.sendMessage(mm.deserialize("<#10fc46>Permissão atualizada!"));
-        ClanGUI.openPermissionEditGUI(player, target, clan);
+        ClanGUI.openPermissionEditGUI(player, target, clan, gui.getReturnPage());
     }
 
     // ───────────────────────── Mercado ────────────────────────────────
-    private void handleMarket(Player player, Clan clan, int slot, ClickType click) {
+    private void handleMarket(Player player, Clan clan, int slot, int page, ClickType click) {
         ClanManager cm = plugin.getClanManager();
 
         if (slot == 48) { ClanGUI.openClanMenu(player, clan); return; }
+        List<ClanManager.MarketItem> items = cm.getMarketItems(clan.getId());
+        int totalPages = Math.max(1, (int) Math.ceil(items.size() / (double) WIDE_GRID.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        if (slot == 45 && page > 0) { ClanGUI.openMarketGUI(player, clan, page - 1); return; }
+        if (slot == 53 && page + 1 < totalPages) { ClanGUI.openMarketGUI(player, clan, page + 1); return; }
         if (slot == 50) {
             ItemStack handItem = player.getInventory().getItemInMainHand();
             if (handItem.getType().isAir()) {
@@ -796,12 +845,12 @@ public class ClanGUIListener implements Listener {
 
         int idx = indexOf(WIDE_GRID, slot);
         if (idx < 0) return;
-        List<ClanManager.MarketItem> items = cm.getMarketItems(clan.getId());
-        if (idx >= items.size()) return;
-        ClanManager.MarketItem mi = items.get(idx);
+        int itemIndex = page * WIDE_GRID.length + idx;
+        if (itemIndex >= items.size()) return;
+        ClanManager.MarketItem mi = items.get(itemIndex);
 
         if (mi.seller().equals(player.getUniqueId())) {
-            if (!cm.removeMarketItem(mi.id())) { ClanGUI.openMarketGUI(player, clan); return; }
+            if (!cm.removeMarketItem(mi.id())) { ClanGUI.openMarketGUI(player, clan, page); return; }
             ItemStack returned = ClanGUI.deserializeItem(mi.itemData());
             if (returned != null) giveOrDrop(player, returned);
             player.sendMessage(mm.deserialize("<#10fc46>Item removido do mercado!"));
@@ -809,13 +858,13 @@ public class ClanGUIListener implements Listener {
             double price = mi.price();
             if (!cm.removeMarketItem(mi.id())) {
                 player.sendMessage(mm.deserialize("<#FF0000>Este item não está mais disponível."));
-                ClanGUI.openMarketGUI(player, clan);
+                ClanGUI.openMarketGUI(player, clan, page);
                 return;
             }
             if (!plugin.getEconomyManager().removeCoins(player.getUniqueId(), price)) {
                 player.sendMessage(mm.deserialize("<#FF0000>Você não tem coins suficientes! Necessário: <white>" + String.format("%.0f", price)));
                 cm.relistMarketItem(mi);
-                ClanGUI.openMarketGUI(player, clan);
+                ClanGUI.openMarketGUI(player, clan, page);
                 return;
             }
             // Venda no mercado do clã = transferência entre jogadores: não conta no Top Coins.
@@ -829,7 +878,7 @@ public class ClanGUIListener implements Listener {
                 seller.sendMessage(mm.deserialize("<#10fc46>" + player.getName() + " comprou seu item por <#fcc850>" + String.format("%.0f", price) + " coins<#10fc46>!"));
             }
         }
-        ClanGUI.openMarketGUI(player, clan);
+        ClanGUI.openMarketGUI(player, clan, page);
     }
 
     /** Dá o item ao jogador; o que não couber no inventário é dropado no chão (nunca some). */
@@ -875,7 +924,7 @@ public class ClanGUIListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(InventoryDragEvent event) {
         if (event.getInventory().getHolder() instanceof ClanConfirmGUI) {
-            event.setCancelled(true);
+            if (MenuInventoryGuard.shouldCancelDrag(event)) event.setCancelled(true);
             return;
         }
         if (!(event.getInventory().getHolder() instanceof ClanGUI gui)) return;

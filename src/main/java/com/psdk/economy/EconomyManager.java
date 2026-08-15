@@ -70,7 +70,7 @@ public class EconomyManager {
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT value FROM settings WHERE key = 'coins_earned_migrated'");
                  ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) flag = rs.getString("value");
+                if (rs.next()) flag = rs.getString("VALUE");
             }
             if ("1".equals(flag)) return;
             try (Statement st = conn.createStatement()) {
@@ -121,7 +121,7 @@ public class EconomyManager {
         try (Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             while (rs.next()) {
-                list.add(new TopEntry(rs.getString("name"), rs.getDouble("value")));
+                list.add(new TopEntry(rs.getString("NAME"), rs.getDouble("VALUE")));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao consultar top", e);
@@ -207,9 +207,9 @@ public class EconomyManager {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    b[0] = rs.getDouble("tokens");
-                    b[1] = rs.getDouble("coins");
-                    b[EARNED_IDX] = rs.getDouble("coins_earned");
+                    b[0] = rs.getDouble("TOKENS");
+                    b[1] = rs.getDouble("COINS");
+                    b[EARNED_IDX] = rs.getDouble("COINS_EARNED");
                 }
             }
         } catch (SQLException e) {

@@ -128,8 +128,8 @@ public class KitCooldownManager {
             ps.setLong(1, now);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    UUID playerId = UUID.fromString(rs.getString("player_uuid"));
-                    String key = rs.getString("kit_key");
+                    UUID playerId = UUID.fromString(rs.getString("PLAYER_UUID"));
+                    String key = rs.getString("KIT_KEY");
                     long expireAt = rs.getLong("expire_at");
                     applyLoaded(playerId, key, expireAt);
                 }

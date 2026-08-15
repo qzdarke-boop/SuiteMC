@@ -17,6 +17,7 @@ import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.util.BoundingBox;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -144,8 +145,8 @@ public class CageManager {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
-                    if (!arena.isInsideArena(x, y, z)
-                            || !rm.isAllowed(new Location(world, x, y, z), RegionFlag.PVP)) {
+                    if (!arena.isInsideArena(x, cy, z)
+                            || !rm.isAllowed(new Location(world, x, cy, z), RegionFlag.PVP)) {
                         return "<#e22c27>A Jaula precisa caber inteira na arena de PvP!";
                     }
                 }
@@ -212,9 +213,18 @@ public class CageManager {
         try {
             for (int[] pos : shell) {
                 Block b = world.getBlockAt(pos[0], pos[1], pos[2]);
-                String orig = b.getBlockData().getAsString();
-                temps.add(new Cage.TempBlock(pos[0], pos[1], pos[2], orig));
-                b.setBlockData(glassData, false); // sem física
+                // Qualquer bloco cuja colisão NÃO seja um cubo completo 1x1x1 precisa virar
+                // vidro temporariamente quando fizer parte da casca/piso da Jaula. Isso cobre
+                // automaticamente slabs, escadas, trapdoors, cercas, muros, carpetes, neve,
+                // painéis, soul sand, farmland, paths e qualquer outro formato parcial.
+                // O BlockData original é salvo e restaurado integralmente ao destruir a Jaula.
+                BlockData currentData = b.getBlockData();
+                boolean partialCollision = !hasFullBlockCollision(b);
+                if (b.getType().isAir() || b.isPassable() || partialCollision) {
+                    String orig = currentData.getAsString();
+                    temps.add(new Cage.TempBlock(pos[0], pos[1], pos[2], orig));
+                    b.setBlockData(glassData, false); // sem física
+                }
             }
         } catch (Throwable t) {
             // Rollback imediato de tudo que já foi alterado.
@@ -313,6 +323,27 @@ public class CageManager {
 
     private boolean isPassable(Block b) {
         return b.isPassable() || b.getType().isAir();
+    }
+
+    /**
+     * Retorna true somente quando a colisão real do bloco ocupa um cubo completo 1x1x1.
+     * Usar a VoxelShape evita listas manuais de tipos e acompanha automaticamente novos
+     * blocos com hitbox parcial adicionados pelo Minecraft/Paper.
+     */
+    private boolean hasFullBlockCollision(Block b) {
+        try {
+            java.util.Collection<BoundingBox> boxes = b.getCollisionShape().getBoundingBoxes();
+            if (boxes.size() != 1) return false;
+            BoundingBox box = boxes.iterator().next();
+            final double eps = 1.0E-7;
+            return Math.abs(box.getWidthX() - 1.0D) <= eps
+                    && Math.abs(box.getHeight() - 1.0D) <= eps
+                    && Math.abs(box.getWidthZ() - 1.0D) <= eps;
+        } catch (Throwable ignored) {
+            // Fail-safe: se a API de colisão falhar para algum bloco/modificação, tratamos
+            // como parcial para evitar prender o jogador dentro da estrutura.
+            return false;
+        }
     }
 
     // ─────────────────────────────── Índices ──────────────────────────────────
@@ -449,17 +480,17 @@ public class CageManager {
 
     // ─────────────── Integração com o RESET da arena (proteção de Jaulas) ───────
     // Chamado pelos resets (arena principal e arena do Boss) para CADA bloco do snapshot
-    // ANTES de aplicá-lo. Se a coordenada pertence a uma Jaula ativa, o reset é PULADO
-    // para aquele bloco (o vidro/interior é preservado) e — no caso da casca — o estado de
-    // restauração pendente é atualizado para o bloco correto pós-reset, de modo que ao
-    // destruir a Jaula ela restaure o terreno atualizado (sem desfazer o reset).
+    // ANTES de aplicá-lo. Apenas a CASCA temporária da Jaula é preservada; o interior
+    // continua sendo resetado normalmente. Para a casca, o estado de restauração pendente
+    // é atualizado para o bloco correto pós-reset, de modo que ao destruir a Jaula ela
+    // restaure o terreno atualizado (sem desfazer o reset).
     //
     // Caminho rápido: quando não há nenhuma Jaula ativa (o normal), retorna false na hora,
     // sem custo perceptível no reset.
 
     /**
-     * @return {@code true} se o reset deve PULAR este bloco (pertence a uma Jaula ativa);
-     *         {@code false} se o reset pode aplicá-lo normalmente.
+     * @return {@code true} somente se o reset deve PULAR este bloco por ele fazer parte
+     *         da casca temporária de uma Jaula ativa; {@code false} para o interior e demais blocos.
      */
     public boolean shouldPreserveDuringReset(World world, int x, int y, int z, BlockData snapshotData) {
         if (cages.isEmpty()) return false;                 // caminho rápido: sem Jaulas ativas
@@ -481,13 +512,10 @@ public class CageManager {
             }
         }
 
-        // 2) Interior oco de uma Jaula ativa: não deixa o reset preencher (evita sufocar
-        //    os presos e manter a estrutura "fechada"). Poucas Jaulas ativas → laço barato.
-        for (Cage c : cages.values()) {
-            if (c.isActive() && c.getWorld().equals(wName) && c.isInsideInterior(x, y, z)) {
-                return true;
-            }
-        }
+        // 2) O INTERIOR da Jaula NÃO é preservado. Somente a casca temporária acima
+        //    é protegida. Assim o /arena reset e o reset do Boss continuam restaurando
+        //    normalmente minérios, chão e blocos colocados/quebrados dentro da Jaula,
+        //    sem remover o vidro que mantém a Jaula ativa.
         return false;
     }
 
@@ -846,11 +874,11 @@ public class CageManager {
                  ResultSet rs = st.executeQuery(
                          "SELECT world, x, y, z, block_data FROM cage_blocks")) {
                 while (rs.next()) {
-                    World world = Bukkit.getWorld(rs.getString("world"));
+                    World world = Bukkit.getWorld(rs.getString("WORLD"));
                     if (world == null) continue;
-                    Block b = world.getBlockAt(rs.getInt("x"), rs.getInt("y"), rs.getInt("z"));
+                    Block b = world.getBlockAt(rs.getInt("X"), rs.getInt("Y"), rs.getInt("Z"));
                     try {
-                        b.setBlockData(Bukkit.createBlockData(rs.getString("block_data")), false);
+                        b.setBlockData(Bukkit.createBlockData(rs.getString("BLOCK_DATA")), false);
                         restored++;
                     } catch (Throwable ignored) { }
                 }

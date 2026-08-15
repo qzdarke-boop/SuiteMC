@@ -63,11 +63,13 @@ public class TopStatsTracker {
     }
 
     private PlayerStats ensure(UUID uuid, String name) {
-        return cache.computeIfAbsent(uuid, id -> {
-            PlayerStats loaded = loadFromDb(id);
-            if (name != null && !name.isBlank()) loaded.name = name;
-            return loaded;
-        });
+        PlayerStats stats = cache.computeIfAbsent(uuid, this::loadFromDb);
+        if (isValidName(name)) stats.name = name;
+        return stats;
+    }
+
+    private static boolean isValidName(String name) {
+        return name != null && !name.isBlank() && !"Desconhecido".equalsIgnoreCase(name.trim());
     }
 
     private void markDirty(UUID uuid) {
@@ -130,7 +132,7 @@ public class TopStatsTracker {
                 .prepareStatement("SELECT value FROM settings WHERE key = ?")) {
             ps.setString(1, key);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getString("value");
+                if (rs.next()) return rs.getString("VALUE");
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Erro ao ler setting " + key, e);
@@ -190,11 +192,12 @@ public class TopStatsTracker {
                 ps.setString(1, uuid.toString());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        stats.name = rs.getString("name");
-                        stats.weeklyKills = rs.getInt("weekly_kills");
-                        stats.monthlyKills = rs.getInt("monthly_kills");
-                        stats.weeklyCoins = rs.getDouble("weekly_coins");
-                        stats.monthlyCoins = rs.getDouble("monthly_coins");
+                        String storedName = rs.getString("NAME");
+                        if (isValidName(storedName)) stats.name = storedName;
+                        stats.weeklyKills = rs.getInt("WEEKLY_KILLS");
+                        stats.monthlyKills = rs.getInt("MONTHLY_KILLS");
+                        stats.weeklyCoins = rs.getDouble("WEEKLY_COINS");
+                        stats.monthlyCoins = rs.getDouble("MONTHLY_COINS");
                         stats.weeklyPlaytimeMs = rs.getLong("weekly_playtime_ms");
                         stats.monthlyPlaytimeMs = rs.getLong("monthly_playtime_ms");
                     }
@@ -205,8 +208,21 @@ public class TopStatsTracker {
                 ps.setString(1, uuid.toString());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        if (stats.name == null || stats.name.isBlank()) stats.name = rs.getString("name");
+                        String playerDataName = rs.getString("NAME");
+                        if (!isValidName(stats.name) && isValidName(playerDataName)) stats.name = playerDataName;
                         stats.totalPlaytimeMs = rs.getLong("total_playtime_ms");
+                    }
+                }
+            }
+            if (!isValidName(stats.name)) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT name FROM player_economy WHERE uuid = ?")) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            String economyName = rs.getString("NAME");
+                            if (isValidName(economyName)) stats.name = economyName;
+                        }
                     }
                 }
             }
@@ -227,7 +243,11 @@ public class TopStatsTracker {
                         INSERT INTO player_period_stats (uuid, name, weekly_kills, monthly_kills, weekly_coins, monthly_coins, weekly_playtime_ms, monthly_playtime_ms)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(uuid) DO UPDATE SET
-                            name = excluded.name,
+                            name = CASE
+                                WHEN excluded.name IS NULL OR TRIM(excluded.name) = '' OR LOWER(TRIM(excluded.name)) = 'desconhecido'
+                                THEN player_period_stats.name
+                                ELSE excluded.name
+                            END,
                             weekly_kills = excluded.weekly_kills,
                             monthly_kills = excluded.monthly_kills,
                             weekly_coins = excluded.weekly_coins,
@@ -239,14 +259,18 @@ public class TopStatsTracker {
                         VALUES (?, ?, ?, 0, 0, 1, 0, 0, 0, 0)
                         ON CONFLICT(uuid) DO UPDATE SET
                             total_playtime_ms = excluded.total_playtime_ms,
-                            name = COALESCE(excluded.name, player_data.name)""";
+                            name = CASE
+                                WHEN excluded.name IS NULL OR TRIM(excluded.name) = '' OR LOWER(TRIM(excluded.name)) = 'desconhecido'
+                                THEN player_data.name
+                                ELSE excluded.name
+                            END""";
                 try (PreparedStatement periodPs = conn.prepareStatement(periodSql);
                      PreparedStatement playtimePs = conn.prepareStatement(playtimeSql)) {
                     for (UUID id : batch) {
                         PlayerStats s = cache.get(id);
                         if (s == null) continue;
                         periodPs.setString(1, id.toString());
-                        periodPs.setString(2, s.name != null ? s.name : "Desconhecido");
+                        periodPs.setString(2, isValidName(s.name) ? s.name : "Desconhecido");
                         periodPs.setInt(3, s.weeklyKills);
                         periodPs.setInt(4, s.monthlyKills);
                         periodPs.setDouble(5, s.weeklyCoins);
@@ -256,7 +280,7 @@ public class TopStatsTracker {
                         periodPs.addBatch();
 
                         playtimePs.setString(1, id.toString());
-                        playtimePs.setString(2, s.name != null ? s.name : "Desconhecido");
+                        playtimePs.setString(2, isValidName(s.name) ? s.name : "Desconhecido");
                         playtimePs.setLong(3, s.totalPlaytimeMs);
                         playtimePs.addBatch();
                     }
@@ -307,7 +331,7 @@ public class TopStatsTracker {
     }
 
     private static final class PlayerStats {
-        String name = "Desconhecido";
+        String name;
         int weeklyKills;
         int monthlyKills;
         double weeklyCoins;

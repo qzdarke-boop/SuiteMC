@@ -227,16 +227,16 @@ public class ColorPacketManager {
     // ════════════════════════════════════════════════════════
 
     private ColorPacket fromResultSet(ResultSet rs) throws SQLException {
-        String raw = rs.getString("color_names");
+        String raw = rs.getString("COLOR_NAMES");
         List<String> colors = (raw == null || raw.isBlank())
                 ? new ArrayList<>()
                 : new ArrayList<>(List.of(raw.split(",")));
         return new ColorPacket(
-                rs.getInt("id"),
-                rs.getString("name"),
-                rs.getString("display_name"),
-                rs.getString("material"),
-                rs.getString("nexo_id"),
+                rs.getInt("ID"),
+                rs.getString("NAME"),
+                rs.getString("DISPLAY_NAME"),
+                rs.getString("MATERIAL"),
+                rs.getString("NEXO_ID"),
                 colors
         );
     }

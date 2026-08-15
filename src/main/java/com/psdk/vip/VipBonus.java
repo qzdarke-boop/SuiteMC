@@ -66,9 +66,9 @@ public final class VipBonus {
             // LuckPerms ausente ou erro de API -> cai no fallback de permissão.
         }
 
-        // 2) Fallback: nó de permissão group.<nome>.
+        // 2) Fallback: nó de permissão psdk.vip.<nome> ou group.<nome>.
         for (int i = 0; i < GROUPS.length; i++) {
-            if (player.hasPermission("group." + GROUPS[i])) return TIERS[i];
+            if (player.hasPermission("psdk.vip." + GROUPS[i]) || player.hasPermission("group." + GROUPS[i])) return TIERS[i];
         }
         return Tier.NONE;
     }

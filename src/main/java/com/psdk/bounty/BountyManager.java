@@ -2,7 +2,6 @@ package com.psdk.bounty;
 
 import com.psdk.PSDK;
 import com.psdk.util.NumberUtil;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -25,9 +24,12 @@ import java.util.logging.Level;
  */
 public class BountyManager {
 
-    private static final MiniMessage mm = MiniMessage.miniMessage();
-
-    public record Bounty(UUID target, String name, double amount) {}
+    public record Bounty(UUID target, String name, double amount, long updatedAt) {
+        /** Mantém compatibilidade binária com código antigo que criava Bounty com 3 argumentos. */
+        public Bounty(UUID target, String name, double amount) {
+            this(target, name, amount, 0L);
+        }
+    }
 
     public record ResolvedPlayer(UUID uuid, String name) {}
 
@@ -36,7 +38,30 @@ public class BountyManager {
 
     public BountyManager(PSDK plugin) {
         this.plugin = plugin;
+        ensureUpdatedAtColumn();
         loadAll();
+    }
+
+    /** Proteção extra caso um banco antigo não tenha passado pela migração geral. */
+    private void ensureUpdatedAtColumn() {
+        try (java.sql.Statement st = plugin.getDatabaseManager().getConnection().createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA table_info(bounties)")) {
+            boolean found = false;
+            while (rs.next()) {
+                if ("updated_at".equalsIgnoreCase(rs.getString("name"))) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                try (java.sql.Statement alter = plugin.getDatabaseManager().getConnection().createStatement()) {
+                    alter.execute("ALTER TABLE bounties ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
+                }
+                plugin.getLogger().info("[Bounty] Coluna updated_at adicionada ao banco.");
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "[Bounty] Não foi possível garantir updated_at", e);
+        }
     }
 
     /** Formata um valor de recompensa: $1, $0, $38.5M. */
@@ -46,14 +71,14 @@ public class BountyManager {
 
     private void loadAll() {
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection()
-                .prepareStatement("SELECT target_uuid, target_name, amount FROM bounties");
+                .prepareStatement("SELECT target_uuid, target_name, amount, updated_at FROM bounties");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 try {
-                    UUID uuid = UUID.fromString(rs.getString("target_uuid"));
-                    double amount = rs.getDouble("amount");
+                    UUID uuid = UUID.fromString(rs.getString("TARGET_UUID"));
+                    double amount = rs.getDouble("AMOUNT");
                     if (amount <= 0) continue;
-                    bounties.put(uuid, new Bounty(uuid, rs.getString("target_name"), amount));
+                    bounties.put(uuid, new Bounty(uuid, rs.getString("TARGET_NAME"), amount, rs.getLong("UPDATED_AT")));
                 } catch (IllegalArgumentException ignored) {}
             }
         } catch (SQLException e) {
@@ -84,15 +109,17 @@ public class BountyManager {
      */
     public boolean addBounty(UUID target, String name, double amount) {
         if (amount <= 0 || !Double.isFinite(amount)) return false;
-        double anterior = getAmount(target);
-        double novo = anterior + amount;
-        bounties.put(target, new Bounty(target, name, novo));
-        if (!saveToDB(target, name, novo)) {
-            // Reverte o cache ao estado anterior para não divergir do banco.
-            if (anterior <= 0) {
+        Bounty anterior = bounties.get(target);
+        double valorAnterior = anterior == null ? 0 : anterior.amount();
+        double novo = valorAnterior + amount;
+        long updatedAt = System.currentTimeMillis();
+        bounties.put(target, new Bounty(target, name, novo, updatedAt));
+        if (!saveToDB(target, name, novo, updatedAt)) {
+            // Reverte inclusive a data anterior para não alterar o filtro "Mais recente" em falha.
+            if (anterior == null) {
                 bounties.remove(target);
             } else {
-                bounties.put(target, new Bounty(target, name, anterior));
+                bounties.put(target, anterior);
             }
             return false;
         }
@@ -108,9 +135,12 @@ public class BountyManager {
             if (member.uuid().equals(target)) continue;
             Player online = Bukkit.getPlayer(member.uuid());
             if (online != null) {
-                online.sendMessage(mm.deserialize(
-                        "<#fcc850><bold>☠ <reset><#cbd1d7>A cabeça de <#fcc850>" + name
-                        + " <#cbd1d7>(seu clan) agora vale <#fcc850>" + fmt(total) + "<#cbd1d7>!"));
+                online.sendMessage(BountyText.color("#fcc850", "☠ ")
+                        + BountyText.color("#cbd1d7", "A cabeça de ")
+                        + BountyText.color("#fcc850", name)
+                        + BountyText.color("#cbd1d7", " (seu clan) agora vale ")
+                        + BountyText.color("#fcc850", fmt(total))
+                        + BountyText.color("#cbd1d7", "!"));
             }
         }
     }
@@ -127,13 +157,14 @@ public class BountyManager {
         }
     }
 
-    private boolean saveToDB(UUID target, String name, double amount) {
-        String sql = "INSERT INTO bounties (target_uuid, target_name, amount) VALUES (?, ?, ?) " +
-                "ON CONFLICT(target_uuid) DO UPDATE SET amount = excluded.amount, target_name = excluded.target_name";
+    private boolean saveToDB(UUID target, String name, double amount, long updatedAt) {
+        String sql = "INSERT INTO bounties (target_uuid, target_name, amount, updated_at) VALUES (?, ?, ?, ?) " +
+                "ON CONFLICT(target_uuid) DO UPDATE SET amount = excluded.amount, target_name = excluded.target_name, updated_at = excluded.updated_at";
         try (PreparedStatement ps = plugin.getDatabaseManager().getConnection().prepareStatement(sql)) {
             ps.setString(1, target.toString());
             ps.setString(2, name);
             ps.setDouble(3, amount);
+            ps.setLong(4, updatedAt);
             ps.executeUpdate();
             return true;
         } catch (SQLException e) {
@@ -158,7 +189,7 @@ public class BountyManager {
             ps.setString(1, name);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new ResolvedPlayer(UUID.fromString(rs.getString("uuid")), rs.getString("name"));
+                    return new ResolvedPlayer(UUID.fromString(rs.getString("UUID")), rs.getString("NAME"));
                 }
             }
         } catch (Exception e) {
@@ -179,13 +210,20 @@ public class BountyManager {
         removeBounty(victim.getUniqueId());
         plugin.getEconomyManager().addCoins(killer.getUniqueId(), killer.getName(), amount);
 
-        killer.sendMessage(mm.deserialize("<#10fc46>Você abateu <#fcc850>" + victim.getName()
-                + " <#10fc46>e recebeu a recompensa de <#fcc850>" + fmt(amount) + "<#10fc46>!"));
+        killer.sendMessage(BountyText.color("#10fc46", "Você abateu ")
+                + BountyText.color("#fcc850", victim.getName())
+                + BountyText.color("#10fc46", " e recebeu a recompensa de ")
+                + BountyText.color("#fcc850", fmt(amount))
+                + BountyText.color("#10fc46", "!"));
         killer.playSound(killer.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
 
-        plugin.getServer().sendMessage(mm.deserialize(
-                "<#fcc850><bold>☠ <reset><#cbd1d7>O jogador <#fcc850>" + killer.getName()
-                + " <#cbd1d7>coletou a recompensa de <#fcc850>" + fmt(amount)
-                + " <#cbd1d7>pela cabeça de <#fcc850>" + victim.getName() + "<#cbd1d7>!"));
+        plugin.getServer().broadcastMessage(BountyText.color("#fcc850", "☠ ")
+                + BountyText.color("#cbd1d7", "O jogador ")
+                + BountyText.color("#fcc850", killer.getName())
+                + BountyText.color("#cbd1d7", " coletou a recompensa de ")
+                + BountyText.color("#fcc850", fmt(amount))
+                + BountyText.color("#cbd1d7", " pela cabeça de ")
+                + BountyText.color("#fcc850", victim.getName())
+                + BountyText.color("#cbd1d7", "!"));
     }
 }

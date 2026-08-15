@@ -104,17 +104,22 @@ public class ClanGUI implements InventoryHolder {
             37, 38, 39, 40, 41, 42, 43
     };
 
+    /**
+     * Limite MÁXIMO de membros por clan (contando o líder). Fixo em 20.
+     *
+     * <p>Clãs que já estão ACIMA desse número (do limite antigo de 35) NÃO são
+     * alterados — mantêm todos os membros atuais. Mas como toda entrada checa
+     * {@code size() >= limite}, ninguém novo entra enquanto o clan não cair
+     * abaixo de 20 (ex.: um clan com 30 só aceita gente nova quando voltar a 19).
+     */
+    public static final int MAX_CLAN_MEMBERS = 20;
+
     public static int getMemberLimit(Player player) {
-        for (int i = 50; i >= 36; i--) {
-            if (player.hasPermission("clan.membros." + i)) return i;
-        }
-        return 35;
+        return MAX_CLAN_MEMBERS;
     }
 
-    /** Limite do clan baseado na permissão do LÍDER (líder offline -> usa o máximo, não bloqueia injustamente). */
     public static int getClanMemberLimit(Clan clan) {
-        Player leader = Bukkit.getPlayer(clan.getLeader());
-        return leader != null ? getMemberLimit(leader) : 50;
+        return MAX_CLAN_MEMBERS;
     }
 
     // ─────────────────────────────────────────────
@@ -325,24 +330,21 @@ public class ClanGUI implements InventoryHolder {
 
     /** Abre a página de membros do clan com 28 cabeças por página (4 linhas × 7). */
     public static void openMembersGUI(Player player, Clan clan, int page) {
+        ClanManager cm = PSDK.getInstance().getClanManager();
+        // Recarrega primeiro; calcular páginas com uma lista antiga gerava página vazia/índice errado.
+        cm.getRoles(clan.getId());
+        clan.setMembers(cm.getMembers(clan.getId()));
+        List<ClanMember> members = clan.getMembers();
+        int limit = getClanMemberLimit(clan);
+        int totalPages = Math.max(1, (int) Math.ceil(members.size() / (double) MEMBERS_PER_PAGE));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+
         ClanGUI holder = new ClanGUI();
         holder.guiType = "members_page_" + page;
-
-        List<ClanMember> members = clan.getMembers();
-        int limit = getMemberLimit(player);
-        int totalPages = Math.max(1, (int) Math.ceil(members.size() / (double) MEMBERS_PER_PAGE));
-
         String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
         Inventory inv = Bukkit.createInventory(holder, 54,
                 mm.deserialize("<dark_gray>Membros — " + clan.getTag() + pageLabel));
         holder.inventory = inv;
-
-        ClanManager cm = PSDK.getInstance().getClanManager();
-        // Garante que os cargos padrão existem (migra 'vice'/'membro' legados) e
-        // recarrega os membros para exibir os nomes de cargo atualizados.
-        cm.getRoles(clan.getId());
-        clan.setMembers(cm.getMembers(clan.getId()));
-        members = clan.getMembers();
 
         boolean canKick = cm.hasPermission(clan.getId(), player.getUniqueId(), "kick");
         boolean canInvite = cm.hasPermission(clan.getId(), player.getUniqueId(), "invite");
@@ -405,21 +407,29 @@ public class ClanGUI implements InventoryHolder {
         player.openInventory(inv);
     }
 
-    /** Abre a página de solicitações pendentes do clan. */
+    /** Abre solicitações pendentes, agora paginadas para nunca sumir pedido acima do 15º. */
     public static void openRequestsGUI(Player player, Clan clan) {
-        ClanGUI holder = new ClanGUI();
-        holder.guiType = "requests";
+        openRequestsGUI(player, clan, 0);
+    }
 
+    public static void openRequestsGUI(Player player, Clan clan, int page) {
+        int[] slots = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
+        List<ClanMember> pending = PSDK.getInstance().getClanManager().getPendingRequests(clan.getId());
+        int totalPages = Math.max(1, (int) Math.ceil(pending.size() / (double) slots.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "requests_page_" + page;
+        String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
         Inventory inv = Bukkit.createInventory(holder, 54,
-                mm.deserialize("<dark_gray>Solicitações — " + clan.getTag()));
+                mm.deserialize("<dark_gray>Solicitações — " + clan.getTag() + pageLabel));
         holder.inventory = inv;
 
-        int[] slots = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
-
-        List<ClanMember> pending = PSDK.getInstance().getClanManager().getPendingRequests(clan.getId());
+        int start = page * slots.length;
         for (int i = 0; i < slots.length; i++) {
-            if (i < pending.size()) {
-                ClanMember req = pending.get(i);
+            int requestIndex = start + i;
+            if (requestIndex < pending.size()) {
+                ClanMember req = pending.get(requestIndex);
                 Player rp = Bukkit.getPlayer(req.uuid());
                 ItemStack head = buildItem(rp, "{player}", "", List.of(
                         "<#10fc46>Clique para aceitar",
@@ -435,6 +445,8 @@ public class ClanGUI implements InventoryHolder {
             }
         }
 
+        if (page > 0) inv.setItem(18, buildItem(null, "ARROW", "<#b1fcb6>← Anterior", List.of()));
+        if (page + 1 < totalPages) inv.setItem(26, buildItem(null, "ARROW", "<#b1fcb6>Próxima →", List.of()));
         inv.setItem(45, buildItem(null, "ARROW", "<#b1fcb6>← Membros", List.of("<#848c94>Voltar à lista de membros")));
         inv.setItem(48, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
         player.openInventory(inv);
@@ -736,16 +748,19 @@ public class ClanGUI implements InventoryHolder {
     //  Clans públicos
     // ─────────────────────────────────────────────
     public static void openPublicClans(Player player, int page) {
-        ClanGUI holder = new ClanGUI();
-        holder.guiType = "public_clans_" + page;
-        Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize("<dark_gray>Clans Públicos"));
-        holder.inventory = inv;
-
         List<Clan> clans = PSDK.getInstance().getClanManager().getOnlineClans();
         int[] slots = {11, 12, 13, 14, 15,
                 20, 21, 22, 23, 24,
                 29, 30, 31, 32, 33};
         int perPage = slots.length;
+        int totalPages = Math.max(1, (int) Math.ceil(clans.size() / (double) perPage));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "public_clans_" + page;
+        String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
+        Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize("<dark_gray>Clans Públicos" + pageLabel));
+        holder.inventory = inv;
         int start = page * perPage;
         int end = Math.min(start + perPage, clans.size());
 
@@ -768,7 +783,7 @@ public class ClanGUI implements InventoryHolder {
                                 .decoration(TextDecoration.ITALIC, false);
                 boolean pub = clan.isPublic();
                 meta.lore(List.of(
-                        mm.deserialize("<#cbd1d7>Membros: <color:#777777>" + clan.getMembers().size() + "/" + getMemberLimit(player)).decoration(TextDecoration.ITALIC, false),
+                        mm.deserialize("<#cbd1d7>Membros: <color:#777777>" + clan.getMembers().size() + "/" + getClanMemberLimit(clan)).decoration(TextDecoration.ITALIC, false),
                         Component.empty().decoration(TextDecoration.ITALIC, false).append(mm.deserialize("<#cbd1d7>Líder:<reset> ")).append(leaderNick),
                         Component.empty(),
                         mm.deserialize(pub ? "<#10fc46>Acesso: <bold>PÚBLICO" : "<#e22c27>Acesso: <bold>PRIVADO").decoration(TextDecoration.ITALIC, false),
@@ -790,18 +805,26 @@ public class ClanGUI implements InventoryHolder {
     //  Convites recebidos
     // ─────────────────────────────────────────────
     public static void openInvitesGUI(Player player) {
+        openInvitesGUI(player, 0);
+    }
+
+    public static void openInvitesGUI(Player player, int page) {
+        List<Clan> invites = PSDK.getInstance().getClanManager().getInvitesFor(player.getUniqueId());
+        int[] slots = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
+        int totalPages = Math.max(1, (int) Math.ceil(invites.size() / (double) slots.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
+
         ClanGUI holder = new ClanGUI();
-        holder.guiType = "invites";
-        Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize("<dark_gray>Convites Recebidos"));
+        holder.guiType = "invites_page_" + page;
+        String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
+        Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize("<dark_gray>Convites Recebidos" + pageLabel));
         holder.inventory = inv;
 
-        List<Clan> invites = PSDK.getInstance().getClanManager().getInvitesFor(player.getUniqueId());
-        int[] slots = {11, 12, 13, 14, 15,
-                20, 21, 22, 23, 24,
-                29, 30, 31, 32, 33};
-
-        for (int i = 0; i < invites.size() && i < slots.length; i++) {
-            Clan clan = invites.get(i);
+        int start = page * slots.length;
+        for (int i = 0; i < slots.length; i++) {
+            int inviteIndex = start + i;
+            if (inviteIndex >= invites.size()) break;
+            Clan clan = invites.get(inviteIndex);
             inv.setItem(slots[i], buildItem(null, "MAP",
                     ClanText.formatClanTag(clan.getColorHex(), clan.getTag()) + " <#cbd1d7>" + clan.getName(),
                     List.of(
@@ -812,6 +835,8 @@ public class ClanGUI implements InventoryHolder {
                     )));
         }
 
+        if (page > 0) inv.setItem(18, buildItem(null, "ARROW", "<#b1fcb6>← Anterior", List.of()));
+        if (page + 1 < totalPages) inv.setItem(26, buildItem(null, "ARROW", "<#b1fcb6>Próxima →", List.of()));
         inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
         player.openInventory(inv);
     }
@@ -829,10 +854,11 @@ public class ClanGUI implements InventoryHolder {
                 20, 21, 22, 23, 24,
                 29, 30, 31, 32, 33};
 
-        int perPage = slots.length; // 21 por página
+        int perPage = slots.length;
+        int totalPages = Math.max(1, (int) Math.ceil((double) allColors.size() / perPage));
+        page = Math.max(0, Math.min(page, totalPages - 1));
         int start = page * perPage;
         int end = Math.min(start + perPage, allColors.size());
-        int totalPages = (int) Math.ceil((double) allColors.size() / perPage);
 
         ClanGUI holder = new ClanGUI();
         holder.guiType = "color_menu_" + page;
@@ -845,7 +871,14 @@ public class ClanGUI implements InventoryHolder {
             int slot = slots[i - start];
 
             boolean isActive = clan.getColorHex().equals(entry.gradiente());
-            boolean hasPerm  = player.hasPermission(entry.permissao()) || player.isOp();
+            ColorManager dbColors = plugin.getColorManager();
+            boolean personalPerm = player.hasPermission(entry.permissao()) || player.isOp();
+            // Backfill de instalações antigas: permissões LP agora também entram no banco.
+            if (personalPerm && dbColors != null && !dbColors.hasColorUnlocked(player.getUniqueId(), entry.id())) {
+                dbColors.unlockColorForPlayer(player.getUniqueId(), entry.id());
+                dbColors.activateColorForClan(clan.getId(), entry.id());
+            }
+            boolean hasPerm = personalPerm || (dbColors != null && dbColors.hasColorActivated(clan.getId(), entry.id()));
 
             String mat = "PAPER";
             String displayName = entry.displayName();
@@ -883,18 +916,30 @@ public class ClanGUI implements InventoryHolder {
     //  Permissões
     // ─────────────────────────────────────────────
     public static void openPermissionsGUI(Player player, Clan clan) {
-        ClanGUI holder = new ClanGUI();
-        holder.guiType = "permissions";
-        Inventory inv = Bukkit.createInventory(holder, 54, mm.deserialize("<dark_gray>Permissões do Clan"));
-        holder.inventory = inv;
+        openPermissionsGUI(player, clan, 0);
+    }
 
+    /** Lista de permissões paginada; antes só os 15 primeiros membros eram acessíveis. */
+    public static void openPermissionsGUI(Player player, Clan clan, int page) {
         ClanManager cm = PSDK.getInstance().getClanManager();
+        clan.setMembers(cm.getMembers(clan.getId()));
         List<ClanMember> members = clan.getMembers();
         int[] slots = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
+        int totalPages = Math.max(1, (int) Math.ceil(members.size() / (double) slots.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
 
-        int idx = 0;
-        for (ClanMember member : members) {
-            if (idx >= slots.length) break;
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "permissions_page_" + page;
+        String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                mm.deserialize("<dark_gray>Permissões do Clan" + pageLabel));
+        holder.inventory = inv;
+
+        int start = page * slots.length;
+        for (int i = 0; i < slots.length; i++) {
+            int memberIndex = start + i;
+            if (memberIndex >= members.size()) break;
+            ClanMember member = members.get(memberIndex);
             ClanManager.ClanPerm perms = cm.getPermissions(clan.getId(), member.uuid());
             boolean isLeaderMember = member.role().equals("lider");
             Player mp = Bukkit.getPlayer(member.uuid());
@@ -915,25 +960,29 @@ public class ClanGUI implements InventoryHolder {
             ItemMeta meta = head.getItemMeta();
             if (meta != null) {
                 Component nick = mp != null ? resolveNick(mp) : mm.deserialize("<#cbd1d7>" + member.name());
-                Component namePrefix = isLeaderMember
-                        ? mm.deserialize("<reset>")
-                        : mm.deserialize("<#cbd1d7>");
+                Component namePrefix = isLeaderMember ? mm.deserialize("<reset>") : mm.deserialize("<#cbd1d7>");
                 meta.displayName(Component.empty().decoration(TextDecoration.ITALIC, false).append(namePrefix).append(nick));
                 meta.lore(lore);
                 head.setItemMeta(meta);
             }
-
-            inv.setItem(slots[idx], head);
-            idx++;
+            inv.setItem(slots[i], head);
         }
 
+        if (page > 0) inv.setItem(45, buildItem(null, "ARROW", "<#b1fcb6>← Anterior", List.of()));
+        if (page + 1 < totalPages) inv.setItem(53, buildItem(null, "ARROW", "<#b1fcb6>Próxima →", List.of()));
         inv.setItem(49, buildItem(null, "ARROW", "<#b1fcb6>Voltar", List.of()));
         player.openInventory(inv);
     }
 
     public static void openPermissionEditGUI(Player player, ClanMember target, Clan clan) {
+        openPermissionEditGUI(player, target, clan, 0);
+    }
+
+    public static void openPermissionEditGUI(Player player, ClanMember target, Clan clan, int returnPage) {
         ClanGUI holder = new ClanGUI();
         holder.guiType = "perm_edit";
+        holder.targetUuid = target.uuid();
+        holder.returnPage = returnPage;
         Inventory inv = Bukkit.createInventory(holder, 36,
                 mm.deserialize("<dark_gray>Permissões - " + target.name()));
         holder.inventory = inv;
@@ -1153,20 +1202,31 @@ public class ClanGUI implements InventoryHolder {
     //  Mercado
     // ─────────────────────────────────────────────
     public static void openMarketGUI(Player player, Clan clan) {
-        ClanGUI holder = new ClanGUI();
-        holder.guiType = "market";
-        Inventory inv = Bukkit.createInventory(holder, 54,
-                mm.deserialize("<dark_gray>Mercado - " + clan.getTag()));
-        holder.inventory = inv;
+        openMarketGUI(player, clan, 0);
+    }
 
+    /** Mercado paginado; itens acima do 21º não ficam mais invisíveis/inacessíveis. */
+    public static void openMarketGUI(Player player, Clan clan, int page) {
         ClanManager cm = PSDK.getInstance().getClanManager();
         List<ClanManager.MarketItem> items = cm.getMarketItems(clan.getId());
         int[] slots = {10, 11, 12, 13, 14, 15, 16,
                 19, 20, 21, 22, 23, 24, 25,
                 28, 29, 30, 31, 32, 33, 34};
+        int totalPages = Math.max(1, (int) Math.ceil(items.size() / (double) slots.length));
+        page = Math.max(0, Math.min(page, totalPages - 1));
 
-        for (int i = 0; i < items.size() && i < slots.length; i++) {
-            ClanManager.MarketItem mi = items.get(i);
+        ClanGUI holder = new ClanGUI();
+        holder.guiType = "market_page_" + page;
+        String pageLabel = totalPages > 1 ? " <gray>(" + (page + 1) + "/" + totalPages + ")" : "";
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                mm.deserialize("<dark_gray>Mercado - " + clan.getTag() + pageLabel));
+        holder.inventory = inv;
+
+        int start = page * slots.length;
+        for (int i = 0; i < slots.length; i++) {
+            int itemIndex = start + i;
+            if (itemIndex >= items.size()) break;
+            ClanManager.MarketItem mi = items.get(itemIndex);
             ItemStack display = deserializeItem(mi.itemData());
             if (display == null) display = new ItemStack(Material.BARRIER);
 
@@ -1194,6 +1254,13 @@ public class ClanGUI implements InventoryHolder {
                 display.setItemMeta(meta);
             }
             inv.setItem(slots[i], display);
+        }
+
+        if (page > 0) {
+            inv.setItem(45, buildItem(null, "ARROW", "<#b1fcb6>← Anterior", List.of()));
+        }
+        if (page + 1 < totalPages) {
+            inv.setItem(53, buildItem(null, "ARROW", "<#b1fcb6>Próxima →", List.of()));
         }
 
         // Slot 50 - Vender item
