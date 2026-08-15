@@ -1005,14 +1005,14 @@ public class LootChestManager {
         }
     }
 
-    /** Mensagem global ao spawnar um baú — uma linha por baú, com X e Z em vermelho. */
+    /** Mensagem global ao spawnar um baú — uma linha por baú, X e Z no mesmo cinza da frase. */
     private void announceSpawn(LootChest chest) {
         LootRarity r = chest.getRarity();
         Location loc = chest.getLoc();
         plugin.getServer().sendMessage(MM.deserialize(
                 "<#848c94>Um<reset> " + r.getHologramText()
-                        + " <#848c94>caiu no mapa em <#FF0000>X: " + loc.getBlockX()
-                        + ", Z: " + loc.getBlockZ() + "<#848c94>!"));
+                        + " <#848c94>caiu no mapa em X: " + loc.getBlockX()
+                        + ", Z: " + loc.getBlockZ() + "!"));
     }
 
     private static Location center(Location blockLoc) {

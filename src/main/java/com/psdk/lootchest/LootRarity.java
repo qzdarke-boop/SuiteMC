@@ -12,7 +12,7 @@ import org.bukkit.Material;
 public enum LootRarity {
 
     NORMAL("BAÚ NORMAL", "<#a4a4a4>", Material.CHEST,
-            6, 6000L,   // 6 por vez a cada 5 min
+            7, 6000L,   // 7 por vez a cada 5 min
             new int[][]{
                     {674030, 30, -6418},
                     {674249, 23, -6165},
@@ -25,11 +25,12 @@ public enum LootRarity {
                     {674165, 11, -6519},
                     {674097, 12, -6465},
                     {674146, 21, -6429},
-                    {674449, 11, -6144}
+                    {674449, 11, -6144},
+                    {674301,  9, -6219}
             }),
 
     RARO("BAÚ RARO", "<#71b0ec>", Material.CHEST,
-            4, 12000L,  // 4 por vez a cada 10 min
+            5, 12000L,  // 5 por vez a cada 10 min
             new int[][]{
                     {674161, 49, -6135},
                     {674204, 12, -6223},
@@ -39,7 +40,8 @@ public enum LootRarity {
                     {674165, 25, -6423},
                     {674361,  7, -6607},
                     {674386, 12, -6209},
-                    {674404,  7, -6168}
+                    {674404,  7, -6168},
+                    {674289, 13, -6140}
             }),
 
     EPICO("BAÚ ÉPICO", "<#b85afc>", Material.CHEST,
