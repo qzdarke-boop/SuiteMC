@@ -26,9 +26,12 @@ public class AdminAbuseScheduler {
     private static final String KEY_ENABLED  = "aa_auto_enabled";
     private static final String KEY_TIMES    = "aa_auto_times";
     private static final String KEY_DURATION = "aa_auto_duration";
+    private static final String KEY_PRESET   = "aa_times_preset";
+    private static final String PRESET_V2    = "v2-13-16-18-21";
 
     private static final List<LocalTime> DEFAULT_TIMES = List.of(
-            LocalTime.of(12, 0), LocalTime.of(18, 0), LocalTime.of(21, 0));
+            LocalTime.of(13, 0), LocalTime.of(16, 0),
+            LocalTime.of(18, 0), LocalTime.of(21, 0));
     private static final int DEFAULT_DURATION = 15;
 
     private final PSDK plugin;
@@ -132,6 +135,14 @@ public class AdminAbuseScheduler {
             try { durationMinutes = Math.max(1, Integer.parseInt(dr.trim())); } catch (NumberFormatException ignored) {}
         }
         times.clear();
+        String preset = getSetting(KEY_PRESET);
+        if (!PRESET_V2.equals(preset)) {
+            // Migra horários antigos (12/18/21) para 13/16/18/21 uma única vez.
+            times.addAll(DEFAULT_TIMES);
+            if (en == null) enabled = true;
+            save();
+            return;
+        }
         if (tm != null && !tm.isBlank()) {
             for (String part : tm.split(",")) {
                 LocalTime t = parseTime(part.trim());
@@ -139,11 +150,13 @@ public class AdminAbuseScheduler {
             }
             times.sort(Comparator.naturalOrder());
         }
+        if (times.isEmpty()) times.addAll(DEFAULT_TIMES);
     }
 
     private void save() {
         setSetting(KEY_ENABLED, String.valueOf(enabled));
         setSetting(KEY_DURATION, String.valueOf(durationMinutes));
+        setSetting(KEY_PRESET, PRESET_V2);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < times.size(); i++) {
             LocalTime t = times.get(i);

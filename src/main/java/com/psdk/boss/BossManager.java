@@ -47,7 +47,7 @@ public class BossManager implements Listener {
     /** Reanuncia "o boss está vivo" a cada X minutos. */
     private static final int ANUNCIO_MINUTOS = 10;
     /** Intervalo PADRÃO do auto-spawn (min) se nada estiver configurado (270 = 4h30). */
-    private static final int DEFAULT_AUTOSPAWN_MINUTOS = 270;
+    private static final int DEFAULT_AUTOSPAWN_MINUTOS = 180;
     /** Tempo PADRÃO (min) que o boss fica vivo; se ninguém matar, vai embora (240 = 4h). */
     private static final int DEFAULT_LIFETIME_MINUTOS = 240;
     /** Jogadores online mínimos para o boss nascer sozinho (evita spawn em servidor vazio). */
@@ -91,6 +91,10 @@ public class BossManager implements Listener {
         this.arenaLoc = loadLoc("boss_arena");
         this.spawnLoc = loadLoc("boss_spawn");
         this.autoSpawnMinutos = loadInt("boss_autospawn_minutos", DEFAULT_AUTOSPAWN_MINUTOS);
+        if (this.autoSpawnMinutos == 270) {
+            this.autoSpawnMinutos = DEFAULT_AUTOSPAWN_MINUTOS;
+            saveInt("boss_autospawn_minutos", this.autoSpawnMinutos);
+        }
         this.lifetimeMinutos = loadInt("boss_lifetime_minutos", DEFAULT_LIFETIME_MINUTOS);
         startAutoSpawn();
         startAnnounceTask();

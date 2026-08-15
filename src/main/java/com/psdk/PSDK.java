@@ -466,6 +466,10 @@ public final class PSDK extends JavaPlugin {
         lixeiroManager.start();
         arenaManager.startAutoReset();
 
+        new com.psdk.chat.AnnouncementManager(this)
+                .runTaskTimer(this, com.psdk.chat.AnnouncementManager.INTERVAL_TICKS,
+                        com.psdk.chat.AnnouncementManager.INTERVAL_TICKS);
+
         topBoardManager.loadAll();
         topBoardManager.spawnAll();
 
