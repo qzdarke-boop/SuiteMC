@@ -168,13 +168,14 @@ public class TowerSkeleton implements BossEntity {
                 lastLoc = base.getLocation();
 
                 LivingEntity t = base.getTarget();
-                if (t instanceof Player p && p.isValid() && !p.isDead()
-                        && p.getGameMode() != GameMode.SPECTATOR) {
+                if (t instanceof Player p && manager.isValidBossTarget(p)) {
                     double dist = base.getLocation().distance(p.getLocation());
                     if (!engaged) { engaged = true; awaken(); return; }
                     if (phase2) phase2Skills(p, dist);
                     else        phase1Skills(p, dist);
                     return;
+                } else if (t instanceof Player) {
+                    base.setTarget(null);
                 }
                 // sem alvo: locomoção / dorme se nunca engajou
                 if (!engaged) { playLoop("sleep"); return; }
@@ -662,7 +663,7 @@ public class TowerSkeleton implements BossEntity {
     private List<Player> nearbyPlayers(double r) {
         List<Player> out = new ArrayList<>();
         for (Player p : base.getWorld().getPlayers()) {
-            if (p.getGameMode() == GameMode.SPECTATOR) continue;
+            if (!manager.isValidBossTarget(p)) continue;
             if (p.getLocation().distance(base.getLocation()) <= r) out.add(p);
         }
         return out;

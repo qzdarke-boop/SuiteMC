@@ -587,6 +587,13 @@ public class CageManager {
             return;
         }
 
+        if (cage.isBreakLocked()) {
+            int seg = cage.breakLockSecondsLeft();
+            p.sendActionBar(mm.deserialize(
+                    "<#e22c27>A Jaula só pode ser quebrada em <bold>" + seg + "</bold>s!"));
+            return;
+        }
+
         long now = System.currentTimeMillis();
         Long last = attemptDebounce.get(p.getUniqueId());
         if (last != null && now - last < ATTEMPT_DEBOUNCE_MS) return;
@@ -622,8 +629,9 @@ public class CageManager {
             if (getCageAt(p.getLocation()) == cage) {
                 p.sendMessage(mm.deserialize(
                         "<#e22c27><bold>Jaula ▸ <reset><#cbd1d7>Você está preso em uma Jaula! "
-                                + "<#a4a4a4>Tente quebrar os vidros <#fcc850>" + HITS_TO_BREAK
-                                + " <#a4a4a4>vezes <#cbd1d7>ou aguarde <#fcc850>" + CAGE_MAX_DURATION_MINUTES
+                                + "<#a4a4a4>Aguarde <#fcc850>10 segundos <#a4a4a4>e depois quebre os vidros "
+                                + "<#fcc850>" + HITS_TO_BREAK
+                                + " <#a4a4a4>vezes <#cbd1d7>ou espere <#fcc850>" + CAGE_MAX_DURATION_MINUTES
                                 + " minutos <#a4a4a4>para escapar."));
                 p.playSound(p.getLocation(), Sound.BLOCK_GLASS_PLACE, 1f, 0.8f);
             }

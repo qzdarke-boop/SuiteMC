@@ -45,6 +45,8 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                         + player.getLocation().getBlockX() + ", "
                         + player.getLocation().getBlockY() + ", "
                         + player.getLocation().getBlockZ() + "<#10fc46>."));
+                player.sendMessage(mm.deserialize(
+                        "<#a4a4a4>O reset continua usando o snapshot atual até você dar <#fcc850>/arena save<#a4a4a4>."));
             }
             case "pos2" -> {
                 data.setPos2(player.getLocation());
@@ -53,6 +55,8 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                         + player.getLocation().getBlockX() + ", "
                         + player.getLocation().getBlockY() + ", "
                         + player.getLocation().getBlockZ() + "<#10fc46>."));
+                player.sendMessage(mm.deserialize(
+                        "<#a4a4a4>O reset continua usando o snapshot atual até você dar <#fcc850>/arena save<#a4a4a4>."));
             }
             case "save" -> {
                 if (!data.hasBothPositions()) {

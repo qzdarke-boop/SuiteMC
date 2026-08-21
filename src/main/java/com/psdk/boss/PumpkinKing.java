@@ -16,7 +16,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Zombie;
-import org.bukkit.GameMode;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
@@ -149,14 +148,15 @@ public class PumpkinKing implements BossEntity {
                 lastLoc = base.getLocation();
 
                 LivingEntity t = base.getTarget();
-                if (t instanceof Player p && p.isValid() && !p.isDead()
-                        && p.getGameMode() != GameMode.SPECTATOR) {
+                if (t instanceof Player p && manager.isValidBossTarget(p)) {
                     double dist = base.getLocation().distance(p.getLocation());
                     if (!engaged) { engaged = true; greet(); return; }
                     if (summonCd <= 0 && !nearbyPlayers(9).isEmpty()) { summon(); summonCd = 360; return; }
                     if (scytheCd <= 0 && dist > 4 && dist < 24) { throwScythe(p); scytheCd = 150; return; }
                     if (teleCd <= 0 && dist > 9 && dist < 32) { teleportTo(p); teleCd = 170; return; }
                     if (dist <= 5 && skillCd <= 0) { swingCombo(p); skillCd = 45; return; }
+                } else if (t instanceof Player) {
+                    base.setTarget(null);
                 }
                 if (moved > 0.10) playLoop("walk");
                 else playLoop("idle");
@@ -211,7 +211,7 @@ public class PumpkinKing implements BossEntity {
                 base.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, at, 4, 0.2, 0.2, 0.2, 0.01);
                 base.getWorld().spawnParticle(Particle.CRIT, at, 3, 0.2, 0.2, 0.2, 0.05);
                 for (Player p : base.getWorld().getPlayers()) {
-                    if (p.getGameMode() == GameMode.SPECTATOR) continue;
+                    if (!manager.isValidBossTarget(p)) continue;
                     if (p.getLocation().distance(at) <= 1.8 && hit.add(p.getUniqueId())) {
                         p.damage(dmg(9, 13), base);
                         knock(p, 0.5, 0.3);
@@ -223,16 +223,23 @@ public class PumpkinKing implements BossEntity {
     }
 
     private void teleportTo(Player target) {
+        if (!manager.isValidBossTarget(target)) return;
         busy = 24;
         playOnce("teleport", 1.0, 0);
         sfx(SND_TELE, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.8f);
         base.getWorld().spawnParticle(Particle.PORTAL, base.getLocation().add(0, 1, 0), 50, 0.6, 1, 0.6, 0.6);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (dead || !base.isValid() || !target.isValid()) return;
-            Vector behind = target.getLocation().getDirection().setY(0).normalize().multiply(-2.5);
+            // Revalida no tick do teleporte: o alvo pode ter morrido, dado /spawn
+            // ou ido pro lobby nos 12 ticks da animação.
+            if (dead || !base.isValid() || !manager.isValidBossTarget(target)) return;
+            Vector behind = target.getLocation().getDirection().setY(0);
+            if (behind.lengthSquared() < 0.001) behind = new Vector(0, 0, 1);
+            else behind.normalize().multiply(-2.5);
             Location to = target.getLocation().add(behind);
             to.setY(target.getLocation().getY());
-            base.teleport(to);
+            Location dest = manager.clampBossInsideArena(to);
+            if (dest == null || !manager.isInBossArena(dest)) return;
+            base.teleport(dest);
             face(target);
             sfx(SND_TELE, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1.1f);
             base.getWorld().spawnParticle(Particle.FLAME, base.getLocation().add(0, 1, 0), 30, 0.6, 1, 0.6, 0.05);
@@ -458,7 +465,7 @@ public class PumpkinKing implements BossEntity {
     private List<Player> nearbyPlayers(double r) {
         List<Player> out = new ArrayList<>();
         for (Player p : base.getWorld().getPlayers()) {
-            if (p.getGameMode() == GameMode.SPECTATOR) continue;
+            if (!manager.isValidBossTarget(p)) continue;
             if (p.getLocation().distance(base.getLocation()) <= r) out.add(p);
         }
         return out;

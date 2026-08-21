@@ -7,7 +7,9 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -15,8 +17,13 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.sql.PreparedStatement;
@@ -75,6 +82,8 @@ public class BossManager implements Listener {
     private Location arenaLoc;   // destino do /boss
     private Location spawnLoc;   // onde o boss nasce (auto a cada 15 min e /pboss spawn)
     private Location forcedChunkCenter;  // centro dos chunks force-loaded enquanto o boss vive
+    private BukkitRunnable leashTask;    // mantém o boss dentro da arena
+    private long lastLeashLog;
 
     /** Jogadores travados no lugar (root hand-coded via PlayerMoveEvent) -> posição travada. */
     private final Map<UUID, Location> frozen = new HashMap<>();
@@ -98,6 +107,89 @@ public class BossManager implements Listener {
         this.lifetimeMinutos = loadInt("boss_lifetime_minutos", DEFAULT_LIFETIME_MINUTOS);
         startAutoSpawn();
         startAnnounceTask();
+        startLeashTask();
+    }
+
+    /**
+     * True se a localização está na região da arena do boss.
+     * Sem /bossarena pos1/pos2, usa um raio em volta do spawn do boss
+     * (evita o Spooky ir pro lobby mesmo sem a caixa definida).
+     */
+    public boolean isInBossArena(Location loc) {
+        if (loc == null) return false;
+        BossArenaManager arena = plugin.getBossArenaManager();
+        if (arena != null && arena.isDefined()) return arena.contains(loc);
+        Location origin = spawnLoc != null ? spawnLoc : arenaLoc;
+        if (origin == null || origin.getWorld() == null) return true;
+        if (loc.getWorld() != origin.getWorld()) return false;
+        return loc.distanceSquared(origin) <= 64.0 * 64.0;
+    }
+
+    /** Alvo válido: online, vivo, não-spectator e ainda dentro da arena. */
+    public boolean isValidBossTarget(Player p) {
+        return p != null && p.isOnline() && p.isValid() && !p.isDead()
+                && p.getGameMode() != GameMode.SPECTATOR
+                && isInBossArena(p.getLocation());
+    }
+
+    /** Destino seguro dentro da arena (ou a própria loc se a arena não existe). */
+    public Location clampBossInsideArena(Location loc) {
+        BossArenaManager arena = plugin.getBossArenaManager();
+        if (arena == null || !arena.isDefined()) return loc == null ? null : loc.clone();
+        return arena.clampInside(loc);
+    }
+
+    /** Ponto de retorno: spawn do boss, clampado pra dentro da arena. */
+    public Location getBossReturnLocation() {
+        Location preferred = spawnLoc != null ? spawnLoc : arenaLoc;
+        if (preferred == null) return null;
+        Location clamped = clampBossInsideArena(preferred);
+        return clamped != null ? clamped : preferred.clone();
+    }
+
+    private void startLeashTask() {
+        if (leashTask != null) { leashTask.cancel(); leashTask = null; }
+        leashTask = new BukkitRunnable() {
+            @Override public void run() {
+                if (active == null || active.isDead()) return;
+                Entity base = active.getBase();
+                if (base == null || !base.isValid()) return;
+                dropInvalidTarget(base);
+                leashIfOutside(base);
+            }
+        };
+        leashTask.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    private void dropInvalidTarget(Entity base) {
+        if (!(base instanceof Mob mob)) return;
+        LivingEntity t = mob.getTarget();
+        if (t instanceof Player p && !isValidBossTarget(p)) {
+            mob.setTarget(null);
+        }
+    }
+
+    private void dropTargetIf(Player p) {
+        if (active == null || p == null) return;
+        Entity base = active.getBase();
+        if (!(base instanceof Mob mob)) return;
+        LivingEntity t = mob.getTarget();
+        if (t != null && t.getUniqueId().equals(p.getUniqueId())) {
+            mob.setTarget(null);
+        }
+    }
+
+    private void leashIfOutside(Entity base) {
+        if (isInBossArena(base.getLocation())) return;
+        Location back = getBossReturnLocation();
+        if (back == null) return;
+        if (base instanceof Mob mob) mob.setTarget(null);
+        base.teleport(back);
+        if (active != null && System.currentTimeMillis() - lastLeashLog > 5000L) {
+            lastLeashLog = System.currentTimeMillis();
+            plugin.getLogger().warning("[Boss] " + active.getNamePlain()
+                    + " saiu da arena — redirecionado ao spawn do boss.");
+        }
     }
 
     /** Task periódica (30s) que envia os avisos de PRÓXIMO spawn e o aviso de 10 min. */
@@ -347,12 +439,53 @@ public class BossManager implements Listener {
     @EventHandler
     public void onFrozenQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
+        dropTargetIf(p);
         if (frozen.remove(p.getUniqueId()) != null
                 && p.getGameMode() != GameMode.CREATIVE && p.getGameMode() != GameMode.SPECTATOR) {
             // estava travado: restaura o voo pro padrão (não deixa o fly preso = exploit ao reconectar)
             p.setFlying(false);
             p.setAllowFlight(false);
         }
+    }
+
+    /** Não foca quem está fora da arena (lobby, /spawn, morte, etc.). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBossTarget(EntityTargetLivingEntityEvent event) {
+        if (active == null || event.getEntity() != active.getBase()) return;
+        if (event.getTarget() instanceof Player p && !isValidBossTarget(p)) {
+            event.setCancelled(true);
+            event.setTarget(null);
+        }
+    }
+
+    /** Qualquer teleporte do boss para fora da arena vira o spawn do boss. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBossEntityTeleport(EntityTeleportEvent event) {
+        if (active == null || event.getEntity() != active.getBase()) return;
+        Location to = event.getTo();
+        if (to == null || isInBossArena(to)) return;
+        Location back = getBossReturnLocation();
+        if (back != null && isInBossArena(back)) {
+            event.setTo(back);
+        } else {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBossTargetDeath(PlayerDeathEvent event) {
+        dropTargetIf(event.getEntity());
+    }
+
+    @EventHandler
+    public void onBossTargetRespawn(PlayerRespawnEvent event) {
+        dropTargetIf(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBossTargetTeleport(PlayerTeleportEvent event) {
+        Location to = event.getTo();
+        if (to != null && !isInBossArena(to)) dropTargetIf(event.getPlayer());
     }
 
     public boolean isActive() {

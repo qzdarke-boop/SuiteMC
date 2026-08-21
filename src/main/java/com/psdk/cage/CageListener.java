@@ -25,6 +25,7 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -303,6 +304,26 @@ public class CageListener implements Listener {
 
     // ───────────────────── Fronteira: teleporte e movimento ────────────────────
 
+    /**
+     * Pérola no vidro da Jaula: de DENTRO o hit é permitido (o teleporte é
+     * preso no interior). De FORA, cancela, devolve a pérola e avisa.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPearlHitCage(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
+        if (!(pearl.getShooter() instanceof Player player)) return;
+        Block hit = event.getHitBlock();
+        if (hit == null) return;
+        Cage cage = mgr().getCageByBlock(hit);
+        if (cage == null || !cage.isActive()) return;
+        if (mgr().getCageAt(player.getLocation()) == cage) return; // de dentro: ok
+
+        event.setCancelled(true);
+        pearl.remove();
+        refundPearlOnce(player);
+        warnOutsidePearl(player);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
         Location from = event.getFrom();
@@ -310,14 +331,48 @@ public class CageListener implements Listener {
         if (to == null) return;
         if (!mgr().wouldCrossCageBoundary(from, to)) return;
 
-        event.setCancelled(true);
         Player p = event.getPlayer();
+        boolean pearl = event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL;
+        Cage fromCage = mgr().getCageAt(from);
+
+        // Pérola de dentro: não escapa — pousa colada no vidro, ainda no interior.
+        if (pearl && fromCage != null) {
+            event.setTo(fromCage.clampToInterior(to));
+            return;
+        }
+
+        event.setCancelled(true);
+        if (pearl) refundPearlOnce(p);
         long now = System.currentTimeMillis();
         Long last = tpMsgCooldown.get(p.getUniqueId());
         if (last == null || now - last > TP_MSG_COOLDOWN_MS) {
             tpMsgCooldown.put(p.getUniqueId(), now);
-            p.sendActionBar(mm.deserialize("<#e22c27>Você não pode atravessar a Jaula!"));
+            p.sendActionBar(mm.deserialize(pearl
+                    ? "<#e22c27>Você não pode usar Ender Pearl contra a Jaula por fora!"
+                    : "<#e22c27>Você não pode atravessar a Jaula!"));
         }
+    }
+
+    private final java.util.Set<UUID> pearlRefunded = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private void refundPearlOnce(Player player) {
+        if (!pearlRefunded.add(player.getUniqueId())) return;
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> pearlRefunded.remove(player.getUniqueId()), 2L);
+        java.util.Map<Integer, ItemStack> overflow =
+                player.getInventory().addItem(new ItemStack(Material.ENDER_PEARL, 1));
+        for (ItemStack leftover : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
+    }
+
+    private void warnOutsidePearl(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = tpMsgCooldown.get(player.getUniqueId());
+        if (last != null && now - last <= TP_MSG_COOLDOWN_MS) return;
+        tpMsgCooldown.put(player.getUniqueId(), now);
+        player.sendActionBar(mm.deserialize(
+                "<#e22c27>Você não pode usar Ender Pearl contra a Jaula por fora!"));
     }
 
     // Rede de segurança contra glitches: só processa jogadores rastreados como presos.
@@ -348,6 +403,7 @@ public class CageListener implements Listener {
         activateDebounce.remove(id);
         tpMsgCooldown.remove(id);
         boatMsgCooldown.remove(id);
+        pearlRefunded.remove(id);
         mgr().handlePlayerRemoved(event.getPlayer());
     }
 

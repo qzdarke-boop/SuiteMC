@@ -122,6 +122,30 @@ public class Cage {
     public boolean isActive()         { return active; }
     public void setActive(boolean a)  { active = a; }
 
+    /** Primeiros 10s após criar: ninguém dentro pode avançar as 5 quebras. */
+    public static final long BREAK_LOCK_MS = 10_000L;
+
+    public boolean isBreakLocked() {
+        return System.currentTimeMillis() - createdAt < BREAK_LOCK_MS;
+    }
+
+    /** Segundos restantes da trava de quebra (0 se já liberou). */
+    public int breakLockSecondsLeft() {
+        long left = BREAK_LOCK_MS - (System.currentTimeMillis() - createdAt);
+        if (left <= 0) return 0;
+        return (int) Math.ceil(left / 1000.0);
+    }
+
+    /** Empurra a localização para dentro do interior oco (pérola no vidro de dentro). */
+    public Location clampToInterior(Location dest) {
+        if (dest == null) return dest;
+        Location c = dest.clone();
+        c.setX(Math.min(maxX - WALL + 0.7, Math.max(minX + WALL + 0.3, c.getX())));
+        c.setY(Math.min(maxY - WALL + 0.7, Math.max(minY + WALL + 0.1, c.getY())));
+        c.setZ(Math.min(maxZ - WALL + 0.7, Math.max(minZ + WALL + 0.3, c.getZ())));
+        return c;
+    }
+
     /** Centro geométrico do cubo (para efeitos). */
     public double centerX() { return (minX + maxX + 1) / 2.0; }
     public double centerY() { return (minY + maxY + 1) / 2.0; }

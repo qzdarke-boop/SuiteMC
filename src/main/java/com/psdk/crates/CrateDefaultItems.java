@@ -85,7 +85,8 @@ public class CrateDefaultItems {
 
         items.set(2, buildEyeItem("azgad_leggings", Material.NETHERITE_LEGGINGS, "Calça Eye",
                 Map.of(Enchantment.PROTECTION, 5, Enchantment.UNBREAKING, 5,
-                        Enchantment.MENDING, 1, Enchantment.SWIFT_SNEAK, 3)));
+                        Enchantment.MENDING, 1, Enchantment.SWIFT_SNEAK, 3,
+                        Enchantment.BLAST_PROTECTION, 4)));
 
         items.set(3, buildEyeItem("azgad_boots", Material.NETHERITE_BOOTS, "Bota Eye",
                 Map.of(Enchantment.PROTECTION, 5, Enchantment.UNBREAKING, 5,
@@ -210,6 +211,7 @@ public class CrateDefaultItems {
     // Nomes PT-BR dos encantamentos exibidos na lore da armadura Eye.
     private static final Map<Enchantment, String> ENCH_PT = Map.of(
             Enchantment.PROTECTION, "Proteção",
+            Enchantment.BLAST_PROTECTION, "Proteção contra Explosões",
             Enchantment.UNBREAKING, "Inquebrável",
             Enchantment.MENDING, "Consertar",
             Enchantment.SWIFT_SNEAK, "Passo Ágil",

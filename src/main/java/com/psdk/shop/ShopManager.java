@@ -106,7 +106,55 @@ public class ShopManager {
             loadFromConfig(config); // Recarrega para puxar as páginas e slots calculados pro RAM
         } else {
             loadFromConfig(config);
+            bumpTntPriceIfNeeded(config);
+            ensureEnchantBooks(config);
         }
+    }
+
+    /**
+     * Migra o preço antigo da TNT (300 na loja) para 800 (+500 coins).
+     * Só altera se ainda estiver no valor antigo — preço customizado é preservado.
+     */
+    private void bumpTntPriceIfNeeded(org.bukkit.configuration.file.FileConfiguration config) {
+        List<ShopEntry> list = items.get("misto_variados");
+        if (list == null) return;
+        boolean changed = false;
+        for (int i = 0; i < list.size(); i++) {
+            ShopEntry e = list.get(i);
+            if (e.material() != Material.TNT) continue;
+            if (Math.abs(e.price() - 300.0) > 0.01) continue;
+            list.set(i, new ShopEntry(e.material(), 400, e.enchantments(), e.potion(),
+                    e.displayName(), e.customEffects(), e.page(), e.slot()));
+            changed = true;
+        }
+        if (changed) saveToConfig(config);
+    }
+
+    /**
+     * Garante os livros de Proteção IV e Proteção contra Explosões IV na seção
+     * Encantamentos. shop.yml antigo pode ter sido salvo antes desses itens.
+     */
+    private void ensureEnchantBooks(org.bukkit.configuration.file.FileConfiguration config) {
+        List<ShopEntry> list = items.computeIfAbsent("encantamentos", k -> new ArrayList<>());
+        boolean changed = false;
+        if (!hasStoredEnchant(list, Enchantment.PROTECTION, 4)) {
+            list.add(new ShopEntry(Material.ENCHANTED_BOOK, 600, Map.of(Enchantment.PROTECTION, 4)));
+            changed = true;
+        }
+        if (!hasStoredEnchant(list, Enchantment.BLAST_PROTECTION, 4)) {
+            list.add(new ShopEntry(Material.ENCHANTED_BOOK, 350, Map.of(Enchantment.BLAST_PROTECTION, 4)));
+            changed = true;
+        }
+        if (changed) saveToConfig(config);
+    }
+
+    private static boolean hasStoredEnchant(List<ShopEntry> list, Enchantment ench, int level) {
+        for (ShopEntry e : list) {
+            if (e.material() != Material.ENCHANTED_BOOK) continue;
+            Integer lv = e.enchantments().get(ench);
+            if (lv != null && lv == level) return true;
+        }
+        return false;
     }
 
     private void loadFromConfig(org.bukkit.configuration.file.FileConfiguration config) {
@@ -381,7 +429,7 @@ public class ShopManager {
         items.put("misto_variados", List.of(
                 new ShopEntry(Material.ENDER_PEARL,    62.5), // 125 coins final (×2.0)
                 new ShopEntry(Material.WIND_CHARGE,      60),
-                new ShopEntry(Material.TNT,             150), // explode (dano + kb) mas NÃO quebra blocos
+                new ShopEntry(Material.TNT,             400), // 800 coins final (×2.0); era 300 (+500)
                 new ShopEntry(Material.SHULKER_BOX,     350), // 700 coins com o multiplicador global
 
                 new ShopEntry(Material.LADDER,            5),

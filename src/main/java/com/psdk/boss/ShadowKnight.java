@@ -218,8 +218,7 @@ public class ShadowKnight implements BossEntity {
                 lastLoc = base.getLocation();
 
                 LivingEntity t = base.getTarget();
-                if (t instanceof Player p && p.isValid() && !p.isDead()
-                        && p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+                if (t instanceof Player p && manager.isValidBossTarget(p)) {
                     double dist = base.getLocation().distance(p.getLocation());
                     if (!engaged) {                 // primeira vez que vê um alvo: desperta
                         engaged = true;
@@ -262,6 +261,7 @@ public class ShadowKnight implements BossEntity {
                     }
                 } else {
                     stuckTicks = 0;
+                    if (t instanceof Player) base.setTarget(null);
                 }
                 if (moved > 0.10) playLoop("run");
                 else if (moved > 0.03) playLoop("walk");
@@ -908,7 +908,7 @@ public class ShadowKnight implements BossEntity {
     private java.util.List<Player> nearbyPlayers(double r) {
         java.util.List<Player> out = new java.util.ArrayList<>();
         for (Player p : base.getWorld().getPlayers()) {
-            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+            if (!manager.isValidBossTarget(p)) continue;
             if (p.getLocation().distance(base.getLocation()) <= r) out.add(p);
         }
         return out;

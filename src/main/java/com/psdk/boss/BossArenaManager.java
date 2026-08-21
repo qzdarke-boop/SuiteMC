@@ -112,10 +112,29 @@ public class BossArenaManager implements Listener {
         return (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
     }
 
+    public boolean contains(Location loc) {
+        return isInside(loc);
+    }
+
     private boolean isInside(Location loc) {
-        if (!defined || loc.getWorld() != world) return false;
+        if (!defined || loc == null || loc.getWorld() != world) return false;
         int x = loc.getBlockX(), y = loc.getBlockY(), z = loc.getBlockZ();
         return x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
+    }
+
+    /**
+     * Empurra a localização para dentro da caixa da arena (mesma yaw/pitch).
+     * Sem arena definida devolve o clone; mundo diferente devolve {@code null}.
+     */
+    public Location clampInside(Location loc) {
+        if (loc == null) return null;
+        if (!defined) return loc.clone();
+        if (loc.getWorld() != world) return null;
+        Location c = loc.clone();
+        c.setX(Math.min(maxX + 0.7, Math.max(minX + 0.3, c.getX())));
+        c.setY(Math.min(maxY - 0.1, Math.max(minY + 0.1, c.getY())));
+        c.setZ(Math.min(maxZ + 0.7, Math.max(minZ + 0.3, c.getZ())));
+        return c;
     }
 
     private boolean nearArena(Location loc, int margin) {

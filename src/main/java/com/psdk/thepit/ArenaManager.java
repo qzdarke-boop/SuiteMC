@@ -67,6 +67,10 @@ public class ArenaManager {
     private boolean resetting = false;
     private boolean resetQueued = false;
     private boolean saving = false;
+    private boolean saveWaiterRunning = false;
+    private Runnable queuedOnComplete;
+    private int resetRetries = 0;
+    private static final int MAX_RESET_RETRIES = 3;
     private int autoResetSecondsLeft = AUTO_RESET_INTERVAL_SECONDS;
 
     // Blocos colocados por jogadores DENTRO da arena. Só estes podem ser quebrados
@@ -130,6 +134,11 @@ public class ArenaManager {
     }
 
     public void saveSnapshot(Location pos1, Location pos2, Player requester) {
+        if (resetting || resetQueued) {
+            if (requester != null)
+                requester.sendMessage(RED + "Aguarde o reset da arena terminar antes de salvar.");
+            return;
+        }
         if (saving) {
             if (requester != null)
                 requester.sendMessage(RED + "Já existe um salvamento em progresso.");
@@ -211,7 +220,11 @@ public class ArenaManager {
                         if (batch == null) {
                             if (scanDone.get() && queue.isEmpty()) break;
                             try { Thread.sleep(2); }
-                            catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+                            catch (InterruptedException ie) {
+                                Thread.currentThread().interrupt();
+                                scanFailed.set(true);
+                                break;
+                            }
                             continue;
                         }
 
@@ -245,7 +258,10 @@ public class ArenaManager {
                                 // Libera a janela de escrita por alguns ms para CombatSave,
                                 // economia e outros managers conseguirem gravar no mesmo SQLite.
                                 try { Thread.sleep(2L); }
-                                catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                                catch (InterruptedException ie) {
+                                    Thread.currentThread().interrupt();
+                                    scanFailed.set(true);
+                                }
                             }
                         }
                     }
@@ -283,28 +299,30 @@ public class ArenaManager {
                 }
             } catch (SQLException e) {
                 plugin.getLogger().log(Level.SEVERE, "[ThePit] Erro ao salvar arena no SQLite", e);
-            }
-
-            final int total = (int) Math.min(Integer.MAX_VALUE, written);
-            final boolean ok = success;
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                saving = false;
-                if (!ok) {
-                    if (requester != null && requester.isOnline()) {
-                        requester.sendMessage(RED + "Falha ao salvar a arena. O snapshot anterior foi preservado.");
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.SEVERE, "[ThePit] Falha inesperada ao salvar a arena", t);
+            } finally {
+                final int total = (int) Math.min(Integer.MAX_VALUE, written);
+                final boolean ok = success;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    saving = false;
+                    if (!ok) {
+                        if (requester != null && requester.isOnline()) {
+                            requester.sendMessage(RED + "Falha ao salvar a arena. O snapshot anterior foi preservado.");
+                        }
+                        return;
                     }
-                    return;
-                }
 
-                arenaData.setBlocksInDatabase(total);
-                arenaData.setDefined(true);
-                refreshBoundsCache();
-                placedBlocks.clear();
-                if (requester != null && requester.isOnline()) {
-                    requester.sendMessage(GREEN + "Arena salva! " + GOLD + String.format("%,d", total)
-                            + GREEN + " blocos no SQLite.");
-                }
-            });
+                    arenaData.setBlocksInDatabase(total);
+                    arenaData.setDefined(true);
+                    refreshBoundsCache();
+                    placedBlocks.clear();
+                    if (requester != null && requester.isOnline()) {
+                        requester.sendMessage(GREEN + "Arena salva! " + GOLD + String.format("%,d", total)
+                                + GREEN + " blocos no SQLite.");
+                    }
+                });
+            }
         });
 
         // ── Scanner adaptativo na main thread ────────────────────────────────
@@ -433,32 +451,36 @@ public class ArenaManager {
      * temporárias do próprio regen (fila limitada + BitSet), liberadas ao terminar.
      */
     public void resetArena(Runnable onComplete) {
-        if (resetting || resetQueued) return;
+        if (resetting) {
+            enqueueReset(onComplete);
+            plugin.getLogger().info("[ThePit] Reset enfileirado: outro reset ainda está em andamento.");
+            return;
+        }
 
         // Se o snapshot ainda está sendo salvo, NÃO disputa arena_blocks com a
         // troca de tabela. O reset entra na fila mesmo no primeiro save da arena.
         if (saving) {
-            resetQueued = true;
+            enqueueReset(onComplete);
             plugin.getLogger().info("[ThePit] Reset da arena enfileirado até o /arena save terminar.");
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (saving) return;
-                    cancel();
-                    resetQueued = false;
-                    resetArena(onComplete);
-                }
-            }.runTaskTimer(plugin, 1L, 5L);
+            startSaveWaiter();
             return;
         }
 
-        if (!arenaData.isDefined()) return;
+        if (!arenaData.isDefined() || cachedWorld == null) {
+            plugin.getLogger().warning("[ThePit] Reset ignorado: arena sem snapshot salvo.");
+            return;
+        }
 
         resetting = true;
-        World world = arenaData.getPos1().getWorld();
-        if (world == null) { resetting = false; return; }
+        final World world = cachedWorld;
+        final Runnable complete = onComplete;
 
-        removeLooseEntities(world);
+        try {
+            removeLooseEntities(world);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING,
+                    "[ThePit] Falha ao limpar entidades soltas no reset (seguindo com os blocos)", t);
+        }
 
         // ── Estratégia AUTORITATIVA e de MÍNIMO custo na main thread ──────────────
         // A arena volta EXATAMENTE ao snapshot salvo, não importa como um bloco surgiu
@@ -473,16 +495,32 @@ public class ArenaManager {
         //     getType() (barato, sem alocar) — posições que já são ar custam quase nada.
         //   • Tudo por orçamento de tempo (~30ms/tick): nunca trava o servidor.
         //   • A JAULA é preservada em toda escrita (consulta o CageManager).
-        final int rMinX = arenaData.getMinX(), rMinY = arenaData.getMinY(), rMinZ = arenaData.getMinZ();
-        final int rMaxX = arenaData.getMaxX(), rMaxY = arenaData.getMaxY(), rMaxZ = arenaData.getMaxZ();
+        // Sempre o retângulo do ÚLTIMO snapshot salvo (cache), NÃO o pos1/pos2
+        // temporário do /arena pos1|pos2 — senão o reset varre a caixa errada
+        // e a arena "salva" parece não voltar.
+        final int rMinX = minX, rMinY = minY, rMinZ = minZ;
+        final int rMaxX = maxX, rMaxY = maxY, rMaxZ = maxZ;
         final int rSizeZ = rMaxZ - rMinZ + 1;
         final long rYzPlane = (long) (rMaxY - rMinY + 1) * rSizeZ;
         final long rVolume = (long) (rMaxX - rMinX + 1) * rYzPlane;
+        if (rVolume <= 0) {
+            plugin.getLogger().warning("[ThePit] Reset ignorado: volume do snapshot inválido.");
+            finishReset(true, complete);
+            return;
+        }
 
         // BitSet indexado pelo índice linear da posição: marca as posições de ESTRUTURA
         // (não-ar no snapshot). Só existe durante o reset (liberado ao fim). Custa
         // volume/8 bytes (ex.: 2 milhões de blocos ≈ 250 KB).
-        final java.util.BitSet structural = new java.util.BitSet((int) Math.min(Integer.MAX_VALUE, rVolume));
+        final java.util.BitSet structural;
+        try {
+            structural = new java.util.BitSet((int) Math.min(Integer.MAX_VALUE, rVolume));
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.SEVERE, "[ThePit] Sem memória para o BitSet do reset", t);
+            finishReset(false, null);
+            retryResetSoon(complete);
+            return;
+        }
 
         final LinkedBlockingQueue<RawBlock> queue = new LinkedBlockingQueue<>(RESET_QUEUE_CAPACITY);
         final AtomicBoolean readDone = new AtomicBoolean(false);
@@ -592,8 +630,7 @@ public class ArenaManager {
                         }
 
                         // Jaula: preserva o vidro da casca e atualiza a restauração pendente.
-                        if (plugin.getCageManager().shouldPreserveDuringReset(
-                                world, row.x(), row.y(), row.z(), target)) {
+                        if (preserveForCage(world, row.x(), row.y(), row.z(), target)) {
                             if ((++sinceTimeCheck & 1023) == 0 && System.nanoTime() >= deadline) return;
                             continue;
                         }
@@ -619,11 +656,12 @@ public class ArenaManager {
 
                     if (readFailed.get()) {
                         // Leitura falhou: NÃO limpamos nada, para não zerar uma arena com
-                        // estrutura incompleta. O próximo reset (auto a cada 8 min) tenta de novo.
+                        // estrutura incompleta. Tenta de novo em alguns segundos.
                         cancel();
-                        resetting = false;
                         plugin.getLogger().severe("[ThePit] Reset da arena ABORTADO na leitura; "
-                                + "nenhum bloco foi removido para não corromper a arena.");
+                                + "nenhum bloco extra foi removido para não corromper a arena.");
+                        finishReset(false, null);
+                        retryResetSoon(complete);
                         return;
                     }
                     structuralDone = true;
@@ -651,7 +689,7 @@ public class ArenaManager {
 
                     Block block = world.getBlockAt(x, y, z);
                     if (!block.getType().isAir()
-                            && !plugin.getCageManager().shouldPreserveDuringReset(world, x, y, z, air)) {
+                            && !preserveForCage(world, x, y, z, air)) {
                         block.setType(Material.AIR, false);
                         clearedStray++;
                     }
@@ -661,22 +699,23 @@ public class ArenaManager {
 
                 // ── Concluído ─────────────────────────────────────────────────────────
                 cancel();
-                resetting = false;
                 placedBlocks.clear();
-                plugin.getCageManager().finishResetTouched();
+                if (plugin.getCageManager() != null) plugin.getCageManager().finishResetTouched();
                 plugin.getLogger().info("[ThePit] Reset concluído: "
                         + String.format("%,d", rowsRead.get()) + " blocos de estrutura restaurados ("
                         + String.format("%,d", applied) + " alterados) e "
                         + String.format("%,d", clearedStray) + " blocos extras removidos.");
-                if (onComplete != null) onComplete.run();
+                resetRetries = 0;
+                finishReset(true, complete);
               } catch (Throwable t) {
                 // Qualquer exceção inesperada aqui cancelaria a tarefa e deixaria a flag
                 // 'resetting' presa em true — travando TODOS os resets futuros até reiniciar
                 // o servidor. Liberamos o estado explicitamente para o sistema se recuperar.
                 cancel();
-                resetting = false;
                 plugin.getLogger().log(Level.SEVERE,
                         "[ThePit] Reset da arena falhou com exceção; estado liberado para novo reset", t);
+                finishReset(false, null);
+                retryResetSoon(complete);
               }
             }
         }.runTaskTimer(plugin, 0L, 1L);
@@ -708,8 +747,10 @@ public class ArenaManager {
                 autoResetSecondsLeft--;
                 if (autoResetSecondsLeft <= 0) {
                     autoResetSecondsLeft = AUTO_RESET_INTERVAL_SECONDS;
-                    announceArena(GOLD + "§lA arena foi reiniciada!");
-                    resetArena(null);
+                    // Anuncia só quando o reset TERMINA. Antes anunciava e depois
+                    // podia ser ignorado (reset preso / ainda rodando) — a arena
+                    // ficava igual e o jogador achava que já tinha resetado.
+                    resetArena(() -> announceArena(GOLD + "§lA arena foi reiniciada!"));
                 } else if (AUTO_RESET_WARN_SECONDS.contains(autoResetSecondsLeft)) {
                     announceArena(GRAY + "A arena reinicia em " + RED + autoResetSecondsLeft + GRAY + "s!");
                 }
@@ -778,4 +819,70 @@ public class ArenaManager {
     public ArenaData getArenaData() { return arenaData; }
     public boolean isResetting()    { return resetting || resetQueued; }
     public boolean isSaving()       { return saving; }
+
+    private boolean preserveForCage(World world, int x, int y, int z, BlockData data) {
+        var cm = plugin.getCageManager();
+        return cm != null && cm.shouldPreserveDuringReset(world, x, y, z, data);
+    }
+
+    private void enqueueReset(Runnable onComplete) {
+        resetQueued = true;
+        queuedOnComplete = chain(queuedOnComplete, onComplete);
+    }
+
+    private static Runnable chain(Runnable a, Runnable b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return () -> { a.run(); b.run(); };
+    }
+
+    private void startSaveWaiter() {
+        if (saveWaiterRunning) return;
+        saveWaiterRunning = true;
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (saving) return;
+                cancel();
+                saveWaiterRunning = false;
+                Runnable next = queuedOnComplete;
+                queuedOnComplete = null;
+                resetQueued = false;
+                resetArena(next);
+            }
+        }.runTaskTimer(plugin, 1L, 5L);
+    }
+
+    private void finishReset(boolean runQueued, Runnable onComplete) {
+        resetting = false;
+        if (onComplete != null) {
+            try { onComplete.run(); }
+            catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "[ThePit] Callback do reset falhou", t);
+            }
+        }
+        if (runQueued && resetQueued && !saving) {
+            Runnable next = queuedOnComplete;
+            queuedOnComplete = null;
+            resetQueued = false;
+            resetArena(next);
+        }
+    }
+
+    private void retryResetSoon(Runnable onComplete) {
+        if (resetRetries >= MAX_RESET_RETRIES) {
+            plugin.getLogger().severe("[ThePit] Reset da arena falhou " + MAX_RESET_RETRIES
+                    + " vezes seguidas; o próximo ciclo automático tenta de novo.");
+            resetRetries = 0;
+            enqueueReset(onComplete);
+            return;
+        }
+        resetRetries++;
+        final int attempt = resetRetries;
+        plugin.getLogger().warning("[ThePit] Reagendando reset da arena (tentativa "
+                + attempt + "/" + MAX_RESET_RETRIES + ") em 5s.");
+        new BukkitRunnable() {
+            @Override public void run() { resetArena(onComplete); }
+        }.runTaskLater(plugin, 100L);
+    }
 }

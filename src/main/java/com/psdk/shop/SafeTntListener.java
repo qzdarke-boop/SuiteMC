@@ -8,6 +8,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -288,6 +289,19 @@ public class SafeTntListener implements Listener {
         if (factor > 1) factor = 1;
 
         double dmg = MAX_DAMAGE * factor * exposure;
+
+        // Proteção contra Explosões (só ela): a TNT da loja ignora armadura e
+        // Proteção comum de propósito, mas a Calça Eye (Blast Protection IV)
+        // precisa reduzir o dano. 8% por nível, teto vanilla de 80%.
+        if (victim instanceof Player wearer) {
+            double bp = 0;
+            for (ItemStack piece : wearer.getInventory().getArmorContents()) {
+                if (piece == null || piece.getType().isAir()) continue;
+                bp += piece.getEnchantmentLevel(Enchantment.BLAST_PROTECTION) * 0.08;
+            }
+            if (bp > 0.80) bp = 0.80;
+            if (bp > 0) dmg *= (1.0 - bp);
+        }
 
         // Zera a redução por armadura e por encantamentos de proteção -> dano "puro".
         // Absorção e Resistência continuam valendo (balanceamento justo).

@@ -236,7 +236,8 @@ public final class PSDKItems {
             lore.add(mm.deserialize("<!italic>  <bold><#e22c27>Habilidade:"));
             lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Cria uma jaula de vidro vermelho <#cbd1d7>(8x8x8)"));
             lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Prende quem estiver dentro dela"));
-            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Os presos escapam com <#fcc850>5 <#a4a4a4>tentativas de quebra"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Os presos só podem quebrar após <#fcc850>10 segundos"));
+            lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Depois, escapam com <#fcc850>5 <#a4a4a4>tentativas de quebra"));
             lore.add(mm.deserialize("<!italic>  <#a4a4a4>▸ Some sozinha após <#fcc850>5 minutos"));
             lore.add(Component.empty());
             lore.add(mm.deserialize("<!italic>  <#cbd1d7>Somente na arena de PvP"));
