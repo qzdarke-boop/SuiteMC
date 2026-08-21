@@ -111,21 +111,33 @@ public class ShopManager {
         }
     }
 
+    /** Preço FINAL da TNT no /shop (já com o ×2.0). 300 antigo + 500 = 800. */
+    private static final double TNT_SHOP_PRICE = 800.0;
+
     /**
-     * Migra o preço antigo da TNT (300 na loja) para 800 (+500 coins).
-     * Só altera se ainda estiver no valor antigo — preço customizado é preservado.
+     * Força a TNT da loja para {@link #TNT_SHOP_PRICE} em QUALQUER categoria.
+     * O shop.yml do servidor prevalecia e a migração antiga só olhava
+     * {@code misto_variados} com preço exatamente 300 — por isso o valor
+     * não mudava em configs antigas ({@code misto}, 150, etc.).
      */
     private void bumpTntPriceIfNeeded(org.bukkit.configuration.file.FileConfiguration config) {
-        List<ShopEntry> list = items.get("misto_variados");
-        if (list == null) return;
         boolean changed = false;
-        for (int i = 0; i < list.size(); i++) {
-            ShopEntry e = list.get(i);
-            if (e.material() != Material.TNT) continue;
-            if (Math.abs(e.price() - 300.0) > 0.01) continue;
-            list.set(i, new ShopEntry(e.material(), 400, e.enchantments(), e.potion(),
-                    e.displayName(), e.customEffects(), e.page(), e.slot()));
-            changed = true;
+        for (Map.Entry<String, List<ShopEntry>> cat : items.entrySet()) {
+            List<ShopEntry> list = cat.getValue();
+            if (list == null) continue;
+            for (int i = 0; i < list.size(); i++) {
+                ShopEntry e = list.get(i);
+                if (e.material() != Material.TNT) continue;
+                if (Math.abs(e.price() - TNT_SHOP_PRICE) < 0.01) continue;
+                double old = e.price();
+                list.set(i, new ShopEntry(e.material(), TNT_SHOP_PRICE / PRICE_MULTIPLIER,
+                        e.enchantments(), e.potion(),
+                        e.displayName(), e.customEffects(), e.page(), e.slot()));
+                changed = true;
+                com.psdk.PSDK.getInstance().getLogger().info(
+                        "[Shop] Preço da TNT atualizado: " + String.format("%.0f", old)
+                                + " → " + String.format("%.0f", TNT_SHOP_PRICE) + " coins.");
+            }
         }
         if (changed) saveToConfig(config);
     }
