@@ -291,8 +291,8 @@ public class SafeTntListener implements Listener {
         double dmg = MAX_DAMAGE * factor * exposure;
 
         // Proteção contra Explosões (só ela): a TNT da loja ignora armadura e
-        // Proteção comum de propósito, mas a Calça Eye (Blast Protection IV)
-        // precisa reduzir o dano. 8% por nível, teto vanilla de 80%.
+        // Proteção comum de propósito, mas a Calça Eye (Blast Protection V)
+        // precisa reduzir o dano. 8% por nível (V = 40%), teto vanilla de 80%.
         if (victim instanceof Player wearer) {
             double bp = 0;
             for (ItemStack piece : wearer.getInventory().getArmorContents()) {

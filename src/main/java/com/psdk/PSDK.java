@@ -293,7 +293,8 @@ public final class PSDK extends JavaPlugin {
 
         if (launchResetListener != null) launchResetListener.logArmedStatus();
 
-        getLogger().info("PSDK v" + getDescription().getVersion() + " iniciado com sucesso!");
+        getLogger().info("PSDK v" + getDescription().getVersion()
+                + " iniciado (jaula, boss, TNT 800, Eye BP V, chave TOP 1 do boss).");
     }
 
     @Override
@@ -355,6 +356,7 @@ public final class PSDK extends JavaPlugin {
         registerCmd("ally", new AllyCommand(this));
         registerCmd("clanAdmin", new ClanAdminCommand(this));
         registerCmd("ec", new EnderChestCommand(this));
+        registerCmd("enderchestsee", new com.psdk.ec.EnderChestSeeCommand(this));
         registerCmd("kit", new com.psdk.kits.KitCommand());
         registerCmd("sociais", new SociaisCommand());
         registerCmd("discord", new DiscordCommand());

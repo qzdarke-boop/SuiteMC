@@ -77,7 +77,7 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setcor <caixa> <cor>"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setkeynexo <caixa> <nexo_id|reset>"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa setpreco <caixa> <tokens> <#a4a4a4>- preço por chave"));
-        s.sendMessage(mm.deserialize("<#fcc850>/caixa setup <rara|especial> <#a4a4a4>- preenche itens padrão"));
+        s.sendMessage(mm.deserialize("<#fcc850>/caixa setup <rara|especial|eye> <#a4a4a4>- preenche itens padrão"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> <cima|baixo> [blocos] <#a4a4a4>- ajusta altura do holograma"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa mover <nome> aqui <#a4a4a4>- realoca a caixa para o bloco que você está olhando"));
         s.sendMessage(mm.deserialize("<#fcc850>/caixa edit <nome> <#a4a4a4>- abre GUI de edição dos itens"));
@@ -494,7 +494,7 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
 
     private boolean cmdSetup(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa setup <rara|especial>"));
+            sender.sendMessage(mm.deserialize("<#fcc850>Uso: /caixa setup <rara|especial|eye>"));
             return true;
         }
 
@@ -762,7 +762,7 @@ public class CaixaCommand implements CommandExecutor, TabCompleter {
             return switch (args[0].toLowerCase()) {
                 case "deletar", "item", "removeitem", "resetlimite", "setlimite", "settipo", "setcor", "setkeynexo", "setpreco", "mover", "edit", "rotate", "scale", "info" ->
                         filter(new ArrayList<>(plugin.getCrateManager().getCratesMap().keySet()), args[1]);
-                case "setup" -> filter(List.of("rara", "especial"), args[1]);
+                case "setup" -> filter(List.of("rara", "especial", "eye"), args[1]);
                 case "givechave", "resetsaldo" ->
                         filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList()), args[1]);
                 case "criar" -> filter(List.of("<nome>"), args[1]);

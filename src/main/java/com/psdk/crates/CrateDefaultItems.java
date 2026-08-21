@@ -2,6 +2,7 @@ package com.psdk.crates;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -9,7 +10,9 @@ import org.bukkit.Tag;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ArmorMeta;
@@ -86,7 +89,7 @@ public class CrateDefaultItems {
         items.set(2, buildEyeItem("azgad_leggings", Material.NETHERITE_LEGGINGS, "Calça Eye",
                 Map.of(Enchantment.PROTECTION, 5, Enchantment.UNBREAKING, 5,
                         Enchantment.MENDING, 1, Enchantment.SWIFT_SNEAK, 3,
-                        Enchantment.BLAST_PROTECTION, 4)));
+                        Enchantment.BLAST_PROTECTION, 5)));
 
         items.set(3, buildEyeItem("azgad_boots", Material.NETHERITE_BOOTS, "Bota Eye",
                 Map.of(Enchantment.PROTECTION, 5, Enchantment.UNBREAKING, 5,
@@ -137,14 +140,10 @@ public class CrateDefaultItems {
 
         meta.displayName(mm.deserialize("<!italic><gradient:#ff0000:#8b0000>" + displayName));
 
-        // Armadura Eye: no visual continua "Proteção V" (p5), mas o EFEITO real é de P4 —
-        // o P5 real estava forte demais. Só as peças de armadura têm PROTECTION.
+        // Encantamentos NÃO entram no meta aqui. Protection e Blast Protection são
+        // exclusivos no vanilla: meta.addEnchant descarta um dos dois. Aplicamos depois
+        // com addUnsafeEnchantment, que aceita os dois juntos.
         boolean isArmor = enchants.containsKey(Enchantment.PROTECTION);
-        for (Map.Entry<Enchantment, Integer> e : enchants.entrySet()) {
-            int level = e.getValue();
-            if (isArmor && e.getKey() == Enchantment.PROTECTION) level = 4;   // efeito de P4
-            meta.addEnchant(e.getKey(), level, true);
-        }
         // Esconde a linha "Color: #..." que o couro tingido do Nexo exibe.
         meta.addItemFlags(ItemFlag.HIDE_DYE);
 
@@ -175,6 +174,13 @@ public class CrateDefaultItems {
         }
 
         item.setItemMeta(meta);
+
+        // Encantamentos reais (depois do meta, sem exclusão vanilla).
+        for (Map.Entry<Enchantment, Integer> e : enchants.entrySet()) {
+            int level = e.getValue();
+            if (isArmor && e.getKey() == Enchantment.PROTECTION) level = 4;   // efeito de P4
+            item.addUnsafeEnchantment(e.getKey(), level);
+        }
 
         if (!fromNexo) {
             log.warning("[CaixaEye] '" + nexoId + "' -> Nexo devolveu null; usando NETHERITE vanilla "
@@ -234,13 +240,128 @@ public class CrateDefaultItems {
     /** Lore da armadura Eye: mostra "Proteção V" (p5) mesmo o efeito real sendo P4. */
     private static List<Component> buildEyeArmorLore(Map<Enchantment, Integer> display) {
         List<Component> lore = new ArrayList<>();
-        // Proteção sempre em primeiro, exibida como o nível "de vitrine" (V).
         lore.add(enchLine(Enchantment.PROTECTION, display.getOrDefault(Enchantment.PROTECTION, 5)));
+        if (display.containsKey(Enchantment.BLAST_PROTECTION)) {
+            lore.add(enchLine(Enchantment.BLAST_PROTECTION, display.get(Enchantment.BLAST_PROTECTION)));
+        }
         for (Map.Entry<Enchantment, Integer> e : display.entrySet()) {
-            if (e.getKey() == Enchantment.PROTECTION) continue;
+            if (e.getKey() == Enchantment.PROTECTION || e.getKey() == Enchantment.BLAST_PROTECTION) continue;
             lore.add(enchLine(e.getKey(), e.getValue()));
         }
         return lore;
+    }
+
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+
+    private static String plain(Component c) {
+        return c == null ? "" : PLAIN.serialize(c);
+    }
+
+    private static String plainName(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) return "";
+        return plain(meta.displayName());
+    }
+
+    /** Calça Eye da caixa (nome) ou calça com "Eye" no nome. */
+    public static boolean looksLikeEyeLeggings(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        String name = plainName(item).toLowerCase(java.util.Locale.ROOT);
+        if (name.contains("calça eye") || name.contains("calca eye")) return true;
+        return item.getType().name().endsWith("_LEGGINGS") && name.contains("eye");
+    }
+
+    /**
+     * Garante Proteção contra Explosões V na Calça Eye já existente (caixa no banco,
+     * inventário, EC). Sem isso o item salvo no SQLite nunca recebia o encantamento.
+     */
+    public static boolean upgradeEyeLeggings(ItemStack item) {
+        if (!looksLikeEyeLeggings(item)) return false;
+        return applyBlastProtectionV(item);
+    }
+
+    /** Aplica BP V + lore mesmo se o nome não bater (slot 2 da caixa eye). */
+    public static boolean applyBlastProtectionV(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        boolean needsEnchant = item.getEnchantmentLevel(Enchantment.BLAST_PROTECTION) < 5;
+        boolean needsLore = !hasBlastProtLoreV(item);
+        if (!needsEnchant && !needsLore) return false;
+
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
+        List<Component> lore = meta.lore();
+        if (lore == null) lore = new ArrayList<>();
+        meta.lore(upsertBlastProtLore(lore));
+        item.setItemMeta(meta);
+        item.addUnsafeEnchantment(Enchantment.BLAST_PROTECTION, 5);
+        return true;
+    }
+
+    public static void upgradePlayerEyeLeggings(Player player) {
+        if (player == null) return;
+        upgradeInventory(player.getInventory());
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        boolean armorChanged = false;
+        for (int i = 0; i < armor.length; i++) {
+            if (upgradeEyeLeggings(armor[i])) armorChanged = true;
+        }
+        if (armorChanged) player.getInventory().setArmorContents(armor);
+        upgradeInventory(player.getEnderChest());
+    }
+
+    public static void upgradeInventory(Inventory inv) {
+        if (inv == null) return;
+        ItemStack[] contents = inv.getContents();
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            if (upgradeEyeLeggings(contents[i])) changed = true;
+        }
+        if (changed) inv.setContents(contents);
+    }
+
+    private static boolean hasBlastProtLoreV(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || meta.lore() == null) return false;
+        for (Component line : meta.lore()) {
+            String t = plain(line).toLowerCase(java.util.Locale.ROOT);
+            if (isBlastProtLore(t) && (t.contains(" v") || t.endsWith("v") || t.contains(" 5"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isBlastProtLore(String t) {
+        return t.contains("proteção contra explosões")
+                || t.contains("protecao contra explosoes")
+                || t.contains("blast protection");
+    }
+
+    private static List<Component> upsertBlastProtLore(List<Component> lore) {
+        List<Component> out = new ArrayList<>(lore);
+        Component line = enchLine(Enchantment.BLAST_PROTECTION, 5);
+        int found = -1;
+        for (int i = 0; i < out.size(); i++) {
+            if (isBlastProtLore(plain(out.get(i)).toLowerCase(java.util.Locale.ROOT))) {
+                found = i;
+                break;
+            }
+        }
+        if (found >= 0) {
+            out.set(found, line);
+            return out;
+        }
+        int insert = 0;
+        for (int i = 0; i < out.size(); i++) {
+            String t = plain(out.get(i)).toLowerCase(java.util.Locale.ROOT);
+            if ((t.startsWith("proteção") || t.startsWith("protecao")) && !t.contains("explos")) {
+                insert = i + 1;
+                break;
+            }
+        }
+        out.add(insert, line);
+        return out;
     }
 
     /** Faz um item (mesmo de papel) minerar como/melhor que netherite e dropar minérios. */

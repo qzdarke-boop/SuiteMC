@@ -105,20 +105,59 @@ public class ShopManager {
             saveToConfig(config);
             loadFromConfig(config); // Recarrega para puxar as páginas e slots calculados pro RAM
         } else {
+            // Grava 800 no YAML ANTES de carregar: o shop.yml antigo (PRECO 300)
+            // prevalecia e a loja ficava com o valor velho mesmo com jar novo.
+            forceTntPriceInYaml(config);
             loadFromConfig(config);
             bumpTntPriceIfNeeded(config);
             ensureEnchantBooks(config);
         }
+        logTntPrices();
     }
 
     /** Preço FINAL da TNT no /shop (já com o ×2.0). 300 antigo + 500 = 800. */
     private static final double TNT_SHOP_PRICE = 800.0;
 
     /**
-     * Força a TNT da loja para {@link #TNT_SHOP_PRICE} em QUALQUER categoria.
-     * O shop.yml do servidor prevalecia e a migração antiga só olhava
-     * {@code misto_variados} com preço exatamente 300 — por isso o valor
-     * não mudava em configs antigas ({@code misto}, 150, etc.).
+     * Percorre o shop.yml inteiro e força {@code PRECO: 800} em todo item TNT,
+     * inclusive categorias antigas ({@code misto}, {@code misto_variados}, etc.).
+     */
+    private void forceTntPriceInYaml(org.bukkit.configuration.file.FileConfiguration config) {
+        org.bukkit.configuration.ConfigurationSection cats = config.getConfigurationSection("CATEGORIAS");
+        if (cats == null) return;
+        boolean changed = forceTntInSection(cats);
+        if (changed) {
+            com.psdk.PSDK.getInstance().getConfigManager().saveShop();
+            com.psdk.PSDK.getInstance().getLogger().info(
+                    "[Shop] shop.yml: TNT forçada para " + String.format("%.0f", TNT_SHOP_PRICE) + " coins.");
+        }
+    }
+
+    private boolean forceTntInSection(org.bukkit.configuration.ConfigurationSection sec) {
+        boolean changed = false;
+        for (String key : sec.getKeys(false)) {
+            org.bukkit.configuration.ConfigurationSection child = sec.getConfigurationSection(key);
+            if (child == null) continue;
+            String mat = child.getString("MATERIAL");
+            if (mat != null && mat.equalsIgnoreCase("TNT")) {
+                double preco = child.getDouble("PRECO");
+                if (Math.abs(preco - TNT_SHOP_PRICE) > 0.01) {
+                    com.psdk.PSDK.getInstance().getLogger().info(
+                            "[Shop] YAML " + child.getCurrentPath() + ": TNT "
+                                    + String.format("%.0f", preco) + " → "
+                                    + String.format("%.0f", TNT_SHOP_PRICE));
+                    child.set("PRECO", TNT_SHOP_PRICE);
+                    changed = true;
+                }
+            } else {
+                changed |= forceTntInSection(child);
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Força a TNT da loja para {@link #TNT_SHOP_PRICE} em QUALQUER categoria na RAM.
      */
     private void bumpTntPriceIfNeeded(org.bukkit.configuration.file.FileConfiguration config) {
         boolean changed = false;
@@ -140,6 +179,23 @@ public class ShopManager {
             }
         }
         if (changed) saveToConfig(config);
+    }
+
+    private void logTntPrices() {
+        int found = 0;
+        for (Map.Entry<String, List<ShopEntry>> cat : items.entrySet()) {
+            if (cat.getValue() == null) continue;
+            for (ShopEntry e : cat.getValue()) {
+                if (e.material() != Material.TNT) continue;
+                found++;
+                com.psdk.PSDK.getInstance().getLogger().info(
+                        "[Shop] TNT em '" + cat.getKey() + "': "
+                                + String.format("%.0f", e.price()) + " coins.");
+            }
+        }
+        if (found == 0) {
+            com.psdk.PSDK.getInstance().getLogger().warning("[Shop] Nenhuma TNT encontrada na loja.");
+        }
     }
 
     /**

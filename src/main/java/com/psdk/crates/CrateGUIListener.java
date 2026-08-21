@@ -16,6 +16,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -28,6 +29,14 @@ public class CrateGUIListener implements Listener {
 
     public CrateGUIListener(PSDK plugin) {
         this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) CrateDefaultItems.upgradePlayerEyeLeggings(player);
+        }, 20L);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -174,6 +183,7 @@ public class CrateGUIListener implements Listener {
 
         ItemStack toGive = rewardItem.clone();
         toGive.setAmount(1);
+        CrateDefaultItems.upgradeEyeLeggings(toGive);
         java.util.Map<Integer, ItemStack> overflow = player.getInventory().addItem(toGive);
         for (ItemStack o : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), o);
 

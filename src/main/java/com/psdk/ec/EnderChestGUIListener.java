@@ -56,12 +56,41 @@ public class EnderChestGUIListener implements Listener {
         }
     }
 
+    /**
+     * Staff: abre a EC de outro jogador (online ou offline). Uma visão por vez
+     * (trava do {@link EnderChestManager}) — dono e staff não editam juntos.
+     */
+    public static void openOther(PSDK plugin, Player staff, UUID ownerId, String ownerName) {
+        if (ownerId.equals(staff.getUniqueId())) {
+            open(plugin, staff, null);
+            return;
+        }
+        // Se o dono estiver com a própria EC aberta, fecha (salva) pra o staff poder entrar.
+        Player owner = Bukkit.getPlayer(ownerId);
+        if (owner != null && owner.isOnline()
+                && owner.getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI) {
+            owner.closeInventory();
+            owner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<#FF0000>Sua ender chest está sendo acessada por um administrador."));
+        }
+        staff.closeInventory();
+        if (!plugin.getEnderChestManager().acquireLock(ownerId, staff.getUniqueId())) {
+            staff.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<#FF0000>A ender chest de <#fcc850>" + ownerName
+                            + " <#FF0000>já está aberta. Tente novamente em instantes."));
+            staff.playSound(staff.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+            return;
+        }
+        EnderChestGUI gui = new EnderChestGUI(staff, ownerId, ownerName, plugin, null, true);
+        staff.openInventory(gui.getInventory());
+        staff.playSound(staff.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.7f, 1.15f);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof EnderChestGUI gui) {
             gui.save();
-            UUID id = gui.getPlayer().getUniqueId();
-            plugin.getEnderChestManager().releaseLock(id, id);
+            plugin.getEnderChestManager().releaseLock(gui.getOwnerId(), gui.getViewer().getUniqueId());
         }
     }
 
@@ -84,17 +113,17 @@ public class EnderChestGUIListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         if (event.getPlayer().getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI gui) {
             gui.save();
-            UUID id = gui.getPlayer().getUniqueId();
-            plugin.getEnderChestManager().releaseLock(id, id);
+            plugin.getEnderChestManager().releaseLock(gui.getOwnerId(), gui.getViewer().getUniqueId());
         }
     }
 
     private void scheduleSave(EnderChestGUI gui) {
-        UUID id = gui.getPlayer().getUniqueId();
-        if (!pendingSave.add(id)) return; // já há save agendado para este jogador
+        UUID id = gui.getOwnerId();
+        if (!pendingSave.add(id)) return; // já há save agendado para esta EC
         Bukkit.getScheduler().runTask(plugin, () -> {
             pendingSave.remove(id);
-            if (gui.getPlayer().getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI cur
+            if (gui.getViewer().isOnline()
+                    && gui.getViewer().getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI cur
                     && cur == gui) {
                 gui.save();
             }
@@ -107,8 +136,7 @@ public class EnderChestGUIListener implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof EnderChestGUI gui) {
                 gui.save();
-                UUID id = gui.getPlayer().getUniqueId();
-                mgr.releaseLock(id, id);
+                mgr.releaseLock(gui.getOwnerId(), gui.getViewer().getUniqueId());
             }
         }
     }

@@ -65,8 +65,46 @@ public class CrateManager {
             }
 
             plugin.getLogger().info("[Crates] Carregadas " + crates.size() + " crate(s).");
+            ensureEyeLeggingsBlastProtection();
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Erro ao carregar crates do banco de dados!", e);
+        }
+    }
+
+    /**
+     * Itens da caixa ficam no SQLite: mudar o Java não atualiza o loot já salvo.
+     * Garante Proteção contra Explosões V na Calça Eye sem precisar de /caixa setup eye.
+     */
+    public void ensureEyeLeggingsBlastProtection() {
+        Crate crate = crates.get("eye");
+        if (crate == null) {
+            for (Crate c : crates.values()) {
+                if (c.getNome() != null && c.getNome().equalsIgnoreCase("eye")) {
+                    crate = c;
+                    break;
+                }
+            }
+        }
+        if (crate == null) return;
+
+        boolean changed = false;
+        List<ItemStack> items = crate.getItens();
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack it = items.get(i);
+            if (it == null) continue;
+            if (CrateDefaultItems.upgradeEyeLeggings(it)) {
+                changed = true;
+                continue;
+            }
+            // Slot 2 é a calça padrão da Eye, mesmo se o nome custom não bater.
+            if (i == 2 && it.getType().name().endsWith("_LEGGINGS")
+                    && CrateDefaultItems.applyBlastProtectionV(it)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveCrate(crate);
+            plugin.getLogger().info("[CaixaEye] Calça Eye atualizada: Proteção contra Explosões V.");
         }
     }
 

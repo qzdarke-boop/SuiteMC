@@ -1,6 +1,7 @@
 package com.psdk.boss;
 
 import com.psdk.PSDK;
+import com.psdk.crates.Crate;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -20,10 +21,15 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.sql.PreparedStatement;
@@ -65,6 +71,10 @@ public class BossManager implements Listener {
     private static final long PRE_SPAWN_WARN_MS = 10 * 60 * 1000L;
     /** Cadência dos avisos de "próximo spawn" (item 9): 1 hora. */
     private static final long NEXT_SPAWN_ANNOUNCE_MS = 60 * 60 * 1000L;
+    /** Chance do TOP 1 em dano dropar 1 chave Rara ou Especial (50/50). */
+    private static final double TOP1_KEY_CHANCE = 0.20;
+    /** Tempo máximo com inventário cheio antes da chave cair no chão. */
+    private static final long KEY_HOLD_MS = 60_000L;
     // Texto das mensagens -> métodos broadcastAlive() e onBossDefeated() abaixo.
     // Nome do boss        -> ShadowKnight.NAME_PLAIN
     // Vida / cooldowns / dano -> constantes no topo do ShadowKnight.java
@@ -87,6 +97,8 @@ public class BossManager implements Listener {
 
     /** Jogadores travados no lugar (root hand-coded via PlayerMoveEvent) -> posição travada. */
     private final Map<UUID, Location> frozen = new HashMap<>();
+    /** Chave do TOP 1 esperando slot livre (até 1 min). */
+    private final Map<UUID, PendingBossKey> pendingKeys = new HashMap<>();
 
     /** Percentuais de vida já anunciados do boss ATUAL (resetado a cada spawn). */
     private final Set<Integer> announcedThresholds = new HashSet<>();
@@ -440,6 +452,8 @@ public class BossManager implements Listener {
     public void onFrozenQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
         dropTargetIf(p);
+        PendingBossKey pend = pendingKeys.get(p.getUniqueId());
+        if (pend != null) pend.lastLoc = p.getLocation().clone();
         if (frozen.remove(p.getUniqueId()) != null
                 && p.getGameMode() != GameMode.CREATIVE && p.getGameMode() != GameMode.SPECTATOR) {
             // estava travado: restaura o voo pro padrão (não deixa o fly preso = exploit ao reconectar)
@@ -680,6 +694,11 @@ public class BossManager implements Listener {
             if (wp != null) wp.playSound(wp.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
         }
         s.sendMessage(MM.deserialize(" "));
+
+        if (!ranked.isEmpty()) {
+            Map.Entry<UUID, Double> top = ranked.get(0);
+            tryAwardTop1Key(top.getKey(), names.getOrDefault(top.getKey(), "?"), boss.getNamePlain());
+        }
     }
 
     // Rastreia dano, intercepta o golpe letal e dá o flinch.
@@ -712,5 +731,209 @@ public class BossManager implements Listener {
         if (damager instanceof Player p) return p;
         if (damager instanceof Projectile proj && proj.getShooter() instanceof Player p) return p;
         return null;
+    }
+
+    // ─── Drop de chave do TOP 1 ───────────────────────────────────────────────
+
+    private static final class PendingBossKey {
+        final UUID uuid;
+        final String playerName;
+        final String crateName;
+        final long deadline;
+        Location lastLoc;
+        BukkitRunnable task;
+
+        PendingBossKey(UUID uuid, String playerName, String crateName, long deadline) {
+            this.uuid = uuid;
+            this.playerName = playerName;
+            this.crateName = crateName;
+            this.deadline = deadline;
+        }
+    }
+
+    private void tryAwardTop1Key(UUID uuid, String playerName, String bossName) {
+        if (ThreadLocalRandom.current().nextDouble() >= TOP1_KEY_CHANCE) return;
+
+        boolean rara = ThreadLocalRandom.current().nextBoolean();
+        String crateName = rara ? "rara" : "especial";
+        Crate crate = findCrate(crateName);
+        if (crate == null) {
+            plugin.getLogger().warning("[Boss] Caixa '" + crateName + "' não existe — drop de chave do TOP 1 ignorado.");
+            return;
+        }
+        ItemStack probe = plugin.getKeyManager().createKeyItem(crate, 1);
+        if (probe == null) {
+            plugin.getLogger().warning("[Boss] Não foi possível criar a chave '" + crateName + "'.");
+            return;
+        }
+
+        String label = rara ? "Rara" : "Especial";
+        String color = crate.getCor() != null && !crate.getCor().isBlank()
+                ? crate.getCor()
+                : (rara ? "<#55cdfc>" : "<#b06dff>");
+        broadcastKeyDrop(playerName, bossName, label, color);
+
+        Player online = plugin.getServer().getPlayer(uuid);
+        if (online != null && online.isOnline() && putKeyInInventory(online, crate)) {
+            online.playSound(online.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.35f);
+            return;
+        }
+        startKeyHold(uuid, playerName, crateName);
+    }
+
+    private void broadcastKeyDrop(String playerName, String bossName, String label, String color) {
+        var s = plugin.getServer();
+        s.sendMessage(MM.deserialize(" "));
+        s.sendMessage(MM.deserialize("   <#e22c27><bold>Sorte no Boss!"));
+        s.sendMessage(MM.deserialize("<#cbd1d7><#fcc850>" + playerName
+                + " <#cbd1d7>teve sorte e dropou uma chave " + color + label
+                + " <#cbd1d7>ao derrotar o <#e22c27>" + bossName + "<#cbd1d7>!"));
+        s.sendMessage(MM.deserialize(" "));
+        for (Player p : s.getOnlinePlayers()) {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.85f, 1.35f);
+            p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.55f, 1.15f);
+        }
+    }
+
+    private Crate findCrate(String name) {
+        if (plugin.getCrateManager() == null) return null;
+        Crate crate = plugin.getCrateManager().getCrate(name);
+        if (crate != null) return crate;
+        for (Crate c : plugin.getCrateManager().getAllCrates()) {
+            if (c.getNome() != null && c.getNome().equalsIgnoreCase(name)) return c;
+        }
+        return null;
+    }
+
+    private boolean putKeyInInventory(Player player, Crate crate) {
+        if (player == null || !player.isOnline() || crate == null) return false;
+        if (player.getInventory().firstEmpty() == -1) return false;
+        ItemStack key = plugin.getKeyManager().createKeyItem(crate, 1);
+        if (key == null) return false;
+        player.getInventory().addItem(key);
+        return true;
+    }
+
+    private void startKeyHold(UUID uuid, String playerName, String crateName) {
+        cancelPendingKey(uuid);
+        PendingBossKey pend = new PendingBossKey(uuid, playerName, crateName,
+                System.currentTimeMillis() + KEY_HOLD_MS);
+        Player now = plugin.getServer().getPlayer(uuid);
+        if (now != null) pend.lastLoc = now.getLocation().clone();
+        pendingKeys.put(uuid, pend);
+
+        if (now != null && now.isOnline()) {
+            now.sendActionBar(MM.deserialize(
+                    "<#fcc850>Inventário cheio! Libere 1 slot em <#e22c27>60s <#fcc850>para receber a chave."));
+        }
+
+        pend.task = new BukkitRunnable() {
+            @Override public void run() {
+                PendingBossKey cur = pendingKeys.get(uuid);
+                if (cur == null) { cancel(); return; }
+                Player p = plugin.getServer().getPlayer(uuid);
+                if (p != null && p.isOnline()) {
+                    cur.lastLoc = p.getLocation().clone();
+                    Crate crate = findCrate(cur.crateName);
+                    if (crate != null && putKeyInInventory(p, crate)) {
+                        pendingKeys.remove(uuid);
+                        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.35f);
+                        p.sendActionBar(MM.deserialize("<#10fc46>Você recebeu a chave no inventário!"));
+                        cancel();
+                        return;
+                    }
+                }
+                if (System.currentTimeMillis() >= cur.deadline) {
+                    pendingKeys.remove(uuid);
+                    dropHeldKey(cur);
+                    cancel();
+                    return;
+                }
+                if (p != null && p.isOnline()) {
+                    int left = (int) Math.ceil((cur.deadline - System.currentTimeMillis()) / 1000.0);
+                    p.sendActionBar(MM.deserialize(
+                            "<#fcc850>Inventário cheio! Libere 1 slot em <#e22c27>" + left
+                                    + "s <#fcc850>para receber a chave."));
+                }
+            }
+        };
+        pend.task.runTaskTimer(plugin, 10L, 10L);
+    }
+
+    private void cancelPendingKey(UUID uuid) {
+        PendingBossKey old = pendingKeys.remove(uuid);
+        if (old != null && old.task != null) old.task.cancel();
+    }
+
+    private void dropHeldKey(PendingBossKey pend) {
+        Crate crate = findCrate(pend.crateName);
+        if (crate == null) return;
+        Player p = plugin.getServer().getPlayer(pend.uuid);
+        Location loc = (p != null && p.isOnline()) ? p.getLocation() : pend.lastLoc;
+        if (loc == null || loc.getWorld() == null) {
+            // Sem mundo carregado: espera o jogador entrar (join entrega ou dropa aos pés).
+            pendingKeys.put(pend.uuid, pend);
+            return;
+        }
+        if (p != null && p.isOnline() && putKeyInInventory(p, crate)) {
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.35f);
+            p.sendActionBar(MM.deserialize("<#10fc46>Você recebeu a chave no inventário!"));
+            return;
+        }
+        ItemStack key = plugin.getKeyManager().createKeyItem(crate, 1);
+        if (key == null) return;
+        loc.getWorld().dropItemNaturally(loc, key);
+        if (p != null && p.isOnline()) {
+            p.sendMessage(MM.deserialize("<#fcc850>Inventário cheio — a chave do boss caiu no chão!"));
+            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 0.7f);
+        }
+    }
+
+    private void tryDeliverPendingKey(Player player) {
+        if (player == null) return;
+        PendingBossKey cur = pendingKeys.get(player.getUniqueId());
+        if (cur == null) return;
+        Crate crate = findCrate(cur.crateName);
+        if (crate == null) {
+            cancelPendingKey(player.getUniqueId());
+            return;
+        }
+        if (putKeyInInventory(player, crate)) {
+            if (cur.task != null) cur.task.cancel();
+            pendingKeys.remove(player.getUniqueId());
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.35f);
+            player.sendActionBar(MM.deserialize("<#10fc46>Você recebeu a chave no inventário!"));
+            return;
+        }
+        if (System.currentTimeMillis() >= cur.deadline) {
+            if (cur.task != null) cur.task.cancel();
+            pendingKeys.remove(player.getUniqueId());
+            dropHeldKey(cur);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPendingKeyJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> tryDeliverPendingKey(p), 20L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPendingKeyDrop(PlayerDropItemEvent event) {
+        plugin.getServer().getScheduler().runTask(plugin, () -> tryDeliverPendingKey(event.getPlayer()));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPendingKeyClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (!pendingKeys.containsKey(p.getUniqueId())) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> tryDeliverPendingKey(p));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPendingKeyClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player p)) return;
+        if (!pendingKeys.containsKey(p.getUniqueId())) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> tryDeliverPendingKey(p));
     }
 }
