@@ -2,6 +2,9 @@ package com.psdk.ec;
 
 import com.psdk.PSDK;
 import com.psdk.util.ItemSerializer;
+import com.psdk.util.OfflinePlayerDataUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.sql.Connection;
@@ -43,6 +46,49 @@ public class EnderChestManager {
     /** Libera a trava se for do viewer. */
     public void releaseLock(UUID target, UUID viewer) {
         editLocks.remove(target, viewer);
+    }
+
+    /**
+     * Cópia da ender chest vanilla (27 slots) do dono — online pela API ao vivo,
+     * offline pelo playerdata. Usado pelo /ecsee para realmente ver/tirar os itens.
+     */
+    public ItemStack[] loadVanilla(UUID uuid) {
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.isOnline()) {
+            return cloneContents(online.getEnderChest().getContents());
+        }
+        ItemStack[] off = OfflinePlayerDataUtil.loadEnderChest(uuid);
+        return off != null ? off : new ItemStack[27];
+    }
+
+    /** Esvazia a vanilla do dono (online ou offline) para não ficar uma 2ª cópia. */
+    public void clearVanilla(UUID uuid) {
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.isOnline()) {
+            clearVanillaIfOnline(uuid);
+            return;
+        }
+        try {
+            OfflinePlayerDataUtil.saveEnderChest(uuid, new ItemStack[27]);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[EC] Falha ao limpar EC vanilla offline de " + uuid + ": " + t.getMessage());
+        }
+    }
+
+    /** Só a vanilla ao vivo — seguro chamar a cada save do /ecsee. */
+    public void clearVanillaIfOnline(UUID uuid) {
+        Player online = Bukkit.getPlayer(uuid);
+        if (online == null || !online.isOnline()) return;
+        online.getEnderChest().clear();
+    }
+
+    private static ItemStack[] cloneContents(ItemStack[] src) {
+        if (src == null) return new ItemStack[27];
+        ItemStack[] copy = new ItemStack[src.length];
+        for (int i = 0; i < src.length; i++) {
+            copy[i] = (src[i] != null && !src[i].getType().isAir()) ? src[i].clone() : null;
+        }
+        return copy;
     }
 
     /** Carrega os 54 slots do jogador a partir do banco. */

@@ -1,9 +1,11 @@
 package com.psdk.util;
 
+import com.psdk.PSDK;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -16,16 +18,23 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,11 +44,16 @@ public class PortableShulkerListener implements Listener {
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
     private static final String SHULKER_MSG = "<#FF0000>Você não pode colocar shulkers dentro de shulkers.";
+    private static final String SLOT_MSG = "<#FF0000>Feche a shulker antes de usar esse slot.";
 
-    // Enquanto o menu está aberto, o shulker vive SÓ na memória (fora da mão). Este
-    // registro liga cada jogador ao seu holder para: (1) devolver o item por QUALQUER
-    // saída (close/quit/kick/morte/disable) e (2) impedir abrir dois ao mesmo tempo.
+    // Enquanto o menu está aberto, o shulker vive SÓ na memória. O slot original
+    // fica ocupado por um placeholder travado — sem isso, a tecla 1–9 da hotbar
+    // joga um item no buraco e, com o inventário cheio, a shulker não volta.
     private static final Map<UUID, PortableShulkerHolder> OPEN = new ConcurrentHashMap<>();
+
+    private static NamespacedKey placeholderKey() {
+        return new NamespacedKey(PSDK.getInstance(), "open_shulker_slot");
+    }
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
@@ -53,31 +67,72 @@ public class PortableShulkerListener implements Listener {
         Player player = event.getPlayer();
         event.setCancelled(true);
 
-        // Trava de concorrência (padrão editLocks): um menu por jogador. Sem isso, spam
-        // de clique no mesmo tick abriria vários holders e consumiria mais de um shulker
-        // do stack antes do primeiro devolver.
         if (OPEN.containsKey(player.getUniqueId())) return;
 
         ItemStack opened = item.clone();
         opened.setAmount(1);
+
+        int originalSlot = event.getHand() == EquipmentSlot.OFF_HAND
+                ? 40
+                : player.getInventory().getHeldItemSlot();
+
         removeOneFromHand(player, event.getHand(), item);
 
-        PortableShulkerHolder holder = new PortableShulkerHolder(player.getUniqueId(), opened);
+        PortableShulkerHolder holder = new PortableShulkerHolder(player.getUniqueId(), opened, originalSlot);
         Inventory inventory = Bukkit.createInventory(holder, 27, title(opened));
         holder.inventory = inventory;
         loadContents(opened, inventory);
+
+        ItemStack after = getSlot(player, originalSlot);
+        if (after == null || after.getType().isAir()) {
+            setSlot(player, originalSlot, createPlaceholder());
+            holder.reserved = true;
+        }
+
         OPEN.put(player.getUniqueId(), holder);
         player.openInventory(inventory);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof PortableShulkerHolder)) return;
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!(event.getView().getTopInventory().getHolder() instanceof PortableShulkerHolder holder)) return;
+        if (!holder.owner.equals(player.getUniqueId())) return;
+
+        if (involvesReservedSlot(event, holder)) {
+            event.setCancelled(true);
+            player.sendActionBar(MM.deserialize(SLOT_MSG));
+            return;
+        }
         if (wouldInsertShulker(event, player)) {
             event.setCancelled(true);
             player.sendMessage(MM.deserialize(SHULKER_MSG));
         }
+    }
+
+    /**
+     * A tecla 1–9 (e qualquer clique no slot da shulker aberta) não pode mexer no
+     * placeholder — era assim que o item de dentro ia pro slot e a shulker sumia.
+     */
+    private static boolean involvesReservedSlot(InventoryClickEvent event, PortableShulkerHolder holder) {
+        if (!holder.reserved) return false;
+        int reserved = holder.originalSlot;
+        Player player = (Player) event.getWhoClicked();
+
+        if (event.getClickedInventory() != null
+                && event.getClickedInventory().equals(player.getInventory())
+                && event.getSlot() == reserved) {
+            return true;
+        }
+        if (event.getClick() == ClickType.NUMBER_KEY
+                && reserved >= 0 && reserved <= 8
+                && event.getHotbarButton() == reserved) {
+            return true;
+        }
+        if (event.getClick() == ClickType.SWAP_OFFHAND && reserved == 40) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -93,38 +148,73 @@ public class PortableShulkerListener implements Listener {
         switch (event.getClick()) {
             case NUMBER_KEY -> {
                 if (!clickedTop) return false;
-                return isShulker(player.getInventory().getItem(event.getHotbarButton()));
+                ItemStack hotbar = player.getInventory().getItem(event.getHotbarButton());
+                return isShulker(hotbar) || isPlaceholder(hotbar);
             }
             case SWAP_OFFHAND -> {
                 if (!clickedTop) return false;
-                return isShulker(player.getInventory().getItemInOffHand());
+                ItemStack off = player.getInventory().getItemInOffHand();
+                return isShulker(off) || isPlaceholder(off);
             }
             case DOUBLE_CLICK -> {
-                return isShulker(event.getCursor());
+                return isShulker(event.getCursor()) || isPlaceholder(event.getCursor());
             }
             default -> {
                 if (event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
-                    return !clickedTop && isShulker(event.getCurrentItem());
+                    return !clickedTop && (isShulker(event.getCurrentItem()) || isPlaceholder(event.getCurrentItem()));
                 }
-                return clickedTop && isShulker(event.getCursor());
+                return clickedTop && (isShulker(event.getCursor()) || isPlaceholder(event.getCursor()));
             }
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof PortableShulkerHolder)) return;
-        if (!isShulker(event.getOldCursor())) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!(event.getView().getTopInventory().getHolder() instanceof PortableShulkerHolder holder)) return;
 
+        if (holder.reserved) {
+            Integer rawReserved = rawSlotForPlayerSlot(event.getView().getTopInventory().getSize(), holder.originalSlot);
+            if (rawReserved != null && event.getRawSlots().contains(rawReserved)) {
+                event.setCancelled(true);
+                player.sendActionBar(MM.deserialize(SLOT_MSG));
+                return;
+            }
+        }
+
+        if (!isShulker(event.getOldCursor()) && !isPlaceholder(event.getOldCursor())) return;
         int topSize = event.getView().getTopInventory().getSize();
         for (int raw : event.getRawSlots()) {
             if (raw >= 0 && raw < topSize) {
                 event.setCancelled(true);
-                if (event.getWhoClicked() instanceof Player player) {
-                    player.sendMessage(MM.deserialize(SHULKER_MSG));
-                }
+                player.sendMessage(MM.deserialize(SHULKER_MSG));
                 return;
             }
+        }
+    }
+
+    /** Inventário tipo baú (27): raw 27–53 = slots 9–35, raw 54–62 = hotbar 0–8. */
+    private static Integer rawSlotForPlayerSlot(int topSize, int playerSlot) {
+        if (playerSlot >= 0 && playerSlot <= 8) return topSize + 27 + playerSlot;
+        if (playerSlot >= 9 && playerSlot <= 35) return topSize + (playerSlot - 9);
+        return null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        if (!isPlaceholder(event.getItemDrop().getItemStack())) return;
+        event.setCancelled(true);
+        event.getPlayer().sendActionBar(MM.deserialize(SLOT_MSG));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        PortableShulkerHolder holder = OPEN.get(event.getPlayer().getUniqueId());
+        if (holder == null || !holder.reserved) return;
+        if (holder.originalSlot == 40
+                || holder.originalSlot == event.getPlayer().getInventory().getHeldItemSlot()) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(MM.deserialize(SLOT_MSG));
         }
     }
 
@@ -135,8 +225,6 @@ public class PortableShulkerListener implements Listener {
         returnShulker(player, holder, event.getInventory());
     }
 
-    // Desconexão/queda: o InventoryClose pode não disparar. Devolvemos aqui também;
-    // o flag closed torna a devolução idempotente se os dois caminhos rodarem.
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         flush(event.getPlayer());
@@ -165,19 +253,20 @@ public class PortableShulkerListener implements Listener {
         if (holder == null || holder.closed) return;
         holder.closed = true;
         OPEN.remove(holder.owner, holder);
+        clearPlaceholder(player, holder);
 
         ItemStack updated = holder.item.clone();
         saveContents(updated, holder.inventory);
 
         if (event.getKeepInventory()) {
-            giveOrDrop(player, updated);
+            restoreToSlot(player, holder, updated);
         } else {
             event.getDrops().add(updated);
         }
     }
 
     /**
-     * Devolve o shulker (conteúdo atualizado) ao jogador. Idempotente: o flag
+     * Devolve o shulker (conteúdo atualizado) ao slot original. Idempotente: o flag
      * {@code closed} garante devolução ÚNICA mesmo se dois caminhos (ex.: close + quit)
      * dispararem no mesmo tick.
      */
@@ -187,7 +276,45 @@ public class PortableShulkerListener implements Listener {
         OPEN.remove(holder.owner, holder);
         ItemStack updated = holder.item.clone();
         saveContents(updated, inv);
+        restoreToSlot(player, holder, updated);
+    }
+
+    private static void restoreToSlot(Player player, PortableShulkerHolder holder, ItemStack updated) {
+        if (holder.reserved) {
+            ItemStack inSlot = getSlot(player, holder.originalSlot);
+            if (inSlot == null || inSlot.getType().isAir() || isPlaceholder(inSlot)) {
+                setSlot(player, holder.originalSlot, updated);
+                removeAllPlaceholders(player);
+                return;
+            }
+        }
+        removeAllPlaceholders(player);
         giveOrDrop(player, updated);
+    }
+
+    private static void clearPlaceholder(Player player, PortableShulkerHolder holder) {
+        if (!holder.reserved) return;
+        ItemStack inSlot = getSlot(player, holder.originalSlot);
+        if (isPlaceholder(inSlot)) setSlot(player, holder.originalSlot, null);
+        removeAllPlaceholders(player);
+    }
+
+    private static void removeAllPlaceholders(Player player) {
+        PlayerInventory inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isPlaceholder(inv.getItem(i))) inv.setItem(i, null);
+        }
+        if (isPlaceholder(inv.getItemInOffHand())) inv.setItemInOffHand(null);
+    }
+
+    private static ItemStack getSlot(Player player, int slot) {
+        if (slot == 40) return player.getInventory().getItemInOffHand();
+        return player.getInventory().getItem(slot);
+    }
+
+    private static void setSlot(Player player, int slot, ItemStack item) {
+        if (slot == 40) player.getInventory().setItemInOffHand(item);
+        else player.getInventory().setItem(slot, item);
     }
 
     /** addItem + drop do overflow numa só passada: nada é duplicado entre dar e dropar. */
@@ -207,7 +334,7 @@ public class PortableShulkerListener implements Listener {
             if (p != null) {
                 returnShulker(p, e.getValue(), e.getValue().inventory);
             } else {
-                OPEN.remove(e.getKey(), e.getValue());   // sem jogador online: nada a devolver
+                OPEN.remove(e.getKey(), e.getValue());
             }
         }
     }
@@ -238,6 +365,24 @@ public class PortableShulkerListener implements Listener {
         }
     }
 
+    private static ItemStack createPlaceholder() {
+        ItemStack stack = new ItemStack(Material.PURPLE_STAINED_GLASS_PANE);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.displayName(MM.deserialize("<!italic><#9b59b6>Shulker aberta"));
+            meta.lore(List.of(MM.deserialize("<!italic><#a4a4a4>Feche o menu para recuperá-la.")));
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            meta.getPersistentDataContainer().set(placeholderKey(), PersistentDataType.BOOLEAN, true);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static boolean isPlaceholder(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(placeholderKey(), PersistentDataType.BOOLEAN);
+    }
+
     private static Component title(ItemStack item) {
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
             return item.getItemMeta().displayName();
@@ -252,12 +397,15 @@ public class PortableShulkerListener implements Listener {
     private static final class PortableShulkerHolder implements InventoryHolder {
         private final UUID owner;
         private final ItemStack item;
+        private final int originalSlot;
+        private boolean reserved;
         private Inventory inventory;
-        private boolean closed;   // anti-dupe: devolução única mesmo com 2 caminhos no mesmo tick
+        private boolean closed;
 
-        private PortableShulkerHolder(UUID owner, ItemStack item) {
+        private PortableShulkerHolder(UUID owner, ItemStack item, int originalSlot) {
             this.owner = owner;
             this.item = item;
+            this.originalSlot = originalSlot;
         }
 
         @Override

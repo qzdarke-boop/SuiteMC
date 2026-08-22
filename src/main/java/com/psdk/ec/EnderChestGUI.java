@@ -53,40 +53,43 @@ public class EnderChestGUI implements InventoryHolder {
             }
         }
 
-        // Migração da EC vanilla só quando o DONO abre a própria. Staff nunca
-        // mexe na vanilla do alvo (evita limpar/dupe a EC de outro jogador).
-        if (staffView) return;
-        if (!isVanillaEmpty()) {
+        // Dono e staff: puxa a vanilla (27 slots) do ALVO, online ou offline.
+        // Sem isso o /ecsee via um baú vazio e tirar/colocar não afetava a pessoa.
+        ItemStack[] vanilla = plugin.getEnderChestManager().loadVanilla(ownerId);
+        boolean vanillaHad = hasItems(vanilla);
+        if (vanillaHad) {
             if (!dbHadItems) {
-                for (ItemStack it : viewer.getEnderChest().getContents()) {
+                for (ItemStack it : vanilla) {
                     if (it == null || it.getType().isAir()) continue;
+                    CrateDefaultItems.upgradeEyeLeggings(it);
                     int free = inventory.firstEmpty();
                     if (free >= 0 && free < EnderChestManager.SLOTS) {
-                        inventory.setItem(free, it);
-                    } else {
-                        viewer.getInventory().addItem(it).values()
-                                .forEach(o -> viewer.getWorld().dropItemNaturally(viewer.getLocation(), o));
+                        inventory.setItem(free, it.clone());
                     }
                 }
             } else {
-                plugin.getLogger().warning("[EC] EC vanilla de " + viewer.getName()
+                plugin.getLogger().warning("[EC] EC vanilla de " + ownerName
                         + " continha itens com o banco já populado — cópia descartada (anti-dupe).");
             }
-            viewer.getEnderChest().clear();
+            plugin.getEnderChestManager().clearVanilla(ownerId);
+            if (!dbHadItems) save();
         }
     }
 
-    /** Persiste os 54 slots no banco do DONO. */
+    /** Persiste os 54 slots no banco do DONO e mantém a vanilla vazia. */
     public void save() {
         ItemStack[] contents = new ItemStack[EnderChestManager.SLOTS];
         for (int i = 0; i < EnderChestManager.SLOTS; i++) {
-            contents[i] = inventory.getItem(i);
+            ItemStack it = inventory.getItem(i);
+            contents[i] = (it != null && !it.getType().isAir()) ? it.clone() : null;
         }
         boolean ok = plugin.getEnderChestManager().save(ownerId, contents);
         if (openedBlock != null && openedBlock.getState() instanceof org.bukkit.block.EnderChest enderChestState) {
             enderChestState.close();
         }
-        if (!staffView && !isVanillaEmpty()) viewer.getEnderChest().clear();
+        // Online: esvazia a vanilla ao vivo. Offline já foi limpa no load() — não reescreve
+        // o playerdata a cada clique.
+        plugin.getEnderChestManager().clearVanillaIfOnline(ownerId);
 
         if (ok) {
             Player owner = Bukkit.getPlayer(ownerId);
@@ -96,11 +99,12 @@ public class EnderChestGUI implements InventoryHolder {
         }
     }
 
-    private boolean isVanillaEmpty() {
-        for (ItemStack it : viewer.getEnderChest().getContents()) {
-            if (it != null && !it.getType().isAir()) return false;
+    private static boolean hasItems(ItemStack[] items) {
+        if (items == null) return false;
+        for (ItemStack it : items) {
+            if (it != null && !it.getType().isAir()) return true;
         }
-        return true;
+        return false;
     }
 
     /** Quem está com o GUI aberto. */

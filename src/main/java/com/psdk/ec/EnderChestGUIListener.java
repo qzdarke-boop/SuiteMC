@@ -94,6 +94,22 @@ public class EnderChestGUIListener implements Listener {
         }
     }
 
+    /**
+     * /ecsee e /ec são baús editáveis: staff tira e coloca itens. Força o clique
+     * livre para outro plugin não travar o menu como se fosse só visualização.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void allowEdits(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof EnderChestGUI)) return;
+        event.setCancelled(false);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void allowDrags(InventoryDragEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof EnderChestGUI)) return;
+        event.setCancelled(false);
+    }
+
     /** Salva a cada alteração (coalescido para 1x por tick) — mantém o banco sempre atual. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onClick(InventoryClickEvent event) {

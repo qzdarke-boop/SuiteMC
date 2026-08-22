@@ -1,5 +1,5 @@
 name: PSDK
-version: '1.0.65'
+version: '1.0.68'
 main: com.psdk.PSDK
 api-version: '1.21.11'
 description: Paper Server Development Kit
@@ -143,7 +143,7 @@ commands:
     usage: /ec
     aliases: [endchest, enderchest]
   enderchestsee:
-    description: Ver a ender chest de outro jogador
+    description: Ver, tirar e colocar itens na ender chest de outro jogador (online ou offline)
     usage: /enderchestsee <jogador>
     aliases: [ecsee]
     permission: psdk.enderchestsee

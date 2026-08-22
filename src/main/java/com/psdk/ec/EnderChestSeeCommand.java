@@ -47,7 +47,8 @@ public class EnderChestSeeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        staff.sendMessage(mm.deserialize("<#9b59b6>Abrindo ender chest de <#fcc850>" + target.name + "<#9b59b6>..."));
+        staff.sendMessage(mm.deserialize("<#9b59b6>Abrindo ender chest de <#fcc850>" + target.name
+                + "<#9b59b6> — você pode tirar e colocar itens."));
         EnderChestGUIListener.openOther(plugin, staff, target.uuid, target.name);
         return true;
     }

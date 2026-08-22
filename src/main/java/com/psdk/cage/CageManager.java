@@ -17,7 +17,6 @@ import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.util.BoundingBox;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -213,18 +212,12 @@ public class CageManager {
         try {
             for (int[] pos : shell) {
                 Block b = world.getBlockAt(pos[0], pos[1], pos[2]);
-                // Qualquer bloco cuja colisão NÃO seja um cubo completo 1x1x1 precisa virar
-                // vidro temporariamente quando fizer parte da casca/piso da Jaula. Isso cobre
-                // automaticamente slabs, escadas, trapdoors, cercas, muros, carpetes, neve,
-                // painéis, soul sand, farmland, paths e qualquer outro formato parcial.
-                // O BlockData original é salvo e restaurado integralmente ao destruir a Jaula.
-                BlockData currentData = b.getBlockData();
-                boolean partialCollision = !hasFullBlockCollision(b);
-                if (b.getType().isAir() || b.isPassable() || partialCollision) {
-                    String orig = currentData.getAsString();
-                    temps.add(new Cage.TempBlock(pos[0], pos[1], pos[2], orig));
-                    b.setBlockData(glassData, false); // sem física
-                }
+                // SEMPRE vira vidro: blocos sólidos na casca (pedra, terra, minério…)
+                // não podem ficar no lugar — quebrá-los abria um buraco na Jaula.
+                // O BlockData original é salvo e restaurado ao destruir.
+                String orig = b.getBlockData().getAsString();
+                temps.add(new Cage.TempBlock(pos[0], pos[1], pos[2], orig));
+                b.setBlockData(glassData, false); // sem física
             }
         } catch (Throwable t) {
             // Rollback imediato de tudo que já foi alterado.
@@ -323,27 +316,6 @@ public class CageManager {
 
     private boolean isPassable(Block b) {
         return b.isPassable() || b.getType().isAir();
-    }
-
-    /**
-     * Retorna true somente quando a colisão real do bloco ocupa um cubo completo 1x1x1.
-     * Usar a VoxelShape evita listas manuais de tipos e acompanha automaticamente novos
-     * blocos com hitbox parcial adicionados pelo Minecraft/Paper.
-     */
-    private boolean hasFullBlockCollision(Block b) {
-        try {
-            java.util.Collection<BoundingBox> boxes = b.getCollisionShape().getBoundingBoxes();
-            if (boxes.size() != 1) return false;
-            BoundingBox box = boxes.iterator().next();
-            final double eps = 1.0E-7;
-            return Math.abs(box.getWidthX() - 1.0D) <= eps
-                    && Math.abs(box.getHeight() - 1.0D) <= eps
-                    && Math.abs(box.getWidthZ() - 1.0D) <= eps;
-        } catch (Throwable ignored) {
-            // Fail-safe: se a API de colisão falhar para algum bloco/modificação, tratamos
-            // como parcial para evitar prender o jogador dentro da estrutura.
-            return false;
-        }
     }
 
     // ─────────────────────────────── Índices ──────────────────────────────────
