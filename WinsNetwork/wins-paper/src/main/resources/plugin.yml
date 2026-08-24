@@ -1,0 +1,40 @@
+name: WinsPaper
+version: '${version}'
+main: com.rede.wins.paper.WinsPaper
+api-version: '1.21'
+description: Integracao Paper do sistema global de Wins
+authors: [Rede]
+softdepend: [PlaceholderAPI, LuckPerms, TAB]
+commands:
+  wins:
+    description: Encaminha comandos administrativos de wins para a Proxy
+    usage: /wins <set|add|remove|reset|resetall|list|refresh|broadcast|reload|import>
+  settopwins:
+    description: Cria o holograma TOP WINS na sua posicao
+    permission: wins.settopboard
+  removetopwins:
+    description: Remove o holograma TOP WINS mais proximo
+    permission: wins.settopboard
+  topwins:
+    description: Recarrega hologramas TOP WINS
+    permission: wins.settopboard
+permissions:
+  wins.admin:
+    default: op
+  wins.set:
+    default: op
+  wins.add:
+    default: op
+  wins.remove:
+    default: op
+  wins.reset:
+    default: op
+  wins.reload:
+    default: op
+  wins.broadcast:
+    default: op
+  wins.list:
+    default: true
+  wins.settopboard:
+    default: op
+    description: Permite criar e remover hologramas TOP WINS

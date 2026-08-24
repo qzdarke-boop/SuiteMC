@@ -1,0 +1,64 @@
+# =============================================
+# WinsProxy - Sistema global de Wins
+# =============================================
+# Apos editar, use /wins reload na proxy.
+
+# PLACEHOLDER %wins%  (formato usado pelos servidores Paper)
+placeholder:
+  has-wins: "&e{wins} Wins"
+  no-wins: ""
+
+top:
+  format: "&e#{position} &f{player} &7- &e{wins} wins"
+  empty-format: "&7#{position} --- &8- &70"
+
+broadcast:
+  enabled: true
+  chat: "&a[Wins] &f{player} &aganhou &e+{amount} &awin{s}!"
+  title: "&f{player} &aganhou &e+{amount} &awin{s}!"
+  subtitle: "&eParabens!"
+  title-fade-in: 10
+  title-stay: 70
+  title-fade-out: 20
+
+messages:
+  prefix: "&7[&eWins&7] &r"
+  no-permission: "&cVoce nao tem permissao para isso."
+  invalid-amount: "&cQuantidade invalida. Use um numero."
+  player-not-found: "&cJogador &f{player} &cnao encontrado."
+  set-success: "&aWins de &f{player} &adefinidos para &e{amount}&a."
+  add-success: "&aAdicionado &e+{amount} &awins para &f{player}&a. Total: &e{total}"
+  remove-success: "&aRemovido &e-{amount} &awins de &f{player}&a. Total: &e{total}"
+  reset-success: "&aWins de &f{player} &aresetados para 0."
+  reset-all-success: "&aTODAS as wins da rede foram resetadas. Cache, placeholders e hologramas atualizados."
+  refresh-success: "&aLista, placeholders e hologramas sincronizados em todos os servidores."
+  reload-success: "&aConfiguracao recarregada com sucesso!"
+  import-success: "&aImportados &e{amount} &ajogadores do Wins System legado."
+  import-empty: "&cNenhum arquivo de migracao encontrado. Coloque data.yml ou wins.db em plugins/winsproxy/import/"
+  usage: |
+    &eUso:
+    &7/wins set <player> <amount> &8- Definir wins
+    &7/wins add <player> <amount> &8- Adicionar wins
+    &7/wins remove <player> <amount> &8- Remover wins
+    &7/wins reset <player> &8- Resetar wins de um jogador
+    &7/wins resetall &8- Resetar TODAS as wins da rede
+    &7/wins list &8- Ver lista atualizada de wins
+    &7/wins refresh &8- Forcar sincronizacao em todos os servidores
+    &7/wins broadcast <on|off> &8- Ativar/desativar anuncios
+    &7/wins import &8- Importar data.yml/wins.db legado
+    &7/wins reload &8- Recarregar config
+
+storage:
+  auto-save-interval: 300
+
+# Redis — mesmo padrao do AdvancedQueue da rede.
+# Canal proprio para nao misturar com a fila.
+redis:
+  enabled: true
+  host: "127.0.0.1"
+  port: 6379
+  username: "default"
+  password: ""
+  database: 0
+  ssl: false
+  channel: "wins:network"

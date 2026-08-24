@@ -1,0 +1,47 @@
+# =============================================
+# WinsPaper - Integracao com a Proxy
+# =============================================
+# A logica administrativa mora na Proxy. Este plugin
+# so exibe, sincroniza e desenha o TOP WINS.
+
+server-id: "paper"
+
+placeholder:
+  has-wins: "&e{wins} Wins"
+  no-wins: ""
+
+top:
+  format: "&e#{position} &f{player} &7- &e{wins} wins"
+  empty-format: "&7#{position} --- &8- &70"
+
+broadcast:
+  enabled: true
+  chat: "&a[Wins] &f{player} &aganhou &e+{amount} &awin{s}!"
+  title: "&f{player} &aganhou &e+{amount} &awin{s}!"
+  subtitle: "&eParabens!"
+  title-fade-in: 10
+  title-stay: 70
+  title-fade-out: 20
+
+messages:
+  prefix: "&7[&eWins&7] &r"
+  no-permission: "&cVoce nao tem permissao para isso."
+  forwarded: "&7Comando enviado para a Proxy..."
+  refresh-success: "&aSincronizacao pedida. Lista e hologramas serao atualizados."
+  proxy-offline: "&cNao foi possivel falar com a Proxy. Verifique Redis/plugin messaging."
+
+# Redis — use os mesmos dados da Proxy / AdvancedQueue.
+redis:
+  enabled: true
+  host: "127.0.0.1"
+  port: 6379
+  username: "default"
+  password: ""
+  database: 0
+  ssl: false
+  channel: "wins:network"
+
+# Migracao automatica do WinsSystem antigo (pasta plugins/WinsSystem).
+migration:
+  auto: true
+  completed: false
