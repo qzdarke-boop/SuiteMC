@@ -56,6 +56,7 @@ public enum VipKit {
     PREMIUM_30D("Kit Premium 30D", "premium_30d",
             TimeUnit.DAYS.toMillis(30),
             slots(
+                    pkt(12, ClanColorKeyManager.PacketType.ANIMADA),
                     premArmor(13, Material.DIAMOND_HELMET, 4),
                     premTool(14, Material.DIAMOND_PICKAXE, Map.of(
                             Enchantment.EFFICIENCY, 4, Enchantment.UNBREAKING, 3)),
@@ -68,7 +69,8 @@ public enum VipKit {
                     premTool(32, Material.DIAMOND_SWORD, Map.of(
                             Enchantment.SHARPNESS, 3, Enchantment.UNBREAKING, 3)),
                     premExtra(39, Material.GOLDEN_APPLE, 8),
-                    premArmor(40, Material.DIAMOND_BOOTS, 4)
+                    premArmor(40, Material.DIAMOND_BOOTS, 4),
+                    pkt(41, ClanColorKeyManager.PacketType.QUALQUER)
             )),
 
     ELITE_1D("Kit Elite 1D", "elite_1d",
@@ -113,6 +115,7 @@ public enum VipKit {
     ELITE_30D("Kit Elite 30D", "elite_30d",
             TimeUnit.DAYS.toMillis(30),
             slots(
+                    pkt(12, ClanColorKeyManager.PacketType.ANIMADA),
                     eliteArmor(13, Material.NETHERITE_HELMET, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 3)),
                     eliteTool(14, Material.DIAMOND_PICKAXE, Map.of(
@@ -127,65 +130,70 @@ public enum VipKit {
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 3)),
                     eliteTool(32, Material.DIAMOND_SWORD, Map.of(
                             Enchantment.SHARPNESS, 4, Enchantment.UNBREAKING, 3)),
-                    eliteExtra(41, Material.GOLDEN_APPLE, 16),
+                    pkt(39, ClanColorKeyManager.PacketType.QUALQUER),
                     eliteArmor(40, Material.NETHERITE_BOOTS, Map.of(
-                            Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 3))
+                            Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 3)),
+                    eliteExtra(41, Material.GOLDEN_APPLE, 16)
             )),
 
     ETERNAL_1D("Kit Eternal 1D", "eternal_1d",
             TimeUnit.DAYS.toMillis(1),
             slots(
-                    eternArmor(13, Material.DIAMOND_HELMET, 2),
-                    eternTool(14, Material.NETHERITE_PICKAXE, Map.of()),
-                    eternExtra(21, Material.SHIELD, 1, Map.of(Enchantment.UNBREAKING, 3)),
-                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 2),
-                    eternTool(23, Material.NETHERITE_AXE, Map.of(Enchantment.EFFICIENCY, 2)),
+                    eternArmor(13, Material.DIAMOND_HELMET, 2, 2),
+                    eternTool(14, Material.NETHERITE_PICKAXE, Map.of(Enchantment.UNBREAKING, 2)),
+                    eternExtra(21, Material.SHIELD, 1, Map.of(Enchantment.UNBREAKING, 2)),
+                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 2, 2),
+                    eternTool(23, Material.NETHERITE_AXE, Map.of(
+                            Enchantment.EFFICIENCY, 2, Enchantment.UNBREAKING, 2)),
                     eternExtra(24, Material.TOTEM_OF_UNDYING, 1),
                     eternExtra(30, Material.GOLDEN_APPLE, 5),
-                    eternArmor(31, Material.NETHERITE_LEGGINGS, 2),
-                    eternTool(32, Material.NETHERITE_SWORD, Map.of(Enchantment.SHARPNESS, 2)),
+                    eternArmor(31, Material.NETHERITE_LEGGINGS, 2, 2),
+                    eternTool(32, Material.NETHERITE_SWORD, Map.of(
+                            Enchantment.SHARPNESS, 2, Enchantment.UNBREAKING, 2)),
                     eternExtra(39, Material.GOLDEN_APPLE, 1),
-                    eternArmor(40, Material.DIAMOND_BOOTS, 2)
+                    eternArmor(40, Material.DIAMOND_BOOTS, 2, 2)
             )),
 
     ETERNAL_7D("Kit Eternal 7D", "eternal_7d",
             TimeUnit.DAYS.toMillis(7),
             slots(
-                    pkt(12, ClanColorKeyManager.PacketType.QUALQUER),
-                    eternArmor(13, Material.NETHERITE_HELMET, 2),
-                    eternTool(14, Material.NETHERITE_PICKAXE, Map.of(Enchantment.EFFICIENCY, 3)),
+                    pkt(12, ClanColorKeyManager.PacketType.QUALQUER, 2),
+                    eternArmor(13, Material.NETHERITE_HELMET, 3, 3),
+                    eternTool(14, Material.NETHERITE_PICKAXE, Map.of(
+                            Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 3)),
                     eternExtra(21, Material.SHIELD, 1, Map.of(Enchantment.UNBREAKING, 3)),
-                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 2),
-                    eternTool(23, Material.NETHERITE_AXE, Map.of(Enchantment.EFFICIENCY, 3)),
+                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 3, 3),
+                    eternTool(23, Material.NETHERITE_AXE, Map.of(
+                            Enchantment.EFFICIENCY, 3, Enchantment.SHARPNESS, 4, Enchantment.UNBREAKING, 3)),
                     eternExtra(24, Material.TOTEM_OF_UNDYING, 1),
                     eternExtra(30, Material.GOLDEN_APPLE, 10),
-                    eternArmor(31, Material.NETHERITE_LEGGINGS, 2),
+                    eternArmor(31, Material.NETHERITE_LEGGINGS, 3, 3),
                     eternTool(32, Material.NETHERITE_SWORD, Map.of(
-                            Enchantment.SHARPNESS, 3, Enchantment.FIRE_ASPECT, 2)),
+                            Enchantment.SHARPNESS, 4, Enchantment.FIRE_ASPECT, 2, Enchantment.UNBREAKING, 3)),
                     eternExtra(39, Material.ENCHANTED_GOLDEN_APPLE, 5),
-                    eternArmor(40, Material.NETHERITE_BOOTS, 2),
-                    pkt(41, ClanColorKeyManager.PacketType.ANIMADA)
+                    eternArmor(40, Material.NETHERITE_BOOTS, 3, 3),
+                    pkt(41, ClanColorKeyManager.PacketType.ANIMADA, 2)
             )),
 
     ETERNAL_30D("Kit Eternal 30D", "eternal_30d",
             TimeUnit.DAYS.toMillis(30),
             slots(
-                    pkt(12, ClanColorKeyManager.PacketType.QUALQUER),
-                    eternArmor(13, Material.NETHERITE_HELMET, 3),
+                    pkt(12, ClanColorKeyManager.PacketType.QUALQUER, 2),
+                    eternArmor(13, Material.NETHERITE_HELMET, 4, 4),
                     eternTool(14, Material.NETHERITE_PICKAXE, Map.of(
-                            Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 3)),
-                    eternExtra(21, Material.SHIELD, 1),
-                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 3),
+                            Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 4)),
+                    eternExtra(21, Material.SHIELD, 1, Map.of(Enchantment.UNBREAKING, 4)),
+                    eternArmor(22, Material.NETHERITE_CHESTPLATE, 4, 4),
                     eternTool(23, Material.NETHERITE_AXE, Map.of(
-                            Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 3)),
+                            Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 4)),
                     eternExtra(24, Material.GOLDEN_APPLE, 1),
                     eternExtra(30, Material.GOLDEN_APPLE, 24),
-                    eternArmor(31, Material.NETHERITE_LEGGINGS, 3),
+                    eternArmor(31, Material.NETHERITE_LEGGINGS, 4, 4),
                     eternTool(32, Material.NETHERITE_SWORD, Map.of(
-                            Enchantment.SHARPNESS, 4, Enchantment.FIRE_ASPECT, 2, Enchantment.UNBREAKING, 3)),
+                            Enchantment.SHARPNESS, 4, Enchantment.FIRE_ASPECT, 2, Enchantment.UNBREAKING, 4)),
                     eternExtra(39, Material.ENCHANTED_GOLDEN_APPLE, 2),
-                    eternArmor(40, Material.NETHERITE_BOOTS, 3),
-                    pkt(41, ClanColorKeyManager.PacketType.ANIMADA)
+                    eternArmor(40, Material.NETHERITE_BOOTS, 4, 4),
+                    pkt(41, ClanColorKeyManager.PacketType.ANIMADA, 2)
             )),
 
     SUITE_1D("Kit Suite 1D", "suite_1d",
@@ -259,7 +267,7 @@ public enum VipKit {
                     pkt(12, ClanColorKeyManager.PacketType.QUALQUER, 2),
                     suiteArmor(13, Material.NETHERITE_HELMET, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1),
-                            TrimPattern.SILENCE, TrimMaterial.AMETHYST),
+                            TrimPattern.SILENCE, TrimMaterial.REDSTONE),
                     suiteMinerTool(14, Material.NETHERITE_PICKAXE, Map.of(
                             Enchantment.EFFICIENCY, 4, Enchantment.UNBREAKING, 3, Enchantment.MENDING, 1)),
                     splash(15, PotionType.STRENGTH),
@@ -267,7 +275,7 @@ public enum VipKit {
                     suiteExtra(21, Material.SHIELD, 1),
                     suiteArmor(22, Material.NETHERITE_CHESTPLATE, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1),
-                            TrimPattern.SILENCE, TrimMaterial.AMETHYST),
+                            TrimPattern.SILENCE, TrimMaterial.REDSTONE),
                     suiteTool(23, Material.NETHERITE_AXE, Map.of(
                             Enchantment.EFFICIENCY, 4, Enchantment.UNBREAKING, 3, Enchantment.MENDING, 1)),
                     splash(24, PotionType.STRENGTH),
@@ -275,7 +283,7 @@ public enum VipKit {
                     suiteExtra(30, Material.ENCHANTED_GOLDEN_APPLE, 32),
                     suiteArmor(31, Material.NETHERITE_LEGGINGS, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1),
-                            TrimPattern.SILENCE, TrimMaterial.AMETHYST),
+                            TrimPattern.SILENCE, TrimMaterial.REDSTONE),
                     suiteTool(32, Material.NETHERITE_SWORD, Map.of(
                             Enchantment.SHARPNESS, 5, Enchantment.FIRE_ASPECT, 2,
                             Enchantment.UNBREAKING, 3, Enchantment.MENDING, 1)),
@@ -284,10 +292,13 @@ public enum VipKit {
                     suiteExtra(39, Material.GOLDEN_CARROT, 64),
                     suiteArmor(40, Material.NETHERITE_BOOTS, Map.of(
                             Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1),
-                            TrimPattern.SILENCE, TrimMaterial.AMETHYST),
+                            TrimPattern.SILENCE, TrimMaterial.REDSTONE),
                     pkt(41, ClanColorKeyManager.PacketType.ANIMADA, 2),
                     splash(42, PotionType.STRENGTH)
             ));
+
+    /** Suba este número quando os itens no Java mudarem, para regravar o vip-kits.yml do servidor. */
+    private static final int ITEMS_REVISION = 3;
 
     private String displayName;
     private final String configKey;
@@ -320,7 +331,8 @@ public enum VipKit {
         this.cooldownMs = config.getLong(path + ".COOLDOWN_MS", this.cooldownMs);
         this.displayName = config.getString(path + ".DISPLAY_NAME", this.displayName);
 
-        if (!config.contains(path + ".ITEMS")) {
+        int storedRev = config.getInt(path + ".ITEMS_REVISION", 0);
+        if (!config.contains(path + ".ITEMS") || storedRev < ITEMS_REVISION) {
             ClanColorKeyManager keyManager = new ClanColorKeyManager(plugin);
             Map<Integer, ItemStack> result = new LinkedHashMap<>();
             for (var entry : slots.entrySet()) {
@@ -328,10 +340,12 @@ public enum VipKit {
             }
             applySwordSharpnessToAxeAndShield(result);
 
+            config.set(path + ".ITEMS", null);
             config.createSection(path + ".ITEMS");
             for (Map.Entry<Integer, ItemStack> entry : result.entrySet()) {
                 config.set(path + ".ITEMS." + entry.getKey(), entry.getValue());
             }
+            config.set(path + ".ITEMS_REVISION", ITEMS_REVISION);
             save = true;
             cachedItems = result;
         } else {
@@ -372,7 +386,15 @@ public enum VipKit {
             if (!isAxe && !isShield) continue;
             ItemMeta meta = it.getItemMeta();
             if (meta == null) continue;
-            meta.addEnchant(Enchantment.SHARPNESS, swordSharp, true);
+            if (isAxe) {
+                meta.addEnchant(Enchantment.SHARPNESS, swordSharp, true);
+            } else {
+                int existingSharp = it.getEnchantmentLevel(Enchantment.SHARPNESS);
+                int unbreaking = existingSharp > 0 ? existingSharp : swordSharp;
+                meta.removeEnchant(Enchantment.SHARPNESS);
+                int currentUb = it.getEnchantmentLevel(Enchantment.UNBREAKING);
+                meta.addEnchant(Enchantment.UNBREAKING, Math.max(currentUb, unbreaking), true);
+            }
             it.setItemMeta(meta);
         }
     }
@@ -491,8 +513,9 @@ public enum VipKit {
         return item(slot, named(mat, amount, VipKitStyles.ELITE_EXTRA, enchants));
     }
 
-    private static SlotEntry eternArmor(int slot, Material mat, int protection) {
-        return item(slot, named(mat, 1, VipKitStyles.ETERNAL_ARMOR, Map.of(Enchantment.PROTECTION, protection)));
+    private static SlotEntry eternArmor(int slot, Material mat, int protection, int unbreaking) {
+        return item(slot, named(mat, 1, VipKitStyles.ETERNAL_ARMOR, Map.of(
+                Enchantment.PROTECTION, protection, Enchantment.UNBREAKING, unbreaking)));
     }
 
     private static SlotEntry eternTool(int slot, Material mat, Map<Enchantment, Integer> enchants) {

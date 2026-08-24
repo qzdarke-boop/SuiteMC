@@ -8,10 +8,8 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -162,24 +160,16 @@ public class CrateDefaultItems {
         }
 
         if (isArmor) {
-            // "Escrito p5": escondemos os encantamentos reais e listamos na lore com
-            // "Proteção V", mesmo o efeito sendo de P4.
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             meta.lore(buildEyeArmorLore(enchants));
-            // "Um pouco mais resistente" que um P4 comum: +1 de tenacidade por peça
-            // (oculto pelo HIDE_ATTRIBUTES, mas funcional).
-            meta.addAttributeModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(
-                    new NamespacedKey(PSDK.getInstance(), "eye_p5_toughness"),
-                    1.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ARMOR));
         }
 
         item.setItemMeta(meta);
 
-        // Encantamentos reais (depois do meta, sem exclusão vanilla).
+        // Encantamentos reais (depois do meta). Protection V de verdade —
+        // addUnsafeEnchantment aceita P5 e Blast Protection juntos na calça.
         for (Map.Entry<Enchantment, Integer> e : enchants.entrySet()) {
-            int level = e.getValue();
-            if (isArmor && e.getKey() == Enchantment.PROTECTION) level = 4;   // efeito de P4
-            item.addUnsafeEnchantment(e.getKey(), level);
+            item.addUnsafeEnchantment(e.getKey(), e.getValue());
         }
 
         if (!fromNexo) {
@@ -237,7 +227,7 @@ public class CrateDefaultItems {
         return mm.deserialize("<!italic><#a4a4a4>" + name + lvl);
     }
 
-    /** Lore da armadura Eye: mostra "Proteção V" (p5) mesmo o efeito real sendo P4. */
+    /** Lore da armadura Eye: Proteção V igual ao encantamento real. */
     private static List<Component> buildEyeArmorLore(Map<Enchantment, Integer> display) {
         List<Component> lore = new ArrayList<>();
         lore.add(enchLine(Enchantment.PROTECTION, display.getOrDefault(Enchantment.PROTECTION, 5)));
@@ -271,13 +261,57 @@ public class CrateDefaultItems {
         return item.getType().name().endsWith("_LEGGINGS") && name.contains("eye");
     }
 
+    /** Qualquer peça da armadura Eye (capacete/peitoral/calça/bota). */
+    public static boolean looksLikeEyeArmor(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        String type = item.getType().name();
+        if (!type.endsWith("_HELMET") && !type.endsWith("_CHESTPLATE")
+                && !type.endsWith("_LEGGINGS") && !type.endsWith("_BOOTS")) {
+            return false;
+        }
+        String name = plainName(item).toLowerCase(java.util.Locale.ROOT);
+        return name.contains("eye")
+                || name.contains("capacete eye")
+                || name.contains("peitoral eye")
+                || name.contains("calça eye") || name.contains("calca eye")
+                || name.contains("bota eye");
+    }
+
     /**
-     * Garante Proteção contra Explosões V na Calça Eye já existente (caixa no banco,
-     * inventário, EC). Sem isso o item salvo no SQLite nunca recebia o encantamento.
+     * Garante Proteção V real na armadura Eye já existente (caixa no banco,
+     * inventário, EC). Peças antigas tinham lore de P5 com encantamento P4.
      */
+    public static boolean upgradeEyeArmor(ItemStack item) {
+        if (!looksLikeEyeArmor(item)) return false;
+        boolean changed = applyProtectionV(item);
+        if (looksLikeEyeLeggings(item)) changed |= applyBlastProtectionV(item);
+        return changed;
+    }
+
+    /** Compat: mesma rotina da armadura Eye. */
     public static boolean upgradeEyeLeggings(ItemStack item) {
-        if (!looksLikeEyeLeggings(item)) return false;
-        return applyBlastProtectionV(item);
+        return upgradeEyeArmor(item);
+    }
+
+    /** Aplica Proteção V de verdade + lore, mesmo se o nome não bater. */
+    public static boolean applyProtectionV(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        boolean needsEnchant = item.getEnchantmentLevel(Enchantment.PROTECTION) < 5;
+        boolean needsLore = !hasProtectionLoreV(item);
+        ItemMeta probe = item.getItemMeta();
+        boolean needsToughnessGone = hasEyeP5Toughness(probe);
+        if (!needsEnchant && !needsLore && !needsToughnessGone) return false;
+
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
+        List<Component> lore = meta.lore();
+        if (lore == null) lore = new ArrayList<>();
+        meta.lore(upsertProtectionLore(lore));
+        stripEyeP5Toughness(meta);
+        item.setItemMeta(meta);
+        item.addUnsafeEnchantment(Enchantment.PROTECTION, 5);
+        return true;
     }
 
     /** Aplica BP V + lore mesmo se o nome não bater (slot 2 da caixa eye). */
@@ -304,7 +338,7 @@ public class CrateDefaultItems {
         ItemStack[] armor = player.getInventory().getArmorContents();
         boolean armorChanged = false;
         for (int i = 0; i < armor.length; i++) {
-            if (upgradeEyeLeggings(armor[i])) armorChanged = true;
+            if (upgradeEyeArmor(armor[i])) armorChanged = true;
         }
         if (armorChanged) player.getInventory().setArmorContents(armor);
         upgradeInventory(player.getEnderChest());
@@ -315,9 +349,67 @@ public class CrateDefaultItems {
         ItemStack[] contents = inv.getContents();
         boolean changed = false;
         for (int i = 0; i < contents.length; i++) {
-            if (upgradeEyeLeggings(contents[i])) changed = true;
+            if (upgradeEyeArmor(contents[i])) changed = true;
         }
         if (changed) inv.setContents(contents);
+    }
+
+    private static boolean hasProtectionLoreV(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || meta.lore() == null) return false;
+        for (Component line : meta.lore()) {
+            String t = plain(line).toLowerCase(java.util.Locale.ROOT);
+            if (isProtectionLore(t) && (t.contains(" v") || t.endsWith("v") || t.contains(" 5"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isProtectionLore(String t) {
+        if (isBlastProtLore(t)) return false;
+        return t.contains("proteção") || t.contains("protecao") || t.contains("protection");
+    }
+
+    private static List<Component> upsertProtectionLore(List<Component> lore) {
+        List<Component> out = new ArrayList<>(lore);
+        Component line = enchLine(Enchantment.PROTECTION, 5);
+        int found = -1;
+        for (int i = 0; i < out.size(); i++) {
+            if (isProtectionLore(plain(out.get(i)).toLowerCase(java.util.Locale.ROOT))) {
+                found = i;
+                break;
+            }
+        }
+        if (found >= 0) {
+            out.set(found, line);
+            return out;
+        }
+        out.add(0, line);
+        return out;
+    }
+
+    private static boolean hasEyeP5Toughness(ItemMeta meta) {
+        if (meta == null) return false;
+        var mods = meta.getAttributeModifiers(Attribute.ARMOR_TOUGHNESS);
+        if (mods == null || mods.isEmpty()) return false;
+        for (var m : mods) {
+            NamespacedKey k = m.getKey();
+            if (k != null && "eye_p5_toughness".equals(k.getKey())) return true;
+        }
+        return false;
+    }
+
+    private static void stripEyeP5Toughness(ItemMeta meta) {
+        if (meta == null) return;
+        var mods = meta.getAttributeModifiers(Attribute.ARMOR_TOUGHNESS);
+        if (mods == null || mods.isEmpty()) return;
+        for (var m : new ArrayList<>(mods)) {
+            NamespacedKey k = m.getKey();
+            if (k != null && "eye_p5_toughness".equals(k.getKey())) {
+                meta.removeAttributeModifier(Attribute.ARMOR_TOUGHNESS, m);
+            }
+        }
     }
 
     private static boolean hasBlastProtLoreV(ItemStack item) {

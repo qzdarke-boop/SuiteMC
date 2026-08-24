@@ -26,7 +26,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -305,22 +307,71 @@ public class CageListener implements Listener {
     // ───────────────────── Fronteira: teleporte e movimento ────────────────────
 
     /**
-     * Pérola no vidro da Jaula: de DENTRO o hit é permitido (o teleporte é
-     * preso no interior). De FORA, cancela, devolve a pérola e avisa.
+     * Preso na Jaula: não lança pérola. LOWEST + {@code setShouldConsume(false)}
+     * para não gastar o item nem iniciar o cooldown de 6s. Quando a Jaula cai
+     * (5 quebras ou 3 min), {@link CageManager#isPlayerInsideActiveCage} fica
+     * falso na hora e a pérola volta a funcionar.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPearlThrowWhileCaged(PlayerLaunchProjectileEvent event) {
+        if (!(event.getProjectile() instanceof org.bukkit.entity.EnderPearl)) return;
+        Player player = event.getPlayer();
+        if (!mgr().isPlayerInsideActiveCage(player)) return;
+        event.setShouldConsume(false);
+        event.setCancelled(true);
+        warnCagedPearl(player);
+    }
+
+    /**
+     * Rede de segurança se o lançamento passar do evento Paper. Não reembolsa
+     * aqui para não duplicar com {@link #onPearlThrowWhileCaged}.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPearlLaunchWhileCaged(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
+        if (!(pearl.getShooter() instanceof Player player)) return;
+        if (!mgr().isPlayerInsideActiveCage(player)) return;
+        event.setCancelled(true);
+        pearl.remove();
+        warnCagedPearl(player);
+    }
+
+    /** Arremesso válido (não preso): marca a pérola consumida para reembolso se anular depois. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPearlLaunched(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl)) return;
+        if (!(event.getEntity().getShooter() instanceof Player player)) return;
+        if (mgr().isPlayerInsideActiveCage(player)) return;
+        mgr().notePearlLaunched(player);
+    }
+
+    /**
+     * Pérola no chão: preso → cancela, devolve (foi lançada antes de prender).
+     * De fora no vidro da Jaula → cancela, devolve e avisa.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPearlHitCage(ProjectileHitEvent event) {
         if (!(event.getEntity() instanceof org.bukkit.entity.EnderPearl pearl)) return;
         if (!(pearl.getShooter() instanceof Player player)) return;
+
+        if (mgr().isPlayerInsideActiveCage(player)) {
+            event.setCancelled(true);
+            pearl.remove();
+            mgr().refundOneLaunchedPearl(player);
+            warnCagedPearl(player);
+            return;
+        }
+
         Block hit = event.getHitBlock();
         if (hit == null) return;
         Cage cage = mgr().getCageByBlock(hit);
         if (cage == null || !cage.isActive()) return;
-        if (mgr().getCageAt(player.getLocation()) == cage) return; // de dentro: ok
 
         event.setCancelled(true);
         pearl.remove();
-        refundPearlOnce(player);
+        if (!mgr().refundOneLaunchedPearl(player)) {
+            refundPearlOnce(player);
+        }
         warnOutsidePearl(player);
     }
 
@@ -329,20 +380,24 @@ public class CageListener implements Listener {
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null) return;
-        if (!mgr().wouldCrossCageBoundary(from, to)) return;
 
         Player p = event.getPlayer();
         boolean pearl = event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL;
-        Cage fromCage = mgr().getCageAt(from);
 
-        // Pérola de dentro: não escapa — pousa colada no vidro, ainda no interior.
-        if (pearl && fromCage != null) {
-            event.setTo(fromCage.clampToInterior(to));
+        // Preso: pérola nunca teleporta. Se foi lançada ANTES de prender, devolve.
+        if (pearl && mgr().isPlayerInsideActiveCage(p)) {
+            event.setCancelled(true);
+            mgr().cancelInFlightPearls(p);
+            // Se a entidade já tinha sumido, ainda devolve o arremesso pendente.
+            mgr().refundOneLaunchedPearl(p);
+            warnCagedPearl(p);
             return;
         }
 
+        if (!mgr().wouldCrossCageBoundary(from, to)) return;
+
         event.setCancelled(true);
-        if (pearl) refundPearlOnce(p);
+        if (pearl && !mgr().refundOneLaunchedPearl(p)) refundPearlOnce(p);
         long now = System.currentTimeMillis();
         Long last = tpMsgCooldown.get(p.getUniqueId());
         if (last == null || now - last > TP_MSG_COOLDOWN_MS) {
@@ -351,6 +406,15 @@ public class CageListener implements Listener {
                     ? "<#e22c27>Você não pode usar Ender Pearl contra a Jaula por fora!"
                     : "<#e22c27>Você não pode atravessar a Jaula!"));
         }
+    }
+
+    private void warnCagedPearl(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = tpMsgCooldown.get(player.getUniqueId());
+        if (last != null && now - last <= TP_MSG_COOLDOWN_MS) return;
+        tpMsgCooldown.put(player.getUniqueId(), now);
+        player.sendActionBar(mm.deserialize(
+                "<#e22c27>Você não pode usar Ender Pearl dentro da Jaula!"));
     }
 
     private final java.util.Set<UUID> pearlRefunded = java.util.concurrent.ConcurrentHashMap.newKeySet();

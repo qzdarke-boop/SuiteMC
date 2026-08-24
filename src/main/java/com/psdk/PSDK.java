@@ -294,7 +294,7 @@ public final class PSDK extends JavaPlugin {
         if (launchResetListener != null) launchResetListener.logArmedStatus();
 
         getLogger().info("PSDK v" + getDescription().getVersion()
-                + " iniciado (jaula, boss, TNT 800, Eye BP V, chave TOP 1 do boss).");
+                + " iniciado (jaula, boss, TNT 800, Eye P5, chave TOP 1 do boss).");
     }
 
     @Override

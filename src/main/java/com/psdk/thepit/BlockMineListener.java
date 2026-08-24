@@ -35,10 +35,12 @@ public class BlockMineListener implements Listener {
         MINEABLE.put(Material.DEEPSLATE_LAPIS_ORE,   new MineableBlock(12,  "<#5555ff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
         MINEABLE.put(Material.COAL_ORE,              new MineableBlock(8,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
         MINEABLE.put(Material.DEEPSLATE_COAL_ORE,    new MineableBlock(8,   "<#404040>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.REDSTONE_ORE,          new MineableBlock(10,  "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
-        MINEABLE.put(Material.DEEPSLATE_REDSTONE_ORE,new MineableBlock(10,  "<#ff0000>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
         MINEABLE.put(Material.NETHER_QUARTZ_ORE,     new MineableBlock(20,  "<#ffffff>", Sound.BLOCK_AMETHYST_BLOCK_BREAK));
         MINEABLE.put(Material.ANCIENT_DEBRIS,        new MineableBlock(100, "<#ff55ff>", Sound.BLOCK_ANVIL_LAND));
+    }
+
+    public static boolean isRedstoneOre(Material type) {
+        return type == Material.REDSTONE_ORE || type == Material.DEEPSLATE_REDSTONE_ORE;
     }
 
     private final PSDK plugin;

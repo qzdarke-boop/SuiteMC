@@ -3,6 +3,7 @@ package com.psdk.shop;
 import com.psdk.PSDK;
 import com.psdk.region.RegionFlag;
 import com.psdk.thepit.ArenaManager;
+import com.psdk.thepit.BlockMineListener;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -55,7 +56,7 @@ public class SafeTntListener implements Listener {
 
     private static final String PDC_KEY = "safe_tnt";
     private static final int FUSE_TICKS = 45;            // ~2.25s -> um pouquinho mais de tempo pra explodir
-    // Cooldown (4s) centralizado em AbilityCooldownManager.Ability.SAFE_TNT.
+    // Cooldown (5s) centralizado em AbilityCooldownManager.Ability.SAFE_TNT.
 
     private final PSDK plugin;
     private final NamespacedKey key;
@@ -406,6 +407,7 @@ public class SafeTntListener implements Listener {
         // Mantém na lista (vai destruir) tudo, menos blocos estruturais da arena.
         event.blockList().removeIf(b ->
                 arena.isInsideArena(b.getLocation())
-                        && !arena.isPlayerPlaced(b.getX(), b.getY(), b.getZ()));
+                        && (BlockMineListener.isRedstoneOre(b.getType())
+                                || !arena.isPlayerPlaced(b.getX(), b.getY(), b.getZ())));
     }
 }

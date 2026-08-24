@@ -3,6 +3,7 @@ package com.psdk.thepit;
 import com.psdk.PSDK;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -43,6 +44,12 @@ public class ArenaProtectionListener implements Listener {
         Location loc = block.getLocation();
         ArenaManager arena = plugin.getArenaManager();
         if (!arena.isInsideArena(loc)) return;
+
+        if (BlockMineListener.isRedstoneOre(block.getType())) {
+            event.setCancelled(true);
+            player.sendActionBar(mm.deserialize("<#e22c27>Você só pode quebrar os minérios da arena!"));
+            return;
+        }
 
         // Minérios liberados (BlockMineListener paga os coins em HIGH).
         if (BlockMineListener.MINEABLE.containsKey(block.getType())) return;

@@ -39,6 +39,8 @@ public class TntListener implements Listener {
         event.blockList().removeIf(block -> {
             if (!arenaManager.isInsideArena(block.getX(), block.getY(), block.getZ())) return false;
 
+            if (BlockMineListener.isRedstoneOre(block.getType())) return true;
+
             // Player-placed ore block — give coins and clear silently
             if (placer != null) {
                 BlockMineListener.MineableBlock data = BlockMineListener.MINEABLE.get(block.getType());

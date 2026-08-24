@@ -47,7 +47,7 @@ public class EnderChestGUI implements InventoryHolder {
         boolean dbHadItems = false;
         for (int i = 0; i < EnderChestManager.SLOTS; i++) {
             if (db[i] != null) {
-                CrateDefaultItems.upgradeEyeLeggings(db[i]);
+                CrateDefaultItems.upgradeEyeArmor(db[i]);
                 inventory.setItem(i, db[i]);
                 dbHadItems = true;
             }
@@ -61,7 +61,7 @@ public class EnderChestGUI implements InventoryHolder {
             if (!dbHadItems) {
                 for (ItemStack it : vanilla) {
                     if (it == null || it.getType().isAir()) continue;
-                    CrateDefaultItems.upgradeEyeLeggings(it);
+                    CrateDefaultItems.upgradeEyeArmor(it);
                     int free = inventory.firstEmpty();
                     if (free >= 0 && free < EnderChestManager.SLOTS) {
                         inventory.setItem(free, it.clone());

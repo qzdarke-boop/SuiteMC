@@ -17,7 +17,15 @@ public class KitPreviewGUI {
 
     public static final String TITLE_PREFIX = "Visualizando ";
     public static final int    SLOT_BACK    = 18;
-    public static final int    START_SLOT   = 12;
+
+    /** Slot inicial da linha do meio (9–17), por kit, pra centralizar a visualização. */
+    private static int startSlot(Kit kit) {
+        return switch (kit) {
+            case COMIDA -> 13; // 1 slot à direita
+            case PVP    -> 11; // 1 slot à esquerda (espada + armadura)
+            default     -> 12;
+        };
+    }
 
     public static Inventory build(Kit kit) {
         Component title = MM.deserialize("<#a4a4a4>" + TITLE_PREFIX + kit.getName());
@@ -26,8 +34,9 @@ public class KitPreviewGUI {
         holder.bind(inv);
 
         List<ItemStack> items = kit.getItems();
+        int start = startSlot(kit);
         for (int i = 0; i < items.size(); i++) {
-            int slot = START_SLOT + i;
+            int slot = start + i;
             if (slot >= inv.getSize()) break;
             inv.setItem(slot, items.get(i).clone());
         }

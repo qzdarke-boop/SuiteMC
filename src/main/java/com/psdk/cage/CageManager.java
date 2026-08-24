@@ -1,6 +1,7 @@
 package com.psdk.cage;
 
 import com.psdk.PSDK;
+import com.psdk.pitems.AbilityCooldownManager;
 import com.psdk.region.RegionFlag;
 import com.psdk.thepit.ArenaManager;
 import com.psdk.region.RegionManager;
@@ -15,8 +16,10 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -84,6 +87,8 @@ public class CageManager {
     private final Map<String, Map<Long, Set<UUID>>> chunkIndex = new ConcurrentHashMap<>();
     // jogador -> jaula em que está preso (mantido em criação/move/quit/death/destroy).
     private final Map<UUID, UUID> playerCage = new ConcurrentHashMap<>();
+    /** Pérolas já consumidas no arremesso e ainda sem reembolso (anti-dupe). */
+    private final Map<UUID, Integer> pendingPearlRefunds = new ConcurrentHashMap<>();
 
     private final Map<UUID, Long> attemptDebounce = new HashMap<>();
     private final Map<UUID, Long> outsideMsgCooldown = new HashMap<>();
@@ -238,7 +243,20 @@ public class CageManager {
 
         for (Player p : trapped) {
             playerCage.put(p.getUniqueId(), id);
+            // Pérola já no ar: some e volta ao inventário (não foi usada).
+            cancelInFlightPearls(p);
         }
+        // Mesmo tick da criação vs. impacto da pérola: reconfere no tick seguinte.
+        final Set<UUID> trappedIds = new HashSet<>();
+        for (Player p : trapped) trappedIds.add(p.getUniqueId());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            for (UUID uid : trappedIds) {
+                Player p = Bukkit.getPlayer(uid);
+                if (p != null && p.isOnline() && isPlayerInsideActiveCage(p)) {
+                    cancelInFlightPearls(p);
+                }
+            }
+        });
         announceTrapped(cage);
         creationEffect(cage);
         scheduleDuration(cage);
@@ -389,14 +407,65 @@ public class CageManager {
     }
 
     /**
-     * True se o jogador está FISICAMENTE dentro do interior de uma Jaula ATIVA neste
-     * exato momento. Baseia-se na posição atual + estado ativo real da estrutura
-     * (via {@link #getCageAt}), e NUNCA em listas antigas de presos: uma Jaula já
-     * encerrada/removida ({@code active=false}, fora dos índices) retorna {@code false},
-     * liberando imediatamente as habilidades que dependem desta checagem (ex.: Ender Pearl).
+     * True se o jogador está preso numa Jaula ATIVA agora (interior ou rastreio).
+     * Jaula já encerrada ({@code active=false} / fora do mapa) retorna {@code false}
+     * na hora — pérola e outras habilidades voltam a funcionar após 5 quebras ou 3 min.
      */
     public boolean isPlayerInsideActiveCage(Player player) {
-        return player != null && getCageAt(player.getLocation()) != null;
+        return player != null && resolvePlayerCage(player) != null;
+    }
+
+    /** Arremesso consumiu a pérola — marca para reembolso se o uso for anulado. */
+    public void notePearlLaunched(Player player) {
+        if (player == null) return;
+        pendingPearlRefunds.merge(player.getUniqueId(), 1, Integer::sum);
+    }
+
+    /**
+     * Devolve 1 pérola se havia um arremesso pendente, e zera o cooldown de 6s.
+     * @return false se não havia pérola a devolver (evita duplicar item).
+     */
+    public boolean refundOneLaunchedPearl(Player player) {
+        if (player == null) return false;
+        UUID id = player.getUniqueId();
+        Integer n = pendingPearlRefunds.get(id);
+        if (n == null || n <= 0) return false;
+        if (n <= 1) pendingPearlRefunds.remove(id);
+        else pendingPearlRefunds.put(id, n - 1);
+        givePearls(player, 1);
+        plugin.getAbilityCooldownManager().clear(player, AbilityCooldownManager.Ability.ENDER_PEARL);
+        return true;
+    }
+
+    /**
+     * Remove pérolas em voo deste jogador e devolve cada uma ao inventário.
+     * Usado ao prender na Jaula e como rede de segurança no impacto/teleporte.
+     */
+    public void cancelInFlightPearls(Player player) {
+        if (player == null || !player.isOnline()) return;
+        World world = player.getWorld();
+        if (world == null) return;
+        int removed = 0;
+        for (EnderPearl pearl : world.getEntitiesByClass(EnderPearl.class)) {
+            if (!(pearl.getShooter() instanceof Player shooter)) continue;
+            if (!shooter.getUniqueId().equals(player.getUniqueId())) continue;
+            pearl.remove();
+            removed++;
+        }
+        for (int i = 0; i < removed; i++) refundOneLaunchedPearl(player);
+    }
+
+    public void clearPearlRefundState(UUID playerId) {
+        if (playerId != null) pendingPearlRefunds.remove(playerId);
+    }
+
+    private void givePearls(Player player, int amount) {
+        if (amount <= 0 || !player.isOnline()) return;
+        Map<Integer, ItemStack> overflow =
+                player.getInventory().addItem(new ItemStack(Material.ENDER_PEARL, amount));
+        for (ItemStack leftover : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
     }
 
     // ──────────────── Fronteira de explosão (TNT / creeper / etc.) ─────────────
@@ -788,6 +857,7 @@ public class CageManager {
         UUID cageId = playerCage.remove(player.getUniqueId());
         attemptDebounce.remove(player.getUniqueId());
         outsideMsgCooldown.remove(player.getUniqueId());
+        clearPearlRefundState(player.getUniqueId());
         if (cageId == null) return;
         Cage cage = cages.get(cageId);
         if (cage == null) return;

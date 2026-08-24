@@ -65,7 +65,7 @@ public class CrateManager {
             }
 
             plugin.getLogger().info("[Crates] Carregadas " + crates.size() + " crate(s).");
-            ensureEyeLeggingsBlastProtection();
+            ensureEyeArmorProtection();
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Erro ao carregar crates do banco de dados!", e);
         }
@@ -73,9 +73,9 @@ public class CrateManager {
 
     /**
      * Itens da caixa ficam no SQLite: mudar o Java não atualiza o loot já salvo.
-     * Garante Proteção contra Explosões V na Calça Eye sem precisar de /caixa setup eye.
+     * Garante Proteção V real em toda a armadura Eye (e BP V na calça).
      */
-    public void ensureEyeLeggingsBlastProtection() {
+    public void ensureEyeArmorProtection() {
         Crate crate = crates.get("eye");
         if (crate == null) {
             for (Crate c : crates.values()) {
@@ -92,19 +92,24 @@ public class CrateManager {
         for (int i = 0; i < items.size(); i++) {
             ItemStack it = items.get(i);
             if (it == null) continue;
-            if (CrateDefaultItems.upgradeEyeLeggings(it)) {
+            if (CrateDefaultItems.upgradeEyeArmor(it)) {
                 changed = true;
                 continue;
             }
-            // Slot 2 é a calça padrão da Eye, mesmo se o nome custom não bater.
-            if (i == 2 && it.getType().name().endsWith("_LEGGINGS")
+            String type = it.getType().name();
+            boolean armor = type.endsWith("_HELMET") || type.endsWith("_CHESTPLATE")
+                    || type.endsWith("_LEGGINGS") || type.endsWith("_BOOTS");
+            if (i <= 3 && armor && CrateDefaultItems.applyProtectionV(it)) {
+                changed = true;
+            }
+            if (i == 2 && type.endsWith("_LEGGINGS")
                     && CrateDefaultItems.applyBlastProtectionV(it)) {
                 changed = true;
             }
         }
         if (changed) {
             saveCrate(crate);
-            plugin.getLogger().info("[CaixaEye] Calça Eye atualizada: Proteção contra Explosões V.");
+            plugin.getLogger().info("[CaixaEye] Armadura Eye atualizada: Proteção V real.");
         }
     }
 

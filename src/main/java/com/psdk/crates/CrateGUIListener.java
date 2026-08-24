@@ -183,7 +183,7 @@ public class CrateGUIListener implements Listener {
 
         ItemStack toGive = rewardItem.clone();
         toGive.setAmount(1);
-        CrateDefaultItems.upgradeEyeLeggings(toGive);
+        CrateDefaultItems.upgradeEyeArmor(toGive);
         java.util.Map<Integer, ItemStack> overflow = player.getInventory().addItem(toGive);
         for (ItemStack o : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), o);
 
