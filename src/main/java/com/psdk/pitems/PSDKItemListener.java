@@ -114,7 +114,14 @@ public class PSDKItemListener implements Listener {
         Block broken = event.getBlock();
         // Captura o material ANTES de qualquer quebra (depois vira AR e o bônus se perde).
         Material oreMaterial = broken.getType();
-        if (!isOre(oreMaterial) || BlockMineListener.isRedstoneOre(oreMaterial)) return;
+        if (BlockMineListener.isRedstoneOre(oreMaterial)) {
+            if (player.getGameMode() != org.bukkit.GameMode.CREATIVE) {
+                event.setCancelled(true);
+                event.setDropItems(false);
+            }
+            return;
+        }
+        if (!isOre(oreMaterial)) return;
         event.setDropItems(false);   // dá COINS no lugar do drop físico (senão era coin + minério = exploit)
 
         if (PSDKItems.isExpired(tool)) {

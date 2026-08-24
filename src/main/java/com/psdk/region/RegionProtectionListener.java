@@ -131,8 +131,17 @@ public class RegionProtectionListener implements Listener {
     // mesmo minério dentro de uma região com BLOCK_BREAK negado.
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (bypass(event.getPlayer())) return;
         Location loc = event.getBlock().getLocation();
+        // Redstone não é minério farmável: flag ORE_BREAK não libera.
+        if (com.psdk.thepit.BlockMineListener.isRedstoneOre(event.getBlock().getType())) {
+            if (event.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
+                event.setCancelled(true);
+                event.setDropItems(false);
+                event.getPlayer().sendActionBar(mm.deserialize("<#e22c27>Você não pode quebrar redstone!"));
+            }
+            return;
+        }
+        if (bypass(event.getPlayer())) return;
         // Minério tem controle próprio (flag ORE_BREAK); demais blocos usam BLOCK_BREAK.
         boolean allowed = isOre(event.getBlock().getType())
                 ? rm().canBreakOre(loc)
@@ -145,6 +154,7 @@ public class RegionProtectionListener implements Listener {
 
     /** Cobre todos os minérios do overworld/nether (inclui variantes deepslate) e a debris antiga. */
     private static boolean isOre(Material type) {
+        if (com.psdk.thepit.BlockMineListener.isRedstoneOre(type)) return false;
         return type.name().endsWith("_ORE") || type == Material.ANCIENT_DEBRIS;
     }
 

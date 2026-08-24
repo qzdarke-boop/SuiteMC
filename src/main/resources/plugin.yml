@@ -1,5 +1,5 @@
 name: PSDK
-version: '1.0.75'
+version: '1.0.76'
 main: com.psdk.PSDK
 api-version: '1.21.11'
 description: Paper Server Development Kit

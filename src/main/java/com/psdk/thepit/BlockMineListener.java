@@ -4,6 +4,7 @@ import com.psdk.PSDK;
 import com.psdk.pitems.PSDKItems;
 import com.psdk.vip.VipBonus;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -11,6 +12,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -47,6 +50,38 @@ public class BlockMineListener implements Listener {
 
     public BlockMineListener(PSDK plugin) {
         this.plugin = plugin;
+    }
+
+    /**
+     * Redstone nunca quebra em Survival: nem na arena, nem com flag ORE_BREAK.
+     * LOWEST cancela cedo; HIGHEST segura se outro plugin reabrir o evento.
+     * Criativo continua podendo remover o bloco pra edição do mapa.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
+    public void denyRedstoneBreakEarly(BlockBreakEvent event) {
+        denyRedstoneBreak(event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void denyRedstoneBreakLate(BlockBreakEvent event) {
+        denyRedstoneBreak(event);
+    }
+
+    private static void denyRedstoneBreak(BlockBreakEvent event) {
+        if (!isRedstoneOre(event.getBlock().getType())) return;
+        if (event.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        event.setCancelled(true);
+        event.setDropItems(false);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void denyRedstoneExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(b -> isRedstoneOre(b.getType()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void denyRedstoneBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(b -> isRedstoneOre(b.getType()));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
