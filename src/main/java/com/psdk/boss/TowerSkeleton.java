@@ -106,6 +106,7 @@ public class TowerSkeleton implements BossEntity {
             setAttr(z, Attribute.FOLLOW_RANGE, 40.0);
             setAttr(z, Attribute.ATTACK_DAMAGE, 0.0);
         });
+        manager.markBossPart(base, "tower");
         // Resiliente ao nome do blueprint: tenta variações comuns até uma existir (vê no console qual pegou).
         this.model = ModelEngineHook.applyModelAny(base,
                 MODEL_ID, "littleroom_tower_skeleton", "littleroom_towerskeleton",
@@ -115,6 +116,7 @@ public class TowerSkeleton implements BossEntity {
         playLoop("sleep");                    // começa DORMINDO até alguém chegar
         this.throne = spawnThrone();          // trono cosmético embaixo (enquanto dorme)
         this.holo = spawnHolo();
+        manager.markBossPart(holo, "holo");
         startController();
     }
 
@@ -432,9 +434,17 @@ public class TowerSkeleton implements BossEntity {
             if (p != null) p.hideBossBar(bossBar);
         }
         barViewers.clear();
-        for (Zombie m : minions) if (m != null && m.isValid()) m.remove();   // limpa os lacaios invocados
+        for (Zombie m : minions) {
+            if (m == null || !m.isValid()) continue;
+            ModelEngineHook.destroyModel(m);
+            m.remove();
+        }
         minions.clear();
-        if (throne != null && throne.isValid()) throne.remove();
+        if (throne != null && throne.isValid()) {
+            ModelEngineHook.destroyModel(throne);
+            throne.remove();
+        }
+        ModelEngineHook.destroyModel(base);
         if (holo != null && holo.isValid()) holo.remove();
         if (base.isValid()) base.remove();
     }
@@ -525,9 +535,13 @@ public class TowerSkeleton implements BossEntity {
             a.setSilent(true);
             a.setPersistent(false);
         });
+        manager.markBossPart(host, "vfx");
         Object m = ModelEngineHook.applyModel(host, modelId);
         if (m != null) ModelEngineHook.playAnimation(m, anim, 0.0, 0.1, 1.0, true);   // anima o VFX
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> { if (host.isValid()) host.remove(); }, life);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            ModelEngineHook.destroyModel(host);
+            if (host.isValid()) host.remove();
+        }, life);
     }
 
     // ───── invocação de lacaios (summon_hole + minion) ─────
@@ -564,6 +578,7 @@ public class TowerSkeleton implements BossEntity {
             setAttr(z, Attribute.ATTACK_DAMAGE, 4.0);
             setAttr(z, Attribute.FOLLOW_RANGE, 30.0);
         });
+        manager.markBossPart(m, "minion");
         ModelEngineHook.applyModel(m, "tower_skeleton_minion");
         at.getWorld().spawnParticle(Particle.SOUL, at.clone().add(0, 1, 0), 25, 0.4, 0.6, 0.4, 0.05);
         minions.add(m);
@@ -580,6 +595,7 @@ public class TowerSkeleton implements BossEntity {
             a.setSilent(true);
             a.setPersistent(false);
         });
+        manager.markBossPart(host, "throne");
         ModelEngineHook.applyModel(host, "tower_skeleton_throne");
         return host;
     }

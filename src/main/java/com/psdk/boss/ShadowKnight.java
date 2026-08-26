@@ -130,6 +130,7 @@ public class ShadowKnight implements BossEntity {
             setAttr(z, Attribute.FOLLOW_RANGE, 40.0);
             setAttr(z, Attribute.ATTACK_DAMAGE, 0.0);
         });
+        manager.markBossPart(base, "cavaleiro");
 
         this.model = ModelEngineHook.applyModel(base, MODEL_ID);
         this.bossBar = BossBar.bossBar(MM.deserialize(NAME), 1.0f, BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
@@ -139,6 +140,7 @@ public class ShadowKnight implements BossEntity {
         sfx(SND_CHARGE, Sound.ENTITY_RAVAGER_ROAR, 1.3f, 0.9f);
         spawnBurst();
         this.holo = spawnHolo();
+        manager.markBossPart(holo, "holo");
         startController();
     }
 
@@ -689,9 +691,13 @@ public class ShadowKnight implements BossEntity {
             a.setSilent(true);
             a.setPersistent(false);
         });
+        manager.markBossPart(host, "vfx");
         Object m = ModelEngineHook.applyModel(host, modelId);
         if (m != null) ModelEngineHook.playAnimation(m, anim, 0.0, 0.1, 1.0, true);
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> { if (host.isValid()) host.remove(); }, life);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            ModelEngineHook.destroyModel(host);
+            if (host.isValid()) host.remove();
+        }, life);
     }
 
     // ───────────────────────── VFX (partículas) ─────────────────────────
@@ -795,6 +801,7 @@ public class ShadowKnight implements BossEntity {
             if (p != null) p.hideBossBar(bossBar);
         }
         barViewers.clear();
+        ModelEngineHook.destroyModel(base);
         if (holo != null && holo.isValid()) holo.remove();
         if (base.isValid()) base.remove();
     }

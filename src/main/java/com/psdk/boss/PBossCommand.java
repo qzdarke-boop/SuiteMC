@@ -108,12 +108,17 @@ public class PBossCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(mm.deserialize("<#10fc46>Invocando boss: <#6817ff>" + nice + "<#10fc46>!"));
             }
             case "kill" -> {
-                if (!plugin.getBossManager().isActive()) {
+                boolean had = plugin.getBossManager().isActive();
+                int leftovers = plugin.getBossManager().despawn();
+                if (!had && leftovers == 0) {
                     sender.sendMessage(mm.deserialize("<#FF0000>Não há nenhum boss ativo."));
                     return true;
                 }
-                plugin.getBossManager().despawn();
-                sender.sendMessage(mm.deserialize("<#10fc46>Boss removido."));
+                if (had) {
+                    sender.sendMessage(mm.deserialize("<#10fc46>Boss removido."));
+                } else {
+                    sender.sendMessage(mm.deserialize("<#10fc46>Restos de um boss antigo (que não estava mais vivo) foram removidos da arena."));
+                }
             }
             case "testsound" -> testSounds(sender);
             default -> sender.sendMessage(mm.deserialize("<#FF0000>Use /pboss spawn, kill, interval, lifetime ou testsound."));

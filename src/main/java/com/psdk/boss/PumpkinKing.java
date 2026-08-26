@@ -94,6 +94,7 @@ public class PumpkinKing implements BossEntity {
             setAttr(z, Attribute.FOLLOW_RANGE, 40.0);
             setAttr(z, Attribute.ATTACK_DAMAGE, 0.0);
         });
+        manager.markBossPart(base, "spooky");
         this.model = ModelEngineHook.applyModel(base, MODEL_ID);
         this.bossBar = BossBar.bossBar(MM.deserialize(NAME), 1.0f, BossBar.Color.YELLOW, BossBar.Overlay.NOTCHED_12);
         this.lastLoc = base.getLocation();
@@ -101,6 +102,7 @@ public class PumpkinKing implements BossEntity {
         sfx(SND_LAUGH, Sound.ENTITY_WITCH_AMBIENT, 1.4f, 0.7f);
         spawnBurst();
         this.holo = spawnHolo();
+        manager.markBossPart(holo, "holo");
         startController();
     }
 
@@ -291,8 +293,12 @@ public class PumpkinKing implements BossEntity {
             a.setSilent(true);
             a.setPersistent(false);
         });
+        manager.markBossPart(host, "vfx");
         ModelEngineHook.applyModel(host, modelId);
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> { if (host.isValid()) host.remove(); }, life);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            ModelEngineHook.destroyModel(host);
+            if (host.isValid()) host.remove();
+        }, life);
     }
 
     // ───── morte ─────
@@ -326,6 +332,7 @@ public class PumpkinKing implements BossEntity {
             if (p != null) p.hideBossBar(bossBar);
         }
         barViewers.clear();
+        ModelEngineHook.destroyModel(base);
         if (holo != null && holo.isValid()) holo.remove();
         if (base.isValid()) base.remove();
     }

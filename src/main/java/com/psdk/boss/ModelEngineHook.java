@@ -65,6 +65,42 @@ public final class ModelEngineHook {
         }
     }
 
+    /** True se esta entidade ainda tem um modelo MEG preso (resto visual após reload/kill). */
+    public static boolean hasModel(Entity entity) {
+        if (!isAvailable() || entity == null) return false;
+        try {
+            Class<?> api = Class.forName("com.ticxo.modelengine.api.ModelEngineAPI");
+            return invokeStatic(api, "getModeledEntity", entity) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Remove o modelo MEG da entidade (senão o visual fica órfão quando o host some). */
+    public static void destroyModel(Entity entity) {
+        if (!isAvailable() || entity == null) return;
+        try {
+            Class<?> api = Class.forName("com.ticxo.modelengine.api.ModelEngineAPI");
+            Object modeled = invokeStatic(api, "getModeledEntity", entity);
+            if (modeled != null) {
+                for (String name : new String[]{"destroy", "markRemoved", "setDestroyed", "remove"}) {
+                    Method m = findMethod(modeled.getClass(), name, 0);
+                    if (m == null) continue;
+                    m.setAccessible(true);
+                    m.invoke(modeled);
+                    break;
+                }
+                Method setRemoved = findMethod(modeled.getClass(), "setRemoved", 1);
+                if (setRemoved != null && setRemoved.getParameterTypes()[0] == boolean.class) {
+                    setRemoved.setAccessible(true);
+                    setRemoved.invoke(modeled, true);
+                }
+            }
+            invokeStatic(api, "removeModeledEntity", entity);
+            invokeStatic(api, "removeModeledEntity", entity.getUniqueId());
+        } catch (Throwable ignored) { }
+    }
+
     /** Tenta aplicar o PRIMEIRO modelId que existir (resiliente a variações de nome do blueprint). */
     public static Object applyModelAny(Entity entity, String... modelIds) {
         for (String id : modelIds) {

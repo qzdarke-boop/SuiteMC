@@ -5,14 +5,19 @@ import com.psdk.crates.Crate;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.Zombie;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -94,6 +99,8 @@ public class BossManager implements Listener {
     private Location forcedChunkCenter;  // centro dos chunks force-loaded enquanto o boss vive
     private BukkitRunnable leashTask;    // mantém o boss dentro da arena
     private long lastLeashLog;
+    /** Entidades do boss vivo atual (host, holograma, VFX) — o purge não as toca. */
+    private final Set<UUID> liveParts = new HashSet<>();
 
     /** Jogadores travados no lugar (root hand-coded via PlayerMoveEvent) -> posição travada. */
     private final Map<UUID, Location> frozen = new HashMap<>();
@@ -120,6 +127,8 @@ public class BossManager implements Listener {
         startAutoSpawn();
         startAnnounceTask();
         startLeashTask();
+        plugin.getServer().getScheduler().runTaskLater(plugin, this::purgeOrphanBossEntities, 1L);
+        plugin.getServer().getScheduler().runTaskLater(plugin, this::purgeOrphanBossEntities, 40L);
     }
 
     /**
@@ -519,9 +528,11 @@ public class BossManager implements Listener {
 
     /** Spawna um boss específico: "cavaleiro" (Cavaleiro das Sombras) ou "spooky" (Pumpkin King). */
     public void spawn(Location loc, String type) {
-        if (active != null) active.remove();
+        if (active != null) { active.remove(); active = null; }
         if (aliveTask != null) { aliveTask.cancel(); aliveTask = null; }
         if (lifetimeTask != null) { lifetimeTask.cancel(); lifetimeTask = null; }
+        liveParts.clear();
+        purgeOrphanBossEntities();
 
         // Mantém o chunk do boss carregado mesmo sem jogadores por perto: sem isso, o
         // chunk descarrega, a entidade fica inválida e o boss "some" logo após anunciar.
@@ -653,12 +664,96 @@ public class BossManager implements Listener {
         s.sendMessage(MM.deserialize(" "));
     }
 
-    public void despawn() {
+    /** @return quantos restos órfãos foram removidos (além do boss ativo, se havia). */
+    public int despawn() {
         if (active != null) { active.remove(); active = null; }
         if (aliveTask != null) { aliveTask.cancel(); aliveTask = null; }
         if (lifetimeTask != null) { lifetimeTask.cancel(); lifetimeTask = null; }
         if (forcedChunkCenter != null) { setForcedChunks(forcedChunkCenter, false); }
         bossExpireMillis = 0L;
+        liveParts.clear();
+        return purgeOrphanBossEntities();
+    }
+
+    public NamespacedKey bossPartKey() {
+        return new NamespacedKey(plugin, "boss_part");
+    }
+
+    public void markBossPart(Entity entity, String kind) {
+        if (entity == null) return;
+        entity.setPersistent(false);
+        entity.getPersistentDataContainer().set(bossPartKey(), PersistentDataType.STRING, kind);
+        liveParts.add(entity.getUniqueId());
+    }
+
+    public boolean isBossPart(Entity entity) {
+        return entity != null && entity.getPersistentDataContainer().has(bossPartKey(), PersistentDataType.STRING);
+    }
+
+    /**
+     * Remove hosts/hologramas/VFX de boss que ficaram no mundo sem {@code active}
+     * (reload, kill incompleto, ModelEngine órfão).
+     */
+    public int purgeOrphanBossEntities() {
+        UUID keep = (active != null && active.getBase() != null) ? active.getBase().getUniqueId() : null;
+        int removed = 0;
+        for (World w : worldsToScan()) {
+            for (Entity e : List.copyOf(w.getEntities())) {
+                if (keep != null && (e.getUniqueId().equals(keep)
+                        || (e.getVehicle() != null && e.getVehicle().getUniqueId().equals(keep)))) continue;
+                if (!isOrphanBossPart(e)) continue;
+                ModelEngineHook.destroyModel(e);
+                e.remove();
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            plugin.getLogger().info("[Boss] removidos " + removed + " restos órfãos de boss.");
+        }
+        return removed;
+    }
+
+    private List<World> worldsToScan() {
+        List<World> out = new java.util.ArrayList<>();
+        Location origin = spawnLoc != null ? spawnLoc : arenaLoc;
+        if (origin != null && origin.getWorld() != null) out.add(origin.getWorld());
+        if (out.isEmpty()) out.addAll(plugin.getServer().getWorlds());
+        return out;
+    }
+
+    private boolean isOrphanBossPart(Entity e) {
+        if (e == null || e instanceof Player) return false;
+        if (liveParts.contains(e.getUniqueId())) return false;
+        if (e.getVehicle() != null && liveParts.contains(e.getVehicle().getUniqueId())) return false;
+        if (isBossPart(e)) return true;
+        if (!inBossCleanupZone(e.getLocation())) return false;
+        if (ModelEngineHook.hasModel(e) && e instanceof LivingEntity le && le.isInvisible()) return true;
+        if (e instanceof Zombie z) {
+            if (!z.isInvisible() || !z.isSilent() || z.isCustomNameVisible()) return false;
+            var kb = z.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+            var atk = z.getAttribute(Attribute.ATTACK_DAMAGE);
+            return kb != null && kb.getValue() >= 0.99
+                    && atk != null && atk.getValue() <= 0.01;
+        }
+        if (e instanceof TextDisplay td && td.text() != null) {
+            String t = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                    .serialize(td.text()).toLowerCase(java.util.Locale.ROOT);
+            return t.contains("spooky") || t.contains("cavaleiro") || t.contains("tower skeleton");
+        }
+        return false;
+    }
+
+    private boolean inBossCleanupZone(Location loc) {
+        if (nearBossOrigin(loc, 80)) return true;
+        BossArenaManager arena = plugin.getBossArenaManager();
+        return arena != null && arena.isDefined() && loc != null && arena.contains(loc);
+    }
+
+    private boolean nearBossOrigin(Location loc, double radius) {
+        if (loc == null) return false;
+        Location origin = spawnLoc != null ? spawnLoc : arenaLoc;
+        if (origin == null || origin.getWorld() == null || loc.getWorld() != origin.getWorld()) return false;
+        return loc.distanceSquared(origin) <= radius * radius;
     }
 
     /** Chamado pelo ShadowKnight ao fim da animação de morte. Premia o TOP 5 em dano. */
@@ -699,6 +794,7 @@ public class BossManager implements Listener {
             Map.Entry<UUID, Double> top = ranked.get(0);
             tryAwardTop1Key(top.getKey(), names.getOrDefault(top.getKey(), "?"), boss.getNamePlain());
         }
+        purgeOrphanBossEntities();
     }
 
     // Rastreia dano, intercepta o golpe letal e dá o flinch.
