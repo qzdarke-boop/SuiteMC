@@ -32,7 +32,57 @@ public final class NametagRefresher {
     }
 
     public void refresh(Player player) {
+        refreshUnlimitedNametags(player);
         refreshTab(player);
+    }
+
+    private void refreshUnlimitedNametags(Player player) {
+        if (!isEnabled("UnlimitedNameTags") && !isEnabled("UnlimitedNametags")) return;
+        try {
+            Class<?> paperApi = Class.forName("org.alexdev.unlimitednametags.api.UNTPaperAPI");
+            Object api = paperApi.getMethod("getInstance").invoke(null);
+            if (invokeForceRefresh(api, player)) return;
+
+            Method managerMethod = findMethod(paperApi, "nametagManager");
+            if (managerMethod != null) {
+                invokeForceRefresh(managerMethod.invoke(api), player);
+            }
+        } catch (Throwable ignored) {
+            try {
+                Class<?> apiClass = Class.forName("org.alexdev.unlimitednametags.api.UNTAPI");
+                Object api = apiClass.getMethod("getInstance").invoke(null);
+                Method refresh = findMethod(apiClass, "forceRefresh", UUID.class);
+                if (refresh != null) {
+                    refresh.invoke(api, player.getUniqueId());
+                }
+            } catch (Throwable ignoredAgain) {
+            }
+        }
+    }
+
+    private boolean invokeForceRefresh(Object target, Player player) {
+        if (target == null) return false;
+        Method withPlayer = findMethod(target.getClass(), "forceRefresh", Player.class);
+        if (withPlayer != null) {
+            try {
+                withPlayer.invoke(target, player);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        Method withForce = findMethod(target.getClass(), "forceRefresh", Player.class, boolean.class);
+        if (withForce != null) {
+            try {
+                withForce.invoke(target, player, true);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
+    private static boolean isEnabled(String name) {
+        return Bukkit.getPluginManager().isPluginEnabled(name);
     }
 
     private void refreshTab(Player player) {

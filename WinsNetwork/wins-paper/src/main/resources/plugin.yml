@@ -4,7 +4,7 @@ main: com.rede.wins.paper.WinsPaper
 api-version: '1.21'
 description: Integracao Paper do sistema global de Wins
 authors: [Rede]
-softdepend: [PlaceholderAPI, LuckPerms, TAB]
+softdepend: [PlaceholderAPI, LuckPerms, TAB, UnlimitedNameTags]
 commands:
   wins:
     description: Encaminha comandos administrativos de wins para a Proxy

@@ -53,15 +53,8 @@ public final class WinsExpansion extends PlaceholderExpansion {
     private String resolve(OfflinePlayer player, String params) {
         if (player == null) return "";
 
-        if (params == null || params.isEmpty()) {
-            int wins = plugin.getCache().getWins(player.getUniqueId());
-            if (wins <= 0) {
-                String noWins = plugin.getConfig().getString("placeholder.no-wins", "");
-                if (noWins == null || noWins.isEmpty()) return "";
-                return color(noWins);
-            }
-            String format = plugin.getConfig().getString("placeholder.has-wins", "&e{wins} Wins");
-            return color(format.replace("{wins}", String.valueOf(wins)));
+        if (params == null || params.isEmpty() || params.equals("formatted") || params.equals("format") || params.equals("text")) {
+            return formatWins(plugin.getCache().getWins(player.getUniqueId()));
         }
 
         if (params.equals("count")) {
@@ -95,6 +88,16 @@ public final class WinsExpansion extends PlaceholderExpansion {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private String formatWins(int wins) {
+        if (wins <= 0) {
+            String noWins = plugin.getConfig().getString("placeholder.no-wins", "");
+            if (noWins == null || noWins.isEmpty()) return "";
+            return color(noWins);
+        }
+        String format = plugin.getConfig().getString("placeholder.has-wins", "&e{wins} Wins");
+        return color(format.replace("{wins}", String.valueOf(wins)));
     }
 
     private String color(String text) {
